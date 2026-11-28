@@ -20,6 +20,7 @@ import { moeda, useEntrega } from "../../utils/entrega";
 import "../../styles/Cliente/CardapioOnline.css";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
+import { partesDoItem } from "../../utils/montagem";
 
 const GUARDADO = "iftech:cardapio-online:cliente";
 const PAGAMENTOS = ["Dinheiro", "Pix", "Cartão"];
@@ -246,7 +247,7 @@ export default function CardapioOnline() {
             {linhas.map((l) => (
               <li key={l.chave}>
                 <span className="online-item-nome">
-                  {l.nome}
+                  <span className="item-partes"><span className="item-nome">{partesDoItem(l).nome}</span>{partesDoItem(l).detalhes.map((d, k) => <span key={k} className="item-det">{d}</span>)}</span>
                   {l.montagem && produtoPorId(l.produtoId) && (
                     <button type="button" className="online-editar" onClick={() => editarLinha(l)}>
                       Editar
