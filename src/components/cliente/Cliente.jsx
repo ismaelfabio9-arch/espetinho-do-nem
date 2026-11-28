@@ -6,6 +6,17 @@ import { abreEscolha, detalhesMontagem, precosDoCardapio, tipoDe } from "../../u
 import "./Cliente.css";
 
 export const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
+
+/** Telas do cliente são sempre claras: o tema escuro salvo no aparelho (do sistema da equipe) não vale aqui. */
+export function useTemaClaro() {
+  useEffect(() => {
+    const tinha = document.body.classList.contains("dark");
+    document.body.classList.remove("dark");
+    return () => {
+      if (tinha) document.body.classList.add("dark");
+    };
+  }, []);
+}
 const semAcento = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const idDaSecao = (nome) => `cl-sec-${semAcento(nome).replace(/[^a-z0-9]+/g, "-")}`;
 

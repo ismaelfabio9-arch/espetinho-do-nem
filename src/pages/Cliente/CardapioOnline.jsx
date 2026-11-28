@@ -11,7 +11,7 @@ import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
-import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola } from "../../components/cliente/Cliente";
+import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaClaro } from "../../components/cliente/Cliente";
 import { useFotos } from "../../utils/fotos";
 import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
@@ -33,6 +33,7 @@ function lerGuardado() {
 }
 
 export default function CardapioOnline() {
+  useTemaClaro();
   const nomeLoja = useNomeLoja();
   const [sacolaAberta, setSacolaAberta] = useState(false);
   const entrega = useEntrega();

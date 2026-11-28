@@ -24,7 +24,7 @@ import {
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { sugestoesBebida, abreEscolha } from "../../utils/montagem";
-import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola } from "../../components/cliente/Cliente";
+import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaClaro } from "../../components/cliente/Cliente";
 import { useFotos } from "../../utils/fotos";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas } from "../../utils/taxas";
@@ -32,6 +32,7 @@ import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
 
 function CardapioMesa() {
+  useTemaClaro();
   const nomeLoja = useNomeLoja();
   const { mesa } = useParams();
 
