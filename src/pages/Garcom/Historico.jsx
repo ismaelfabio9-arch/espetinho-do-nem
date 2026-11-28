@@ -15,6 +15,7 @@ import "../../styles/Garcom/Historico.css";
 import "../../styles/Garcom/Pedidos.css";
 import AbasTipo from "../../components/AbasTipo";
 import { TIPOS_VENDA, contarPorTipo, mesasAtendidas, moeda, resumir, tipoVenda } from "../../utils/tipoVenda";
+import { partesDoItem } from "../../utils/montagem";
 
 
 function Historico({ emRelatorio = false }) {
@@ -152,7 +153,7 @@ function Historico({ emRelatorio = false }) {
                                     {m.itens.map((it) => (
                                       <div key={it.nome} className="hist-linha">
                                         <span className="hist-qtd">{it.qtd}x</span>
-                                        <span className="hist-nome">{it.nome}</span>
+                                        <span className="hist-nome"><span className="item-partes"><span className="item-nome">{partesDoItem(it).nome}</span>{partesDoItem(it).detalhes.map((d, k) => <span key={k} className="item-det">{d}</span>)}</span></span>
                                         <span className="hist-valor">R$ {moeda(it.preco * it.qtd)}</span>
                                       </div>
                                     ))}

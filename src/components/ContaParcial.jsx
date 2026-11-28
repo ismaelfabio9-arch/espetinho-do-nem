@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { dividirIgual, falta as faltaDe, totalPago } from "../utils/conta";
 import FormasPagamento, { moeda, numero, resolverPartes } from "./FormasPagamento";
 import "./ContaParcial.css";
+import { partesDoItem } from "../utils/montagem";
 
 const c = (v) => Math.round(Number(v || 0) * 100);
 const qtd = (i) => Number(i.qtd || i.quantidade || 0);
@@ -141,7 +142,7 @@ export default function ContaParcial({ mesa, itens, itensPorPessoa, total, naoSa
           <>
             <ul className="cp-itens">
               {itens.map((it, k) => (
-                <li key={k}><span>{qtd(it)}× {it.nome}</span><b>R$ {moeda(Number(it.preco || 0) * qtd(it))}</b></li>
+                <li key={k}><span className="item-partes"><span className="item-nome">{qtd(it)}× {partesDoItem(it).nome}</span>{partesDoItem(it).detalhes.map((d, k) => <span key={k} className="item-det">{d}</span>)}</span><b>R$ {moeda(Number(it.preco || 0) * qtd(it))}</b></li>
               ))}
             </ul>
             {pagamentos.length > 0 && (
