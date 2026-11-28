@@ -36,7 +36,9 @@ function App() {
  useEffect(() => {
   const tema = localStorage.getItem("tema");
 
-  if (tema === "dark") {
+  // Telas do cliente (QR da mesa e cardápio online) são sempre claras.
+  const telaCliente = /mesa-cliente\/|\/c\/[^/]+\/(cardapio|mesa-cliente)/.test(window.location.pathname + window.location.hash);
+  if (tema === "dark" && !telaCliente) {
     document.body.classList.add("dark");
   }
 }, []);
