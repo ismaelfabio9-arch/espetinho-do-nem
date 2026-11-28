@@ -45,3 +45,6 @@ body.dark .online { --o-bg: #0b0b0b; --o-card: #151515; --o-txt: #f3f4f6; --o-mu
 .online.cl-pagina { padding: 0 0 120px; }
 .online.cl-pagina .online-dados, .online.cl-pagina .online-feito { margin: 8px 14px 0; }
 @media (min-width: 600px) { .online.cl-pagina .online-dados, .online.cl-pagina .online-feito { margin: 8px auto 0; } }
+/* O sistema pinta label, span e h2 com as cores dele: aqui seguem as do cardápio (claro ou escuro). */
+html body .online :is(.online-dados h2, .online-dados label, .online-rotulo, .online-totais span, .online-totais strong, .online-opcoes button, .online-itens li, .online-qtd b) { color: var(--o-txt); }
+html body .online .online-dados .erro, html body .online .online-rotulo.erro { color: #dc2626; }
