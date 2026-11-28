@@ -10,10 +10,16 @@ export const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
 /** Telas do cliente são sempre claras: o tema escuro salvo no aparelho (do sistema da equipe) não vale aqui. */
 export function useTemaClaro() {
   useEffect(() => {
-    const tinha = document.body.classList.contains("dark");
     document.body.classList.remove("dark");
     return () => {
-      if (tinha) document.body.classList.add("dark");
+      // Saiu da tela do cliente para a da equipe: volta o tema escolhido neste aparelho.
+      let tema = "";
+      try {
+        tema = localStorage.getItem("tema") || "";
+      } catch {
+        /* sem armazenamento */
+      }
+      if (tema === "dark") document.body.classList.add("dark");
     };
   }, []);
 }
