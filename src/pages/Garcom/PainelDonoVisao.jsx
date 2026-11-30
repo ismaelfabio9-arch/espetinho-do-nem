@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import "../../styles/Garcom/PainelDonoVisao.css";
 import PainelDonoRegistro from "./PainelDonoRegistro";
+import PainelDonoLojas from "./PainelDonoLojas";
 import { TIPOS_VENDA, nomeProduto, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 
 /** 66.633,71 (com o ponto do milhar). */
@@ -135,6 +136,7 @@ export default function PainelDonoVisao({ lojas, periodo, setPeriodo, email, atu
   const t = d.total;
   const faixaReg = intervalos(periodo, agora);
   const lojasReg = d.porLoja.map((l) => ({ id: l.id, nome: l.nome, cor: l.cor }));
+  const lojasRaio = lojas.map((l) => ({ ...l, cor: d.porLoja.find((x) => x.id === l.id)?.cor || CORES[0] }));
   const somaPag = Object.values(d.pag).reduce((s, x) => s + x, 0);
   const abertosTotal = d.porLoja.reduce((s, l) => s + l.abertos.length, 0);
   const emAbertoTotal = d.porLoja.reduce((s, l) => s + l.emAberto, 0);
@@ -206,6 +208,8 @@ export default function PainelDonoVisao({ lojas, periodo, setPeriodo, email, atu
           </div>
         </section>
       )}
+
+      <PainelDonoLojas lojas={lojasRaio} ini={faixaReg.ini} fim={faixaReg.fim} versao={atualizadoEm} />
 
       <PainelDonoRegistro lojas={lojasReg} ini={faixaReg.ini} fim={faixaReg.fim} />
 
