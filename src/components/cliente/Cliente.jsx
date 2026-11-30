@@ -3,7 +3,28 @@
 // A lógica do pedido continua em cada página; aqui é só a aparência e a navegação.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { abreEscolha, detalhesMontagem, precosDoCardapio, tipoDe } from "../../utils/montagem";
+import { MULTI, getLoja } from "../../loja";
+import { mesasApi } from "../../tenant";
 import "./Cliente.css";
+
+const MAIS_VENDIDOS = "Mais vendidos";
+const semAcentoNome = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Os mais vendidos da loja (todas as vendas dos últimos 30 dias, contadas pelo servidor). */
+function useMaisVendidos() {
+  const [nomes, setNomes] = useState([]);
+  useEffect(() => {
+    if (!MULTI || !getLoja()) return undefined;
+    let vivo = true;
+    mesasApi("mais-vendidos", { loja: getLoja() }, false)
+      .then((r) => vivo && setNomes(Array.isArray(r.nomes) ? r.nomes : []))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return nomes;
+}
 
 export const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
 
@@ -74,12 +95,13 @@ export function ClienteTopo({ nome, selos = [], linha, acoes = [], aviso, childr
 }
 
 /** Um produto da lista: nome, o que vem, preço (ou preços por tamanho), foto à direita e o +. */
-function Produto({ item, n, off, foto, emoji, montar, onTocar }) {
+function Produto({ item, n, off, foto, emoji, montar, onTocar, posicao }) {
   const precos = precosDoCardapio(item);
   const escolhe = abreEscolha(item, montar);
   return (
     <button type="button" className={`cl-prod ${n ? "sel" : ""} ${off ? "off" : ""}`} onClick={() => onTocar(item)} disabled={off}>
       <span className="cl-prod-txt">
+        {posicao && <span className="cl-prod-top">{posicao}º mais vendido</span>}
         <strong>{item.nome}</strong>
         {(item.montagem?.vem || []).length > 0 && <span className="cl-prod-vem">{item.montagem.vem.join(", ")}</span>}
         {precos ? (
@@ -107,7 +129,21 @@ function Produto({ item, n, off, foto, emoji, montar, onTocar }) {
  * Cardápio inteiro, uma seção por categoria. A faixa de categorias fica presa no topo e marca a seção que
  * está na tela; tocar numa categoria rola até ela. A busca procura em tudo.
  */
-export function CardapioCliente({ categorias, contagem, onTocar, emoji, indisponivel, montar = true, fotos = null }) {
+export function CardapioCliente({ categorias: lista, contagem, onTocar, emoji, indisponivel, montar = true, fotos = null }) {
+  const vendidos = useMaisVendidos();
+  // Os 3 mais vendidos que estão no cardápio agora (e não esgotados) aparecem primeiro.
+  const categorias = useMemo(() => {
+    if (!vendidos.length) return lista;
+    const porNome = new Map();
+    lista.forEach((c) => (c.itens || []).forEach((i) => { if (!porNome.has(semAcentoNome(i.nome))) porNome.set(semAcentoNome(i.nome), { ...i, _cat: c.categoria }); }));
+    const top = [];
+    for (const v of vendidos) {
+      const i = porNome.get(semAcentoNome(v.nome));
+      if (i && !(indisponivel && indisponivel(i)) && !top.some((t) => t.id === i.id)) top.push(i);
+      if (top.length === 3) break;
+    }
+    return top.length ? [{ categoria: MAIS_VENDIDOS, itens: top, destaque: true }, ...lista] : lista;
+  }, [lista, vendidos, indisponivel]);
   const [busca, setBusca] = useState("");
   const [ativa, setAtiva] = useState(categorias[0]?.categoria || "");
   const faixa = useRef(null);
@@ -137,8 +173,8 @@ export function CardapioCliente({ categorias, contagem, onTocar, emoji, indispon
   const achados = useMemo(() => {
     const q = semAcento(busca.trim());
     if (!q) return null;
-    return categorias.flatMap((c) => (c.itens || []).map((i) => ({ ...i, _cat: c.categoria }))).filter((i) => semAcento(i.nome).includes(q) || semAcento((i.montagem?.vem || []).join(" ")).includes(q));
-  }, [busca, categorias]);
+    return lista.flatMap((c) => (c.itens || []).map((i) => ({ ...i, _cat: c.categoria }))).filter((i) => semAcento(i.nome).includes(q) || semAcento((i.montagem?.vem || []).join(" ")).includes(q));
+  }, [busca, lista]);
 
   const ir = (cat) => {
     setAtiva(cat);
@@ -146,9 +182,10 @@ export function CardapioCliente({ categorias, contagem, onTocar, emoji, indispon
     if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 118, behavior: "smooth" });
   };
 
-  const produto = (item, cat) => (
-    <Produto key={item.id} item={item} n={contagem(item)} off={indisponivel ? indisponivel(item) : false} foto={fotos?.[item.id]} emoji={emoji ? emoji(cat) : "🍽️"} montar={montar} onTocar={onTocar} />
+  const produto = (item, cat, posicao) => (
+    <Produto key={item.id} item={item} n={contagem(item)} off={indisponivel ? indisponivel(item) : false} foto={fotos?.[item.id]} emoji={emoji ? emoji(item._cat || cat) : "🍽️"} montar={montar} onTocar={onTocar} posicao={posicao} />
   );
+  const rotulo = (c) => (c.destaque ? "★ " : emoji ? `${emoji(c.categoria)} ` : "");
 
   return (
     <div className="cl-cardapio">
@@ -158,7 +195,7 @@ export function CardapioCliente({ categorias, contagem, onTocar, emoji, indispon
           <nav className="cl-cats" ref={faixa} aria-label="Categorias">
             {categorias.map((c) => (
               <button type="button" key={c.categoria} data-cat={c.categoria} className={c.categoria === ativa ? "ativa" : ""} onClick={() => ir(c.categoria)}>
-                {emoji ? `${emoji(c.categoria)} ` : ""}
+                {rotulo(c)}
                 {c.categoria}
               </button>
             ))}
@@ -173,13 +210,13 @@ export function CardapioCliente({ categorias, contagem, onTocar, emoji, indispon
         </section>
       ) : (
         categorias.map((c) => (
-          <section key={c.categoria} id={idDaSecao(c.categoria)} className="cl-secao">
+          <section key={c.categoria} id={idDaSecao(c.categoria)} className={`cl-secao ${c.destaque ? "cl-secao-top" : ""}`}>
             <h2>
-              {emoji ? `${emoji(c.categoria)} ` : ""}
+              {rotulo(c)}
               {c.categoria}
-              <small>{(c.itens || []).length}</small>
+              {c.destaque ? <small>da casa</small> : <small>{(c.itens || []).length}</small>}
             </h2>
-            <div className="cl-lista">{(c.itens || []).map((i) => produto(i, c.categoria))}</div>
+            <div className="cl-lista">{(c.itens || []).map((i, k) => produto(i, c.categoria, c.destaque ? k + 1 : undefined))}</div>
           </section>
         ))
       )}
