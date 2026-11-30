@@ -201,3 +201,20 @@ html body .cl-folha .cl-item-det li { color: var(--cl-mut, #6b7280) !important; 
   .cl-pagina .cl-secao-top .cl-prod { border-color: rgba(251, 191, 36, 0.45); }
   .cl-pagina .cl-secao-top h2 { color: #fbbf24 !important; }
 }
+/* Mais vendidos lado a lado. */
+.cl-top-lista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cl-top { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border-radius: 16px; border: 1px solid #fcd34d; background: var(--cl-card); color: var(--cl-txt) !important; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.cl-top.sel { border-color: var(--cl-verde); box-shadow: 0 0 0 1px var(--cl-verde); }
+.cl-top-foto { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; background: var(--cl-verde-claro); font-size: 34px; margin-bottom: 4px; }
+.cl-top-foto img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+.cl-top-foto .cl-prod-mais { right: -4px; bottom: -4px; min-width: 30px; height: 30px; font-size: 18px; }
+.cl-top-pos { position: absolute; top: 6px; left: 6px; padding: 2px 7px; border-radius: 999px; background: #f59e0b; color: #fff !important; font-size: 12px; font-weight: 800; }
+.cl-top strong { font-size: 13.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cl-top-preco { font-size: 13.5px; font-weight: 800; color: var(--cl-txt) !important; }
+@media (min-width: 700px) { .cl-top strong, .cl-top-preco { font-size: 15px; } .cl-top { padding: 10px 10px 12px; } }
+@media (prefers-color-scheme: dark) {
+  .cl-pagina .cl-top { border-color: rgba(251, 191, 36, 0.45); }
+  .cl-pagina .cl-top.sel { border-color: #22c55e; box-shadow: 0 0 0 1px #22c55e; }
+  .cl-pagina .cl-top-foto { background: #1d2a22; }
+  .cl-pagina .cl-top-pos { background: #d97706; }
+}

@@ -240,7 +240,28 @@ export function CardapioCliente({ categorias: lista, contagem, onTocar, emoji, i
               {c.categoria}
               {c.destaque ? <small>da casa</small> : <small>{(c.itens || []).length}</small>}
             </h2>
-            <div className="cl-lista">{(c.itens || []).map((i, k) => produto(i, c.categoria, c.destaque ? k + 1 : undefined))}</div>
+            {c.destaque ? (
+              <div className="cl-top-lista">
+                {(c.itens || []).map((i, k) => {
+                  const n = contagem(i);
+                  const precos = precosDoCardapio(i);
+                  const preco = precos ? Math.min(...precos.map((x) => Number(x.preco || 0))) : i.preco;
+                  return (
+                    <button type="button" key={i.id} className={`cl-top ${n ? "sel" : ""}`} onClick={() => onTocar(i)}>
+                      <span className="cl-top-foto">
+                        {fotos?.[i.id] ? <img src={fotos[i.id]} alt="" loading="lazy" /> : <span aria-hidden="true">{emoji ? emoji(i._cat) : "🍽️"}</span>}
+                        <span className="cl-top-pos">{k + 1}º</span>
+                        <span className={`cl-prod-mais ${n ? "com" : ""}`} aria-hidden="true">{n ? n : "+"}</span>
+                      </span>
+                      <strong>{i.nome}</strong>
+                      <span className="cl-top-preco">{precos ? "a partir de " : ""}R$ {moeda(preco)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="cl-lista">{(c.itens || []).map((i) => produto(i, c.categoria))}</div>
+            )}
           </section>
         ))
       )}

@@ -631,6 +631,9 @@ function CardapioMesa() {
         criadoEm: serverTimestamp(),
       });
 
+      if (pedidoMesaAberto?.id) {
+        await updateDoc(doc(db, ...L(), "pedidos", pedidoMesaAberto.id), { pedidoConta: { forma: formaPagamento, pagaCom: dinheiro ? valorPagaCom : 0, troco, em: new Date().toISOString() } }).catch(() => {});
+      }
       setMensagem(
         `Total: R$ ${formatarMoeda(totalConta)} • Pagamento: ${formaPagamento}${textoTroco} • O garçom já foi notificado.`
       );
