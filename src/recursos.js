@@ -41,8 +41,48 @@ export const RECURSOS = {
   // Dinheiro completo (pedido da Kit Burger): aba Hoje no Dinheiro (sangria, reforço, saída de alimento, acabou), fechamento do dia
   // com tudo e dona tirou/fica no caixa, saiu diferente na comanda, Preço certo ligado aos lançamentos e senha da dona.
   "dinheiro-completo": false,
+  // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
+  "mais-vendidos": true,
+  registro: true,
   beta: false,
 };
+
+/**
+ * Em que plano fica cada função. Mesma lista do site (iftech: src/lib/mesas-planos.ts). O que o Tio escolhe
+ * no Admin (Planos do Mesas) fica em settings/mesasPlanos e vale mais que este padrão.
+ */
+export const NIVEL_FUNCAO_PADRAO = {
+  "montar-prato": "basico", "imprimir-cozinha": "basico", "mais-vendidos": "basico", registro: "basico",
+  viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo",
+  "qr-pedido": "premium", "chamar-garcom": "premium", "pedir-conta": "premium", "pedido-online": "premium", custos: "premium",
+  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "dinheiro-completo": "quem-pediu", beta: "quem-pediu",
+};
+const RANK = { basico: 0, completo: 1, premium: 2, "quem-pediu": 9 };
+let cfgPlanos = null;
+let ouvindoPlanos = false;
+function acompanharPlanos() {
+  if (ouvindoPlanos || !MULTI) return;
+  ouvindoPlanos = true;
+  onSnapshot(
+    doc(db, "settings", "mesasPlanos"),
+    (s) => {
+      cfgPlanos = s.exists() ? s.data() : null;
+      ouvintes.forEach((fn) => fn());
+    },
+    () => {}
+  );
+}
+const nivelDaFuncao = (nome) => (RANK[cfgPlanos?.funcoes?.[nome]] !== undefined ? cfgPlanos.funcoes[nome] : NIVEL_FUNCAO_PADRAO[nome] || null);
+const mudancasDe = (nome) => [...(nome === "custos" ? [{ antes: "completo", ate: CUSTOS_COMPLETO_ATE }] : []), ...(Array.isArray(cfgPlanos?.mudancas?.[nome]) ? cfgPlanos.mudancas[nome] : [])];
+/** A loja deste plano tem a função? (null = a função não segue plano). */
+function temPeloPlano(plano, nome) {
+  const lvl = nivelDaFuncao(nome);
+  if (!lvl || RANK[plano] === undefined) return null;
+  if (RANK[plano] >= RANK[lvl]) return true;
+  const em = criadaEm(getTenant().loja);
+  if (em === null) return false;
+  return mudancasDe(nome).some((m) => RANK[m.antes] !== undefined && em < Date.parse(m.ate) && RANK[plano] >= RANK[m.antes]);
+}
 
 /** O que cada plano NÃO tem. Mesma lista no site (iftech: src/lib/mesas-planos.ts). */
 export const PLANO_DESLIGA = {
@@ -87,17 +127,14 @@ export function temRecurso(nome) {
   const padrao = RECURSOS[nome] ?? false;
   if (!MULTI) return padrao;
   acompanhar();
+  acompanharPlanos();
   if (typeof atual[nome] === "boolean") return atual[nome];
-  if (nome === "custos") {
-    // Sem plano (loja antiga ou instalação própria): vem junto com Finanças, como era.
-    if (!planoAtual) return temRecurso("financas");
-    if (planoAtual === "completo") {
-      const em = criadaEm(getTenant().loja);
-      if (em !== null && em < Date.parse(CUSTOS_COMPLETO_ATE)) return temRecurso("financas");
-    }
+  // Sem plano (loja antiga ou instalação própria): Ingredientes vêm junto com Finanças, como era.
+  if (nome === "custos" && !planoAtual) return temRecurso("financas");
+  if (planoAtual) {
+    const pelo = temPeloPlano(planoAtual, nome);
+    if (pelo !== null) return pelo;
   }
-  if (planoAtual && PLANO_LIGA[planoAtual].includes(nome)) return true;
-  if (planoAtual && PLANO_DESLIGA[planoAtual].includes(nome)) return false;
   // Primeiros recursos foram gravados no cadastro da loja (mesasLojas/<id>.recursos).
   const antigo = getTenant().loja?.recursos?.[nome];
   return typeof antigo === "boolean" ? antigo : padrao;
@@ -155,9 +192,6 @@ export function usePlanoQueLibera(nome) {
 /** Desligada por causa do plano? Devolve o nome do menor plano que tem a função (ex.: "Completo"); senão null. */
 export function planoQueLibera(nome) {
   if (!MULTI || temRecurso(nome) || typeof atual[nome] === "boolean" || !planoAtual) return null;
-  const ordem = ["basico", "completo", "premium"];
-  const tem = (k) => PLANO_LIGA[k].includes(nome) || (!PLANO_DESLIGA[k].includes(nome) && RECURSOS[nome] !== false);
-  if (tem(planoAtual)) return null;
-  const p = ordem.find((k) => ordem.indexOf(k) > ordem.indexOf(planoAtual) && tem(k));
-  return p ? NOME_PLANO[p] : null;
+  const lvl = nivelDaFuncao(nome);
+  return lvl && NOME_PLANO[lvl] && RANK[lvl] > RANK[planoAtual] ? NOME_PLANO[lvl] : null;
 }
