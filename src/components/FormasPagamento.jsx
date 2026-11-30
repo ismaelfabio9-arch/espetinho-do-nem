@@ -125,9 +125,7 @@ export default function FormasPagamento({ valor, partes, onChange, taxas }) {
           )}
           <p className={`fp-status ${r.ok ? "ok" : ""}`} role="status">
             {r.ok
-              ? r.troco > 0
-                ? `✓ Valor completo · Troco: R$ ${moeda(r.troco)}`
-                : "✓ Valor completo"
+              ? "✓ Valor completo"
               : restante > 0
                 ? `Falta R$ ${moeda(restante)}${marcadas.length === 1 ? " — pagou em mais de uma forma? Marque outra acima." : ""}`
                 : r.erro}
