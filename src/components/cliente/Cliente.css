@@ -179,8 +179,8 @@ html body .cl-folha .cl-item-det li { color: var(--cl-mut, #6b7280) !important; 
   .cl-pagina .modal-nome-card { background: #171a1f; border-color: #262a31; }
   html body .cl-pagina .modal-nome-card h2 { color: #f3f4f6 !important; }
   html body .cl-pagina .modal-nome-card p { color: #9ca3af !important; }
-  .cl-pagina .formas-pagamento button { background: #0d0f12; border-color: #2f343c; color: #f3f4f6; }
-  .cl-pagina .formas-pagamento button.ativo { background: #22c55e; border-color: #22c55e; color: #052e16; }
+  .cl-pagina .modal-pagar .formas-pagamento button { background: #0d0f12; border-color: #2f343c; color: #f3f4f6; }
+  .cl-pagina .modal-pagar .formas-pagamento button.ativo { background: #22c55e; border-color: #22c55e; color: #052e16; }
   .cl-pagina .troco-opcoes button { background: #0d0f12; border-color: #2f343c; color: #f3f4f6 !important; }
   .cl-pagina .troco-opcoes button.ativo { background: rgba(34, 197, 94, 0.16); border-color: #22c55e; color: #4ade80 !important; }
   .cl-pagina .troco-caixa { background: #0d0f12; border-color: #262a31; }
