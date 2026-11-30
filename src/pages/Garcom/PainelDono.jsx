@@ -55,7 +55,7 @@ export default function PainelDono() {
             getDocs(collection(dbDono, "mesasLojas", l.id, "vendasDia")),
             getDocs(collection(dbDono, "mesasLojas", l.id, "pedidos")).catch(() => ({ docs: [] })),
           ]);
-          return { id: l.id, nome: l.name || "Loja", dias: dias.docs.map((d) => d.data()), hoje: hoje.docs.map((d) => d.data()), abertos: abertos.docs.map((d) => d.data()) };
+          return { id: l.id, nome: l.name || "Loja", membros: Array.isArray(l.memberEmails) ? l.memberEmails.length : null, dias: dias.docs.map((d) => d.data()), hoje: hoje.docs.map((d) => d.data()), abertos: abertos.docs.map((d) => d.data()) };
         })
       );
       setLojas(comDados);
