@@ -40,7 +40,7 @@ export function Vendas() {
         { id: "hoje", nome: "Pedidos de hoje", tela: () => <HistoricoMesas /> },
         { id: "dias", nome: "Dias anteriores", tela: () => <Historico /> },
         { id: "relatorio", nome: "Relatório", recurso: "relatorios", senha: true, tela: () => (completo ? <RelatorioCompleto /> : <RelatorioGerencial />) },
-        { id: "mexido", nome: "O que foi mexido", soDono: true, senha: true, tela: () => <Registro /> },
+        { id: "mexido", nome: "O que foi mexido", recurso: "registro", soDono: true, senha: true, tela: () => <Registro /> },
       ]}
     />
   );
@@ -132,7 +132,7 @@ function RelatorioArea() {
         { id: "pedidos", nome: "Pedidos do dia", tela: () => <HistoricoMesas emRelatorio /> },
         { id: "dias", nome: "Dias anteriores", tela: () => <Historico emRelatorio /> },
         ...(custos && souDono ? [{ id: "estoque", nome: "Estoque e perdas", senha: true, tela: () => <Insumos embutido semLista somente={["perdas", "historico"]} /> }] : []),
-        { id: "mexido", nome: "O que foi mexido", soDono: true, senha: true, tela: () => <Registro emRelatorio /> },
+        { id: "mexido", nome: "O que foi mexido", recurso: "registro", soDono: true, senha: true, tela: () => <Registro emRelatorio /> },
       ]}
     />
   );

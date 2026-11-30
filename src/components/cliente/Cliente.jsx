@@ -7,6 +7,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "../../firebase";
 import { L, MULTI, getLoja } from "../../loja";
 import { mesasApi } from "../../tenant";
+import { useRecurso } from "../../recursos";
 import "./Cliente.css";
 
 const MAIS_VENDIDOS = "Mais vendidos";
@@ -34,8 +35,10 @@ async function contarNaLoja() {
 
 /** Os mais vendidos da loja (todas as vendas dos últimos 30 dias, contadas pelo servidor). */
 function useMaisVendidos() {
+  const ligado = useRecurso("mais-vendidos");
   const [nomes, setNomes] = useState([]);
   useEffect(() => {
+    if (!ligado) return setNomes([]);
     let vivo = true;
     const busca = MULTI
       ? getLoja()
@@ -46,7 +49,7 @@ function useMaisVendidos() {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [ligado]);
   return nomes;
 }
 
