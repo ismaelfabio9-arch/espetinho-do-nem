@@ -83,9 +83,13 @@ export default function FormasPagamento({ valor, partes, onChange, taxas }) {
             {marcadas.map((f) => {
               const v = numero(partes[f]);
               const ct = taxas && v > 0 ? totalNoCartao(v, taxas, f) : null;
+              // Dinheiro: o valor é o que o cliente entregou; o troco sai da diferença.
+              const dinheiro = f === "Dinheiro";
+              const precisa = dinheiro ? Math.max(0, c(valor) - somaPartes(Object.fromEntries(Object.entries(partes).filter(([k]) => k !== f)))) / 100 : 0;
+              const notas = dinheiro && precisa > 0 ? [...new Set([10, 20, 50, 100, 200].map((n) => Math.ceil((precisa + 0.001) / n) * n))].filter((n) => n > precisa).slice(0, 3) : [];
               return (
                 <div key={f} className="fp-linha">
-                  <span className="fp-forma">{f}</span>
+                  <span className="fp-forma">{dinheiro ? "Dinheiro recebido" : f}</span>
                   <label className="fp-valor">
                     R$
                     <input
@@ -96,6 +100,14 @@ export default function FormasPagamento({ valor, partes, onChange, taxas }) {
                       aria-label={`Valor pago no ${f}`}
                     />
                   </label>
+                  {notas.length > 0 && (
+                    <span className="fp-notas">
+                      <button type="button" className={c(v) === c(precisa) ? "ativo" : ""} onClick={() => onChange({ ...partes, [f]: moeda(precisa) })}>Valor certo</button>
+                      {notas.map((n) => (
+                        <button type="button" key={n} className={c(v) === n * 100 ? "ativo" : ""} onClick={() => onChange({ ...partes, [f]: moeda(n) })}>R$ {n}</button>
+                      ))}
+                    </span>
+                  )}
                   {ct && ct.taxa > 0 && (
                     <small className="fp-cartao">
                       Cobrar na maquininha: <b>R$ {moeda(ct.total)}</b> (taxa R$ {moeda(ct.taxa)})
@@ -105,6 +117,12 @@ export default function FormasPagamento({ valor, partes, onChange, taxas }) {
               );
             })}
           </div>
+          {r.ok && r.troco > 0 && (
+            <div className="fp-troco" role="status">
+              <span>Levar de troco</span>
+              <b>R$ {moeda(r.troco)}</b>
+            </div>
+          )}
           <p className={`fp-status ${r.ok ? "ok" : ""}`} role="status">
             {r.ok
               ? r.troco > 0

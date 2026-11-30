@@ -35,7 +35,7 @@ import PratoNoPedido from "../../components/PratoNoPedido";
 import { totalNoCartao, useTaxas } from "../../utils/taxas";
 import { useRecurso } from "../../recursos";
 import ContaParcial from "../../components/ContaParcial";
-import FormasPagamento, { resolverPartes } from "../../components/FormasPagamento";
+import FormasPagamento, { FORMAS, moeda as moedaFP, resolverPartes } from "../../components/FormasPagamento";
 import { ajustarPartes, falta as faltaDaConta, textoPagamentos, totalPago as totalPagoMesa } from "../../utils/conta";
 import { MONTAGEM_ALMOCO, detalhesMontagem, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha } from "../../utils/montagem";
 import { baixarInsumos } from "../../utils/insumos";
@@ -255,9 +255,12 @@ if (pedidosDaMesa.length === 0) {
         return a.nome.localeCompare(b.nome);
       });
 
+      // O que o cliente pediu ao pedir a conta (forma, com quanto vai pagar e troco): o mais recente.
+      const pedidoConta = pedidosDaMesa.map((p) => p.pedidoConta).filter(Boolean).sort((a, b) => String(b.em || "").localeCompare(String(a.em || "")))[0] || null;
       setPedidoMesa({
         id: pedidosDaMesa[0].id,
         pedidosIds: idsEncontrados,
+        pedidoConta,
         tipo: "mesa",
         mesa: Number(id),
         itens: itensOrdenados,
@@ -795,7 +798,13 @@ if (pedidosDaMesa.length === 0) {
 
   function abrirModalEncerrar() {
     setEtapaEncerrar("opcoes");
-    setPartesEncerrar({});
+    // O cliente já disse como vai pagar pelo QR: começa marcado (no dinheiro, com o valor que ele vai dar).
+    const pc = pedidoMesa?.pedidoConta;
+    const falta = pagamentosMesa.length ? faltaDaConta(totalMesa, pagamentosMesa) : totalGeralMesa;
+    if (pc && FORMAS.includes(pc.forma) && falta > 0 && !(pc.forma !== "Dinheiro" && pagamentosMesa.length)) {
+      const valor = pc.forma === "Dinheiro" && Number(pc.pagaCom) > falta ? Number(pc.pagaCom) : falta;
+      setPartesEncerrar({ [pc.forma]: moedaFP(valor) });
+    } else setPartesEncerrar({});
     setMostrarModalEncerrarMesa(true);
   }
 
@@ -1110,6 +1119,13 @@ if (pedidosDaMesa.length === 0) {
               </p>
             )}
 
+            {valorAPagarEncerrar > 0 && pedidoMesa?.pedidoConta && (
+              <p className="pedido-conta-cliente">
+                O cliente pediu a conta: <b>{pedidoMesa.pedidoConta.forma}</b>
+                {pedidoMesa.pedidoConta.forma === "Dinheiro" &&
+                  (Number(pedidoMesa.pedidoConta.pagaCom) > 0 ? <> · vai pagar com <b>R$ {formatarMoeda(pedidoMesa.pedidoConta.pagaCom)}</b></> : <> · valor certo, sem troco</>)}
+              </p>
+            )}
             {valorAPagarEncerrar > 0 && (
               <FormasPagamento valor={valorAPagarEncerrar} partes={partesEncerrar} onChange={setPartesEncerrar} taxas={taxas} />
             )}
