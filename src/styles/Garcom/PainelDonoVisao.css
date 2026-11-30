@@ -139,3 +139,4 @@ body.dark .pd-reg-valor.menos { color: #f87171 !important; }
   .pd-bloco, .pd-hero, .pd-kpis > div, .pd-loja { break-inside: avoid; }
 }
 .pd-loja-topo, .pd-loja-topo b { color: var(--text) !important; }
+.pd-reg-linha, .pd-reg-linha .pd-reg-topo b, .pd-reg-linha .pd-reg-texto, .pd-reg-card { color: var(--text) !important; }

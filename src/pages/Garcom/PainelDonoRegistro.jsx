@@ -33,7 +33,7 @@ function grupoDe(r) {
   if (/apagou|liberou|tirou o acesso/i.test(a)) return "atencao";
   return "";
 }
-const ATENCAO = new Set(["tirou", "perda", "saida", "acabou", "caixa", "preco", "comanda", "atencao"]);
+const ATENCAO = new Set(["tirou", "perda", "saida", "acabou", "preco", "comanda", "atencao"]);
 const caixaNaoBateu = (r) => /Fechou o caixa/i.test(r.acao) && /(faltou|sobrou) R\$/i.test(r.texto || "");
 
 const RESUMO = [
@@ -143,7 +143,7 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
             <button type="button" key={x.id} className={`pd-reg-card ${filtro === x.id ? "on" : ""} ${alerta ? "alerta" : ""} ${g.n ? "" : "vazio"}`} onClick={() => setFiltro(filtro === x.id ? "atencao" : x.id)}>
               <span>{x.nome}</span>
               <b>{valorDoResumo(x.id, g)}</b>
-              <small>{partes.length ? partes.slice(0, 3).map(([k, n]) => (n > 1 ? `${k} (${n})` : k)).join(", ") : g.n && x.id !== "acabou" ? `${g.n} ${g.n === 1 ? "vez" : "vezes"}` : x.dica}</small>
+              <small>{partes.length ? partes.slice(0, 3).map(([k, n]) => (n > 1 ? `${k} (${n})` : k)).join(", ") : g.n && !["acabou", "comanda", "preco", "caixa"].includes(x.id) ? `${g.n} ${g.n === 1 ? "vez" : "vezes"}` : x.dica}</small>
             </button>
           );
         })}
