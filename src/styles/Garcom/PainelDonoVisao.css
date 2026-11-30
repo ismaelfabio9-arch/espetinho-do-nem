@@ -86,6 +86,48 @@ body.dark .pd-var.desce { color: #f87171 !important; }
 .pd-prod-topo b { font-variant-numeric: tabular-nums; }
 .pd-rodape { margin: 4px 2px 0; font-size: 12px; color: var(--muted) !important; }
 
+
+/* O que aconteceu nas lojas */
+.pd-reg-lojas, .pd-reg-filtros { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
+.pd-reg-lojas button, .pd-reg-filtros button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pd-reg-lojas button.on, .pd-reg-filtros button.on { background: var(--text); border-color: var(--text); color: var(--card) !important; }
+.pd-reg-lojas i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.pd-reg-sel { align-self: center; font-size: 12.5px; color: var(--muted) !important; white-space: nowrap; }
+.pd-reg-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.pd-reg-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.pd-reg-card span { font-size: 12.5px; color: var(--muted) !important; }
+.pd-reg-card b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pd-reg-card small { font-size: 11.5px; color: var(--muted) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-reg-card.vazio b { color: var(--muted) !important; font-weight: 700; }
+.pd-reg-card.alerta { border-color: color-mix(in srgb, #f59e0b 55%, var(--border)); background: color-mix(in srgb, #f59e0b 8%, var(--card-2)); }
+.pd-reg-card.alerta b { color: #b45309 !important; }
+body.dark .pd-reg-card.alerta b { color: #fbbf24 !important; }
+.pd-reg-card.on { outline: 2px solid var(--green); outline-offset: -1px; }
+.pd-reg-dia h3 { margin: 12px 0 2px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted) !important; }
+.pd-reg-linha { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: start; padding: 9px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: default; }
+.pd-reg-hora { font-size: 12.5px; color: var(--muted) !important; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.pd-reg-corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pd-reg-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pd-reg-topo b { font-size: 14.5px; }
+.pd-reg-topo em { font-style: normal; font-size: 12px; font-weight: 700; }
+.pd-reg-texto { font-size: 13.5px; overflow-wrap: anywhere; }
+.pd-reg-motivo { font-size: 12.5px; color: #b45309 !important; }
+body.dark .pd-reg-motivo { color: #fbbf24 !important; }
+.pd-reg-quem { font-size: 11.5px; color: var(--muted) !important; }
+.pd-reg-detalhes { display: flex; flex-direction: column; gap: 1px; margin: 3px 0 1px; padding: 6px 8px; border-radius: 8px; background: var(--card-2); font-size: 12.5px; }
+.pd-reg-valor { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: #16a34a !important; }
+.pd-reg-valor.menos { color: #dc2626 !important; }
+body.dark .pd-reg-valor { color: #4ade80 !important; }
+body.dark .pd-reg-valor.menos { color: #f87171 !important; }
+.pd-reg-linha.atencao .pd-reg-topo b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #f59e0b; vertical-align: 2px; }
+.pd-reg-mais { width: 100%; margin-top: 8px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+@media (min-width: 900px) {
+  .pd-reg-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .pd-reg-resumo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
 @media (min-width: 900px) {
   .pd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pd-duas { grid-template-columns: 1fr 1fr; align-items: start; }
