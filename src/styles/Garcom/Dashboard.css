@@ -517,3 +517,13 @@ body.dark .table-card-ref.alvo-troca {
 .areas-ref a span { font-size: 13.5px; font-weight: 800; line-height: 1.2; }
 .menu-secao { display: block; margin: 12px 0 4px; padding: 0 14px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .menu-lateral a small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* Troco do pedido de conta em dinheiro. */
+.toast-troco { display: block; margin-top: 2px; font-weight: 800; color: #b45309 !important; }
+body.dark .toast-troco { color: #fbbf24 !important; }
+.troco-garcom.destaque { border: 2px solid #f59e0b; background: #fffbeb; }
+.troco-garcom.destaque span { color: #92400e !important; font-weight: 700; }
+.troco-garcom.destaque strong { color: #b45309 !important; font-size: 22px; }
+body.dark .troco-garcom.destaque { background: rgba(245, 158, 11, 0.12); }
+body.dark .troco-garcom.destaque span { color: #fcd34d !important; }
+body.dark .troco-garcom.destaque strong { color: #fbbf24 !important; }

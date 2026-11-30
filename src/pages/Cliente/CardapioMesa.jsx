@@ -55,6 +55,8 @@ function CardapioMesa() {
   const [sacolaAberta, setSacolaAberta] = useState(false);
   const [contaAberta, setContaAberta] = useState(false);
   const [formaPagamento, setFormaPagamento] = useState("");
+  // Dinheiro: com quanto o cliente vai pagar ("exato" = sem troco).
+  const [pagaCom, setPagaCom] = useState("");
   const [produtos, setProdutos] = useState([]);
   // Funções que a IFTech pode desligar só nesta loja (Central da Loja).
   const pedidoLigado = useRecurso("qr-pedido");
@@ -580,18 +582,32 @@ function CardapioMesa() {
       return;
     }
 
+    const totalConta = pedidoMesaAberto?.total || total;
+    const dinheiro = formaPagamento === "Dinheiro";
+    const valorPagaCom = pagaCom === "exato" ? 0 : Number(String(pagaCom).replace(/\./g, "").replace(",", ".")) || 0;
+    if (dinheiro && pagaCom !== "exato" && !(valorPagaCom > 0)) {
+      setMensagem("Diga com quanto vai pagar, para o garçom já levar o troco.");
+      return;
+    }
+    if (dinheiro && valorPagaCom > 0 && valorPagaCom < totalConta) {
+      setMensagem(`O valor precisa ser pelo menos R$ ${formatarMoeda(totalConta)}.`);
+      return;
+    }
+    const troco = dinheiro && valorPagaCom > totalConta ? Math.round((valorPagaCom - totalConta) * 100) / 100 : 0;
+    const textoTroco = troco > 0 ? ` • Troco: R$ ${formatarMoeda(troco)}` : "";
+
     setEnviando(true);
 
-    const totalConta = pedidoMesaAberto?.total || total;
     const totalItensConta = pedidoMesaAberto?.totalItens || 0;
     const itensConta = pedidoMesaAberto?.itens || [];
 
     if (MULTI) {
       try {
-        await mesasApi("chamar", { loja: getLoja(), mesa: Number(mesa), tipo: "pagamento", formaPagamento }, false);
-        setMensagem(`Total: R$ ${formatarMoeda(totalConta)} • Pagamento: ${formaPagamento} • O garçom já foi notificado.`);
+        await mesasApi("chamar", { loja: getLoja(), mesa: Number(mesa), tipo: "pagamento", formaPagamento, pagaCom: dinheiro ? valorPagaCom : 0 }, false);
+        setMensagem(`Total: R$ ${formatarMoeda(totalConta)} • Pagamento: ${formaPagamento}${textoTroco} • O garçom já foi notificado.`);
         setMostrarModalPagamento(false);
         setFormaPagamento("");
+        setPagaCom("");
       } catch (erro) {
         setMensagem(erro.message || "Erro ao pedir a conta.");
       }
@@ -604,8 +620,9 @@ function CardapioMesa() {
         mesa: Number(mesa),
         tipo: "pagamento",
         som: "conta",
-        mensagem: `Mesa ${mesa} pediu pagamento`,
+        mensagem: troco > 0 ? `Mesa ${mesa} pediu pagamento · levar R$ ${formatarMoeda(troco)} de troco` : `Mesa ${mesa} pediu pagamento`,
         formaPagamento,
+        ...(dinheiro ? { pagaCom: valorPagaCom, troco } : {}),
         total: totalConta,
         totalItens: totalItensConta,
         itens: itensConta,
@@ -615,11 +632,12 @@ function CardapioMesa() {
       });
 
       setMensagem(
-        `Total: R$ ${formatarMoeda(totalConta)} • Pagamento: ${formaPagamento} • O garçom já foi notificado.`
+        `Total: R$ ${formatarMoeda(totalConta)} • Pagamento: ${formaPagamento}${textoTroco} • O garçom já foi notificado.`
       );
 
       setMostrarModalPagamento(false);
       setFormaPagamento("");
+      setPagaCom("");
 
       setTimeout(() => {
         setMensagem("");
@@ -675,7 +693,7 @@ function CardapioMesa() {
 
       {mostrarModalPagamento && (
         <div className="modal-nome-cliente">
-          <div className="modal-nome-card">
+          <div className="modal-nome-card modal-pagar">
             <h2>Como deseja pagar?</h2>
 
             <p>
@@ -687,15 +705,42 @@ function CardapioMesa() {
                 <button
                   key={forma}
                   className={formaPagamento === forma ? "ativo" : ""}
-                  onClick={() => setFormaPagamento(forma)}
+                  onClick={() => { setFormaPagamento(forma); if (forma !== "Dinheiro") setPagaCom(""); }}
                 >
                   {forma}
                 </button>
               ))}
             </div>
 
+            {formaPagamento === "Dinheiro" && (() => {
+              const conta = pedidoMesaAberto?.total || total;
+              const notas = [...new Set([10, 20, 50, 100, 200].map((n) => Math.ceil((conta + 0.001) / n) * n))].filter((v) => v > conta).slice(0, 3);
+              const valor = pagaCom === "exato" ? 0 : Number(String(pagaCom).replace(/\./g, "").replace(",", ".")) || 0;
+              const troco = valor > conta ? valor - conta : 0;
+              return (
+                <div className="troco-caixa">
+                  <span className="troco-titulo">Vai pagar com quanto?</span>
+                  <div className="troco-opcoes">
+                    <button type="button" className={pagaCom === "exato" ? "ativo" : ""} onClick={() => setPagaCom("exato")}>Valor certo</button>
+                    {notas.map((n) => (
+                      <button type="button" key={n} className={valor === n ? "ativo" : ""} onClick={() => setPagaCom(String(n))}>R$ {n}</button>
+                    ))}
+                  </div>
+                  <input
+                    className="troco-input"
+                    inputMode="decimal"
+                    placeholder="Outro valor (ex.: 40)"
+                    value={pagaCom === "exato" || notas.includes(valor) ? "" : pagaCom}
+                    onChange={(e) => setPagaCom(e.target.value.replace(/[^\d,.]/g, ""))}
+                  />
+                  {troco > 0 && <p className="troco-valor">Seu troco: <b>R$ {formatarMoeda(troco)}</b></p>}
+                  {valor > 0 && valor < conta && <p className="troco-erro">Falta R$ {formatarMoeda(conta - valor)}</p>}
+                </div>
+              );
+            })()}
+
             <div className="modal-nome-botoes">
-              <button onClick={() => setMostrarModalPagamento(false)}>
+              <button onClick={() => { setMostrarModalPagamento(false); setPagaCom(""); }}>
                 Cancelar
               </button>
               <button onClick={pedirConta}>Solicitar</button>

@@ -482,6 +482,7 @@ function Dashboard() {
             <strong>💳 Mesa {toast.mesa} pediu pagamento</strong>
             <span>R$ {formatarMoeda(toast.total || 0)}</span>
             <small>Forma: {toast.formaPagamento || "Não informado"}</small>
+            {toast.troco > 0 && <small className="toast-troco">Receber R$ {formatarMoeda(toast.pagaCom)} · levar R$ {formatarMoeda(toast.troco)} de troco</small>}
           </div>
         ))}
 
@@ -511,6 +512,22 @@ function Dashboard() {
               <span>Total da mesa</span>
               <strong>R$ {formatarMoeda(pagamentoAberto.total || 0)}</strong>
             </div>
+
+            {pagamentoAberto.pagaCom > 0 && (
+              <div className="pedido-total troco-garcom">
+                <span>Vai pagar com</span>
+                <strong>R$ {formatarMoeda(pagamentoAberto.pagaCom)}</strong>
+              </div>
+            )}
+            {pagamentoAberto.troco > 0 && (
+              <div className="pedido-total troco-garcom destaque">
+                <span>Levar de troco</span>
+                <strong>R$ {formatarMoeda(pagamentoAberto.troco)}</strong>
+              </div>
+            )}
+            {pagamentoAberto.formaPagamento === "Dinheiro" && !(pagamentoAberto.pagaCom > 0) && pagamentoAberto.pagaCom !== undefined && (
+              <p>Vai pagar com o valor certo, sem troco.</p>
+            )}
 
             <div className="modal-fechar-dia-botoes">
               <button

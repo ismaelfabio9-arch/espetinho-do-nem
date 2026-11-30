@@ -478,3 +478,15 @@ body.dark .produto-esgotado {
 /* Aviso da taxa da maquininha repassada ao cliente */
 .aviso-taxa-cartao { margin-top: 6px; font-size: 13px; opacity: 0.85; }
 .cardapio-resumo-editar { display: block; margin-top: 3px; padding: 0; border: 0; background: none; color: #22c55e; font-weight: 700; font-size: 13px; cursor: pointer; }
+
+/* Janela de pagamento: claro por padrão (o escuro fica em Cliente.css). */
+.modal-pagar .formas-pagamento button { background: #f9fafb; border-color: #e5e7eb; color: #111827; }
+.modal-pagar .formas-pagamento button.ativo { background: #16a34a; border-color: #16a34a; color: #fff; }
+.troco-caixa { margin: -4px 0 16px; padding: 12px; border-radius: 14px; border: 1px solid #e5e7eb; background: #f9fafb; text-align: left; display: grid; gap: 8px; }
+html body .troco-titulo { font-size: 14px; font-weight: 800; color: #111827 !important; }
+.troco-opcoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.troco-opcoes button { padding: 10px 4px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; color: #111827 !important; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.troco-opcoes button.ativo { background: #dcfce7; border-color: #16a34a; color: #166534 !important; }
+.modal-nome-card .troco-input { margin: 0; padding: 11px 12px; font-size: 16px; }
+html body .modal-nome-card .troco-valor { margin: 0; font-size: 15px; color: #166534 !important; }
+html body .modal-nome-card .troco-erro { margin: 0; font-size: 13.5px; color: #dc2626 !important; }
