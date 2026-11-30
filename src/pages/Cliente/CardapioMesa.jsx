@@ -216,6 +216,7 @@ function CardapioMesa() {
       });
 
       setPedidoMesaAberto({
+        id: pedidos[0].id,
         itens: itensOrdenados,
         total: itensOrdenados.reduce(
           (soma, item) => soma + Number(item.preco || 0) * Number(item.qtd || 0),
