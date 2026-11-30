@@ -53,3 +53,5 @@ body.dark .icone-vermelho          { background: #450a0a !important; }
 .notificacao-clicavel:active {
   transform: scale(0.98);
 }
+.notif-troco { font-weight: 800; color: #b45309 !important; }
+body.dark .notif-troco { color: #fbbf24 !important; }

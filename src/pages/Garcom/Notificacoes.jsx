@@ -142,6 +142,11 @@ function Notificacoes() {
                 {notificacao.formaPagamento && (
                   <p translate="no">Forma: {notificacao.formaPagamento}</p>
                 )}
+                {notificacao.troco > 0 && (
+                  <p className="notif-troco">
+                    Receber R$ {Number(notificacao.pagaCom).toFixed(2).replace(".", ",")} · levar R$ {Number(notificacao.troco).toFixed(2).replace(".", ",")} de troco
+                  </p>
+                )}
               </div>
             </button>
           ))}

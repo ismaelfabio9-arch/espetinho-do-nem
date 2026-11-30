@@ -3,22 +3,46 @@
 // A lógica do pedido continua em cada página; aqui é só a aparência e a navegação.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { abreEscolha, detalhesMontagem, precosDoCardapio, tipoDe } from "../../utils/montagem";
-import { MULTI, getLoja } from "../../loja";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "../../firebase";
+import { L, MULTI, getLoja } from "../../loja";
 import { mesasApi } from "../../tenant";
 import "./Cliente.css";
 
 const MAIS_VENDIDOS = "Mais vendidos";
 const semAcentoNome = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
+/** Loja de um aparelho só (e a demonstração): conta direto nos dias fechados e no dia de hoje. */
+async function contarNaLoja() {
+  const desde = Date.now() - 30 * 86400000;
+  const [dias, hoje] = await Promise.all([getDocs(collection(db, ...L(), "relatorioGerencial")), getDocs(collection(db, ...L(), "vendasDia"))]);
+  const soma = new Map();
+  const conta = (it, qtd) => {
+    const nome = String(it.nomeBase || String(it.nome || "").split(" — ")[0]).trim();
+    if (!nome || !(qtd > 0)) return;
+    const k = nome.toLowerCase();
+    soma.set(k, { nome, qtd: (soma.get(k)?.qtd || 0) + qtd });
+  };
+  dias.docs.forEach((d) => {
+    const v = d.data();
+    if ((v.criadoEm?.toMillis?.() ?? Date.now()) < desde) return;
+    (v.produtos || []).forEach((p) => conta(p, Number(p.qtd || 0)));
+  });
+  hoje.docs.forEach((d) => (d.data().itens || []).forEach((it) => conta(it, Number(it.qtd || it.quantidade || 0))));
+  return [...soma.values()].sort((a, b) => b.qtd - a.qtd).slice(0, 15);
+}
+
 /** Os mais vendidos da loja (todas as vendas dos últimos 30 dias, contadas pelo servidor). */
 function useMaisVendidos() {
   const [nomes, setNomes] = useState([]);
   useEffect(() => {
-    if (!MULTI || !getLoja()) return undefined;
     let vivo = true;
-    mesasApi("mais-vendidos", { loja: getLoja() }, false)
-      .then((r) => vivo && setNomes(Array.isArray(r.nomes) ? r.nomes : []))
-      .catch(() => {});
+    const busca = MULTI
+      ? getLoja()
+        ? mesasApi("mais-vendidos", { loja: getLoja() }, false).then((r) => (Array.isArray(r.nomes) ? r.nomes : []))
+        : Promise.resolve([])
+      : contarNaLoja();
+    busca.then((n) => vivo && setNomes(n)).catch(() => {});
     return () => {
       vivo = false;
     };
