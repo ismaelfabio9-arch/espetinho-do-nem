@@ -183,3 +183,13 @@ html body .cl-folha .cl-item-det li { color: var(--cl-mut, #6b7280) !important; 
   .cl-pagina .modal-nome-botoes button:first-child { background: #23272e; color: #f3f4f6; }
   .cl-pagina .modal-nome-botoes button:last-child { background: #22c55e; color: #052e16; }
 }
+
+/* Mais vendidos da casa (topo do cardápio). */
+.cl-prod-top { align-self: flex-start; display: inline-block; margin-bottom: 2px; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e !important; font-size: 11.5px; font-weight: 800; letter-spacing: .01em; }
+.cl-secao-top .cl-prod { border-color: #fcd34d; }
+.cl-secao-top h2 { color: #b45309 !important; }
+@media (prefers-color-scheme: dark) {
+  .cl-pagina .cl-prod-top { background: rgba(251, 191, 36, 0.16); color: #fcd34d !important; }
+  .cl-pagina .cl-secao-top .cl-prod { border-color: rgba(251, 191, 36, 0.45); }
+  .cl-pagina .cl-secao-top h2 { color: #fbbf24 !important; }
+}
