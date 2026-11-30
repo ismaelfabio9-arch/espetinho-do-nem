@@ -177,7 +177,7 @@ export default function PainelDonoLojas({ lojas, ini, fim, versao }) {
                       <Linha rotulo="Despesas fixas" valor={`− R$ ${moeda(r.f.fixas)}`} sub="aluguel, funcionários, contas" />
                       <Linha rotulo="Outras despesas" valor={`− R$ ${moeda(r.f.variaveis)}`} />
                       <Linha rotulo="Perdas de comida" valor={`− R$ ${moeda(r.saidas.perdas)}`} sub={r.saidas.porMotivo.filter((m) => m.grupo !== "saida").slice(0, 3).map((m) => `${m.nome} ${m.vezes}x`).join(", ") || ""} />
-                      <Linha rotulo="Lucro estimado" valor={`R$ ${moeda(r.f.lucro)}`} sub={r.f.margem === null || r.f.margem === undefined ? "" : `margem de ${Math.round(r.f.margem)}%`} tom={r.f.lucro < 0 ? "menos forte" : "mais forte"} />
+                      <Linha rotulo="Lucro estimado" valor={`R$ ${moeda(r.f.lucro)}`} sub={[r.f.margem === null || r.f.margem === undefined ? "" : `margem de ${Math.round(r.f.margem)}%`, r.f.vendidoSemCusto > 0 ? `parcial: ${r.f.semCusto} produtos vendidos sem custo` : ""].filter(Boolean).join(" · ")} tom={r.f.lucro < 0 ? "menos forte" : "mais forte"} />
                       <Linha rotulo="Compras de mercadoria" valor={`R$ ${moeda(r.f.compras)}`} />
                       <Linha rotulo="Retiradas do dono" valor={`R$ ${moeda(r.f.retiradas)}`} />
                       <Linha rotulo="Saiu sem venda" valor={`R$ ${moeda(r.saidas.saidas)}`} sub="equipe, doação, cortesia, dono" />

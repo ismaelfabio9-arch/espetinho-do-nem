@@ -93,6 +93,18 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
     return out;
   }, [todas]);
 
+  // O que cada pessoa da equipe fez no período (sem contar as vendas do dia a dia).
+  const pessoas = useMemo(() => {
+    const m = {};
+    todas.filter((r) => !ROTINA.test(r.acao || "")).forEach((r) => {
+      const k = quem(r.por) || "sem nome";
+      m[k] = m[k] || { n: 0, atencao: 0 };
+      m[k].n += 1;
+      if (ATENCAO.has(r._g) || caixaNaoBateu(r)) m[k].atencao += 1;
+    });
+    return Object.entries(m).sort((a, b) => b[1].n - a[1].n);
+  }, [todas]);
+
   const lista = useMemo(() => {
     if (filtro === "tudo") return todas;
     if (filtro === "atencao") return todas.filter((r) => ATENCAO.has(r._g) || caixaNaoBateu(r));
@@ -148,6 +160,15 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
           );
         })}
       </div>
+
+      {pessoas.length > 0 && (
+        <div className="pd-reg-pessoas">
+          <span>Quem fez:</span>
+          {pessoas.map(([nome, x]) => (
+            <em key={nome}>{nome} <b>{x.n}</b>{x.atencao ? <small> · {x.atencao} de atenção</small> : null}</em>
+          ))}
+        </div>
+      )}
 
       <div className="pd-reg-filtros no-print" role="tablist">
         {[

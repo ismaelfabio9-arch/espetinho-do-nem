@@ -199,3 +199,8 @@ body.dark .pdl-linha.atencao b { color: #fbbf24 !important; }
 @media (min-width: 1300px) {
   .pdl-grupos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+.pd-reg-pessoas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; font-size: 13px; }
+.pd-reg-pessoas > span { color: var(--muted) !important; font-weight: 700; }
+.pd-reg-pessoas em { font-style: normal; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-2); color: var(--text) !important; }
+.pd-reg-pessoas em small { color: #b45309 !important; }
+body.dark .pd-reg-pessoas em small { color: #fbbf24 !important; }
