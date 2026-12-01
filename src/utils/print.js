@@ -24,6 +24,7 @@
 // disponível para todo navegador, com ou sem impressora térmica.
 // ============================================================
 
+import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
 import { formatarMoeda } from "./texto";
 import { addDoc, collection, serverTimestamp } from "../firestore";
 import { db } from "../firebase";
@@ -304,6 +305,22 @@ function enviarParaPc(conteudoHTML, larguraPapel) {
  * (e este aparelho não é ele); senão abre a impressão aqui mesmo.
  */
 export async function imprimir(conteudoHTML, larguraPapel = "58mm") {
+  // Impressora Bluetooth ligada neste aparelho: imprime direto nela (não precisa de internet nem de computador).
+  if (btConectada() || btNomeSalvo()) {
+    try {
+      await btImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel));
+      aviso("Impresso na impressora Bluetooth", "#15803d");
+      return true;
+    } catch (erro) {
+      console.error("Impressora Bluetooth:", erro);
+      if (btNomeSalvo()) aviso("Impressora Bluetooth desconectada: toque em Conectar impressora no Painel. Abrindo a impressão do aparelho.", "#b45309");
+    }
+  }
+  // Sem internet a comanda não chega ao computador: imprime aqui mesmo (impressora do aparelho).
+  if (mandarParaPc && !esteAparelhoImprime() && typeof navigator !== "undefined" && navigator.onLine === false) {
+    aviso("Sem internet: imprimindo neste aparelho", "#b45309");
+    return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
+  }
   if (mandarParaPc && !esteAparelhoImprime()) return enviarParaPc(conteudoHTML, larguraPapel);
   // Computador e notebook: imprime num quadro escondido, sem abrir janela (a janela de impressão ficava
   // aberta e, no app instalado, aparecia com a barra branca do endereço).
@@ -313,6 +330,137 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm") {
 function ehCelular() {
   const ua = navigator.userAgent || "";
   return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * Desenha o cupom (o HTML da comanda) numa imagem só preto e branco, no tamanho de pontos da térmica.
+ * Serve para a janela de impressão e para a impressora Bluetooth (que recebe a imagem direto).
+ */
+export function desenharCupomCanvas(doc, largura, pontos) {
+  var corpo = doc.body;
+  var escala = pontos / largura;
+  var margem = 14; // px: folga nas laterais (a impressora corta a beirada do papel)
+  var util = largura - margem * 2;
+
+  // Mede no canvas com a mesma fonte do texto e quebra as linhas compridas.
+  var canvas = document.createElement("canvas");
+  var ctx = canvas.getContext("2d");
+  function fonte(px, fino) {
+    return (fino ? "" : "bold ") + px * escala + "px Arial, Helvetica, sans-serif";
+  }
+  function quebrar(texto, px, max, fino) {
+    ctx.font = fonte(px, fino);
+    var palavras = texto.split(" ");
+    var linhas = [];
+    var atual = "";
+    for (var i = 0; i < palavras.length; i++) {
+      var teste = atual ? atual + " " + palavras[i] : palavras[i];
+      if (atual && ctx.measureText(teste).width > max * escala) {
+        linhas.push(atual);
+        atual = palavras[i];
+      } else {
+        atual = teste;
+      }
+    }
+    if (atual) linhas.push(atual);
+    return linhas.length ? linhas : [""];
+  }
+  function limpo(el) {
+    return String(el.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function tamanho(el) {
+    var lista = el.classList;
+    return lista.contains("grande") ? 18 : lista.contains("pequeno") ? 12 : 14;
+  }
+
+  // Monta a lista do que desenhar (y em px de tela).
+  var comandos = [];
+  var y = 10;
+  var blocos = corpo.children;
+  for (var b = 0; b < blocos.length; b++) {
+    var el = blocos[b];
+    if (el.classList.contains("voltar-sistema")) continue; // o botão não vai no cupom
+    var mt = parseFloat(el.style.marginTop) || 0;
+    y += mt;
+    if (el.classList.contains("separador")) {
+      y += 8;
+      comandos.push({ tipo: "tracejado", y: y });
+      y += 2 + 8;
+      continue;
+    }
+    var px = tamanho(el);
+    var alturaLinha = Math.round(px * 1.3);
+    if (el.classList.contains("linha-item")) {
+      var partes = el.children;
+      var direita = partes.length > 1 ? limpo(partes[partes.length - 1]) : "";
+      var esquerda = partes.length > 1 ? limpo(partes[0]) : limpo(el);
+      ctx.font = fonte(px);
+      var larguraDireita = direita ? ctx.measureText(direita).width / escala + 8 : 0;
+      var linhasEsq = quebrar(esquerda, px, util - larguraDireita);
+      y += 2;
+      for (var l = 0; l < linhasEsq.length; l++) {
+        comandos.push({ tipo: "texto", texto: linhasEsq[l], px: px, y: y, alinhar: "left" });
+        if (l === 0 && direita) comandos.push({ tipo: "texto", texto: direita, px: px, y: y, alinhar: "right" });
+        y += alturaLinha;
+      }
+      y += 2;
+      continue;
+    }
+    var texto = limpo(el);
+    if (!texto) continue;
+    var centro = el.classList.contains("linha-central");
+    var fino = el.classList.contains("detalhe");
+    var linhas = quebrar(texto, px, util, fino);
+    if (fino) y += 3;
+    for (var k = 0; k < linhas.length; k++) {
+      comandos.push({ tipo: "texto", texto: linhas[k], px: px, y: y, alinhar: centro ? "center" : "left", fino: fino });
+      y += alturaLinha;
+    }
+  }
+  y += 24;
+
+  canvas.width = pontos;
+  canvas.height = Math.ceil(y * escala);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#000";
+  ctx.strokeStyle = "#000";
+  ctx.textBaseline = "top";
+  for (var c = 0; c < comandos.length; c++) {
+    var cmd = comandos[c];
+    if (cmd.tipo === "tracejado") {
+      var traco = 6 * escala;
+      for (var x = margem * escala; x < (largura - margem) * escala; x += traco * 1.6) {
+        ctx.fillRect(Math.round(x), Math.round(cmd.y * escala), Math.round(traco), Math.max(2, Math.round(2 * escala)));
+      }
+      continue;
+    }
+    ctx.font = fonte(cmd.px, cmd.fino);
+    ctx.textAlign = cmd.alinhar;
+    var xTexto = cmd.alinhar === "center" ? (largura / 2) * escala : cmd.alinhar === "right" ? (largura - margem) * escala : margem * escala;
+    var yTexto = (cmd.y + (cmd.px * 1.3 - cmd.px) / 2) * escala;
+    ctx.fillText(cmd.texto, xTexto, yTexto);
+  }
+
+  // Preto e branco puro: sem nenhum tom de cinza.
+  var imagem = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  var d = imagem.data;
+  for (var p = 0; p < d.length; p += 4) {
+    var cor = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114 < 150 ? 0 : 255;
+    d[p] = d[p + 1] = d[p + 2] = cor;
+    d[p + 3] = 255;
+  }
+  ctx.putImageData(imagem, 0, 0);
+
+  return canvas;
+}
+
+/** O cupom como imagem a partir do HTML (sem abrir janela): para a impressora Bluetooth. */
+export function cupomEmCanvas(conteudoHTML, larguraPapel = "58mm") {
+  var largura = larguraPapel === "80mm" ? 302 : 219;
+  var pontos = larguraPapel === "80mm" ? 576 : 384;
+  var doc = new DOMParser().parseFromString("<!DOCTYPE html><html><body>" + conteudoHTML + "</body></html>", "text/html");
+  return desenharCupomCanvas(doc, largura, pontos);
 }
 
 /**
@@ -468,120 +616,7 @@ export function imprimirAqui(conteudoHTML, larguraPapel = "58mm", semJanela = fa
     function desenharCupom() {
       var doc = janela.document;
       var corpo = doc.body;
-      var escala = pontos / largura;
-      var margem = 14; // px: folga nas laterais (a impressora corta a beirada do papel)
-      var util = largura - margem * 2;
-
-      // Mede no canvas com a mesma fonte do texto e quebra as linhas compridas.
-      var canvas = document.createElement("canvas");
-      var ctx = canvas.getContext("2d");
-      function fonte(px, fino) {
-        return (fino ? "" : "bold ") + px * escala + "px Arial, Helvetica, sans-serif";
-      }
-      function quebrar(texto, px, max, fino) {
-        ctx.font = fonte(px, fino);
-        var palavras = texto.split(" ");
-        var linhas = [];
-        var atual = "";
-        for (var i = 0; i < palavras.length; i++) {
-          var teste = atual ? atual + " " + palavras[i] : palavras[i];
-          if (atual && ctx.measureText(teste).width > max * escala) {
-            linhas.push(atual);
-            atual = palavras[i];
-          } else {
-            atual = teste;
-          }
-        }
-        if (atual) linhas.push(atual);
-        return linhas.length ? linhas : [""];
-      }
-      function limpo(el) {
-        return String(el.textContent || "").replace(/\s+/g, " ").trim();
-      }
-      function tamanho(el) {
-        var lista = el.classList;
-        return lista.contains("grande") ? 18 : lista.contains("pequeno") ? 12 : 14;
-      }
-
-      // Monta a lista do que desenhar (y em px de tela).
-      var comandos = [];
-      var y = 10;
-      var blocos = corpo.children;
-      for (var b = 0; b < blocos.length; b++) {
-        var el = blocos[b];
-        if (el.classList.contains("voltar-sistema")) continue; // o botão não vai no cupom
-        var mt = parseFloat(el.style.marginTop) || 0;
-        y += mt;
-        if (el.classList.contains("separador")) {
-          y += 8;
-          comandos.push({ tipo: "tracejado", y: y });
-          y += 2 + 8;
-          continue;
-        }
-        var px = tamanho(el);
-        var alturaLinha = Math.round(px * 1.3);
-        if (el.classList.contains("linha-item")) {
-          var partes = el.children;
-          var direita = partes.length > 1 ? limpo(partes[partes.length - 1]) : "";
-          var esquerda = partes.length > 1 ? limpo(partes[0]) : limpo(el);
-          ctx.font = fonte(px);
-          var larguraDireita = direita ? ctx.measureText(direita).width / escala + 8 : 0;
-          var linhasEsq = quebrar(esquerda, px, util - larguraDireita);
-          y += 2;
-          for (var l = 0; l < linhasEsq.length; l++) {
-            comandos.push({ tipo: "texto", texto: linhasEsq[l], px: px, y: y, alinhar: "left" });
-            if (l === 0 && direita) comandos.push({ tipo: "texto", texto: direita, px: px, y: y, alinhar: "right" });
-            y += alturaLinha;
-          }
-          y += 2;
-          continue;
-        }
-        var texto = limpo(el);
-        if (!texto) continue;
-        var centro = el.classList.contains("linha-central");
-        var fino = el.classList.contains("detalhe");
-        var linhas = quebrar(texto, px, util, fino);
-        if (fino) y += 3;
-        for (var k = 0; k < linhas.length; k++) {
-          comandos.push({ tipo: "texto", texto: linhas[k], px: px, y: y, alinhar: centro ? "center" : "left", fino: fino });
-          y += alturaLinha;
-        }
-      }
-      y += 24;
-
-      canvas.width = pontos;
-      canvas.height = Math.ceil(y * escala);
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#000";
-      ctx.strokeStyle = "#000";
-      ctx.textBaseline = "top";
-      for (var c = 0; c < comandos.length; c++) {
-        var cmd = comandos[c];
-        if (cmd.tipo === "tracejado") {
-          var traco = 6 * escala;
-          for (var x = margem * escala; x < (largura - margem) * escala; x += traco * 1.6) {
-            ctx.fillRect(Math.round(x), Math.round(cmd.y * escala), Math.round(traco), Math.max(2, Math.round(2 * escala)));
-          }
-          continue;
-        }
-        ctx.font = fonte(cmd.px, cmd.fino);
-        ctx.textAlign = cmd.alinhar;
-        var xTexto = cmd.alinhar === "center" ? (largura / 2) * escala : cmd.alinhar === "right" ? (largura - margem) * escala : margem * escala;
-        var yTexto = (cmd.y + (cmd.px * 1.3 - cmd.px) / 2) * escala;
-        ctx.fillText(cmd.texto, xTexto, yTexto);
-      }
-
-      // Preto e branco puro: sem nenhum tom de cinza.
-      var imagem = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      var d = imagem.data;
-      for (var p = 0; p < d.length; p += 4) {
-        var cor = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114 < 150 ? 0 : 255;
-        d[p] = d[p + 1] = d[p + 2] = cor;
-        d[p + 3] = 255;
-      }
-      ctx.putImageData(imagem, 0, 0);
-
+      var canvas = desenharCupomCanvas(doc, largura, pontos);
       var img = doc.createElement("img");
       img.className = "cupom-imagem";
       img.alt = "";

@@ -1,3 +1,4 @@
+import { AvisoImpressoraBt } from "../../components/ImpressoraBt";
 import { liquidar } from "../../utils/itensMesa";
 import { useRecurso } from "../../recursos";
 import { L } from "../../loja";
@@ -624,6 +625,7 @@ function Dashboard() {
       </header>
 
       <AvisoCaixa />
+      <AvisoImpressoraBt />
 
       {!resumoNoFechamento && (
       <section className="summary-ref">

@@ -1,3 +1,4 @@
+import { CartaoImpressoraBt } from "../../components/ImpressoraBt";
 import { L } from "../../loja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -126,15 +127,7 @@ function ConfiguracaoImpressora() {
         </div>
       </div>
 
-      <Link to="/config/impressora/bluetooth" style={{ textDecoration: "none" }}>
-        <div className="config-card">
-          <div className="config-icon">🔗</div>
-          <div>
-            <h2>Conectar via Bluetooth</h2>
-            <strong>Abrir conexão Bluetooth</strong>
-          </div>
-        </div>
-      </Link>
+      <CartaoImpressoraBt larguraPapel={config.larguraPapel} nomeLoja={config.nomeEstabelecimento} />
 
       <div className="config-card impressora-card">
         <div className="config-icon">🖥️</div>
