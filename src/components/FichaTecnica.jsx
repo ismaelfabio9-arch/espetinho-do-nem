@@ -638,11 +638,12 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
               const q = naBase?.qtd || (ins?.unidade === "un" ? "1" : "100");
               // Já estava nos ingredientes de sempre: passa para cá (com a mesma quantidade em todos, para ajustar).
               if (naBase) setLinhas(linhas.filter((x) => x.insumoId !== id));
-              mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: id, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, q])) }] });
+              // Vem com a mesma regra que tinha (ex.: "sai se escolher Macarrão"), para não perder.
+              mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: id, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, q])), ...(naBase ? comRegra(naBase) : {}) }] });
             }}
             aria-label="Pôr ingrediente que muda com a escolha"
           >
-            <option value="">+ Ingrediente que muda com {grupoVaria.nome.toLowerCase()}…</option>
+            <option value="">+ Pôr ingrediente com a quantidade de cada {grupoVaria.nome.toLowerCase()} (macarrão, feijão, salada…)</option>
             {lista.filter((i) => !varia.linhas.some((l) => l.insumoId === i.id)).map((i) => (
               <option key={i.id} value={i.id}>{i.nome}</option>
             ))}
