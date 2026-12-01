@@ -179,12 +179,13 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
     (ed?.itens || []).map((it) => ({
       insumoId: it.insumoId,
       qtd: String(
-        r3(paraFicha(it.qtd * baseIni, porId[it.insumoId]?.unidade)),
+        r3(paraFicha(it.qtd * baseIni, porId[it.insumoId])),
       ).replace(".", ","),
     })),
   );
   const [escolher, setEscolher] = useState(null); // "principal" | "item"
   const [novo, setNovo] = useState(null); // { nome, para }
+  const [editarIns, setEditarIns] = useState(null); // ingrediente por unidade: dizer quanto tem cada uma
   const [usarNosPratos, setUsarNosPratos] = useState(!ed);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -198,7 +199,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
     typeof ins?.custo === "number" && b > 0 ? b * ins.custo : null;
   const linhas = itens.map((it) => {
     const i = porId[it.insumoId];
-    const q = daFicha(it.qtd, i?.unidade);
+    const q = daFicha(it.qtd, i);
     return {
       ...it,
       i,
@@ -324,6 +325,18 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
     fechar();
   }
 
+  if (editarIns)
+    return (
+      <NovoInsumo
+        insumos={insumos}
+        editar={editarIns}
+        fechar={() => {
+          // A medida mudou (un → ml/g): a quantidade digitada antes não vale mais.
+          setItens((l) => l.map((x) => (x.insumoId === editarIns.id ? { ...x, qtd: "" } : x)));
+          setEditarIns(null);
+        }}
+      />
+    );
   if (novo)
     return (
       <NovoInsumo
@@ -405,11 +418,16 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
               {b > 0 && ins ? `(para ${kgTxt(b)} de ${ins.nome})` : ""}
             </span>
             {linhas.map((l, k) => {
-              const ui = unidadeDe(l.i?.unidade);
+              const ui = unidadeDe(l.i);
               return (
                 <div key={l.insumoId} className="pr-linha">
                   <span className="pr-item-nome">
                     {l.i?.nome || "Ingrediente"}
+                    {l.i?.unidade === "un" && !ui.porUnidade && (
+                      <button type="button" className="pr-medida" onClick={() => setEditarIns(l.i)}>
+                        usa só um pouco? diga quanto tem cada unidade
+                      </button>
+                    )}
                   </span>
                   <input
                     aria-label={`Quanto de ${l.i?.nome || "ingrediente"} em ${ui.sub}`}
@@ -460,7 +478,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
               <input
                 aria-label="Quanto pesou pronto"
                 inputMode="decimal"
-                placeholder={ins && b > 0 ? "2,994" : ""}
+                placeholder="pese"
                 value={pronto}
                 onChange={(e) => setPronto(e.target.value)}
               />

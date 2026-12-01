@@ -80,6 +80,9 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     minimo: editar && Number(editar.minimo) > 0 ? String(editar.minimo).replace(".", ",") : "",
     // Rendimento: de 1 kg (ou 1 litro) comprado, quantos g (ml) sobram prontos ou limpos. Vazio = não perde.
     sobra: editar && rendimentoDe(editar) !== 1 ? String(Math.round(rendimentoDe(editar) * 1000)) : "",
+    // Comprado por unidade mas usado em pedaços (óleo: 1 garrafa = 900 ml; ketchup: 1 un = 1000 g).
+    conteudo: Number(editar?.conteudo) > 0 ? String(editar.conteudo).replace(".", ",") : "",
+    conteudoSub: editar?.conteudoSub === "g" ? "g" : "ml",
   }));
   const [perdeAberto, setPerdeAberto] = useState(() => !!(editar && rendimentoDe(editar) < 1));
   // Preparos (o mesmo frango cru vira assado, grelhado, cozido): nome e quanto sobra pronto de 1 kg.
@@ -90,7 +93,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
       nome: p.nome,
       sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)),
       base: Number(p.base) > 0 ? Number(p.base) : null,
-      itens: (p.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porIdIns[it.insumoId]?.unidade)).replace(".", ",") })),
+      itens: (p.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porIdIns[it.insumoId])).replace(".", ",") })),
     }))
   );
   const [pacote, setPacote] = useState(null); // { pagou, qtd } calcular o preço de um pacote
@@ -131,7 +134,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
       if (!n) continue;
       const g = gramasSobra(p.sobra);
       if (!(g > 0 && g <= MAX_SOBRA)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e ${MAX_SOBRA})`);
-      const itens = (p.itens || []).filter((it) => it.insumoId && num(it.qtd) > 0).map((it) => ({ insumoId: it.insumoId, qtd: daFicha(it.qtd, porIdIns[it.insumoId]?.unidade) }));
+      const itens = (p.itens || []).filter((it) => it.insumoId && num(it.qtd) > 0).map((it) => ({ insumoId: it.insumoId, qtd: daFicha(it.qtd, porIdIns[it.insumoId]) }));
       const custoItens = Math.round(itens.reduce((t, it) => t + (typeof porIdIns[it.insumoId]?.custo === "number" ? it.qtd * porIdIns[it.insumoId].custo : 0), 0) * 100) / 100;
       listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(p.base ? { base: p.base, pronto: Math.round(p.base * g) / 1000 } : {}), ...(itens.length ? { itens, custoItens } : {}) });
     }
@@ -143,7 +146,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
         const antes = Number(editar.quantidade || 0);
         await setDoc(
           doc(db, ...L(), "insumos", editar.id),
-          { nome: nome.slice(0, 60), ...(preco > 0 ? { custo: preco } : {}), ...(preco > 0 && preco !== editar.custo ? { custoEm: agora } : {}), minimo, rendimento, preparos: listaPreparos, ...(trocouUnidade ? { unidade: f.unidade, quantidade } : {}), atualizadoEm: agora },
+          { nome: nome.slice(0, 60), ...(preco > 0 ? { custo: preco } : {}), ...(preco > 0 && preco !== editar.custo ? { custoEm: agora } : {}), minimo, rendimento, preparos: listaPreparos, conteudo: f.unidade === "un" && num(f.conteudo) > 0 ? num(f.conteudo) : null, conteudoSub: f.conteudoSub, ...(trocouUnidade ? { unidade: f.unidade, quantidade } : {}), atualizadoEm: agora },
           { merge: true }
         );
         if (preco > 0 && preco !== editar.custo)
@@ -153,7 +156,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
         fechar();
         return;
       }
-      const dados = { nome: nome.slice(0, 60), unidade: f.unidade, quantidade, minimo, ...(rendimento ? { rendimento } : {}), ...(listaPreparos.length ? { preparos: listaPreparos } : {}), ...(preco > 0 ? { custo: preco, custoEm: agora } : {}), ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora };
+      const dados = { nome: nome.slice(0, 60), unidade: f.unidade, quantidade, minimo, ...(rendimento ? { rendimento } : {}), ...(listaPreparos.length ? { preparos: listaPreparos } : {}), ...(f.unidade === "un" && num(f.conteudo) > 0 ? { conteudo: num(f.conteudo), conteudoSub: f.conteudoSub } : {}), ...(preco > 0 ? { custo: preco, custoEm: agora } : {}), ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora };
       const ref = await addDoc(collection(db, ...L(), "insumos"), dados);
       if (quantidade > 0)
         await addDoc(collection(db, ...L(), "insumosMov"), { insumoId: ref.id, nome, tipo: "contagem", qtd: quantidade, antes: 0, depois: quantidade, motivo: "Cadastro", em: agora, por: quem(), criadoEm: serverTimestamp() });
@@ -228,6 +231,24 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
               <small className="ni-grama">
                 1 {f.unidade === "kg" ? "kg" : "litro"} por R$ {lerValor(f.preco).toFixed(2).replace(".", ",")} → o {f.unidade === "kg" ? "grama" : "ml"} sai R$ {(lerValor(f.preco) / 1000).toFixed(3).replace(".", ",")} (100 {f.unidade === "kg" ? "g" : "ml"} = R$ {(lerValor(f.preco) / 10).toFixed(2).replace(".", ",")}). Comprou mais de 1 {f.unidade === "kg" ? "kg" : "litro"}? Use "Comprou em fardo" abaixo.
               </small>
+            )}
+            {f.unidade === "un" && (
+              <div className="ni-conteudo">
+                <span>Usa só um pouco de cada {f.nome.trim() ? `(${f.nome.trim()})` : "unidade"}? Cada unidade tem</span>
+                <div className="ni-linha">
+                  <input aria-label="Quanto tem cada unidade" inputMode="decimal" placeholder="900" value={f.conteudo} onChange={(e) => setF({ ...f, conteudo: e.target.value })} />
+                  <div className="ni-conteudo-un" role="radiogroup" aria-label="Medida de cada unidade">
+                    {["ml", "g"].map((m) => (
+                      <button type="button" key={m} role="radio" aria-checked={f.conteudoSub === m} className={f.conteudoSub === m ? "ativo" : ""} onClick={() => setF({ ...f, conteudoSub: m })}>{m}</button>
+                    ))}
+                  </div>
+                </div>
+                {num(f.conteudo) > 0 ? (
+                  <small>Nos pratos e preparos você põe em {f.conteudoSub} (ex.: 30 {f.conteudoSub}){lerValor(f.preco) > 0 ? <> → <b>100 {f.conteudoSub} saem {R((lerValor(f.preco) / num(f.conteudo)) * 100)}</b></> : null}. O estoque continua em unidades.</small>
+                ) : (
+                  <small>Ex.: óleo de 900 ml, ketchup de 1000 g. Deixe vazio se usa a unidade inteira.</small>
+                )}
+              </div>
             )}
             {pacote ? (
               <div className="ni-pacote">
@@ -312,8 +333,8 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                         <span className="ni-preparo-sub">Temperos e óleo: quanto vai para cada 1 {u.nomeLongo} cru</span>
                         {(p.itens || []).map((it, ii) => {
                           const pi = porIdIns[it.insumoId];
-                          const up = unidadeDe(pi?.unidade);
-                          const val = typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi.unidade) * pi.custo : null;
+                          const up = unidadeDe(pi);
+                          const val = typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi) * pi.custo : null;
                           return (
                             <div key={ii} className="ni-preparo-linha">
                               <span className="ni-preparo-nome">{pi?.nome || "Ingrediente"}</span>
@@ -344,7 +365,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                       {soPeso !== null && (() => {
                         const itensCru = (p.itens || []).reduce((t, it) => {
                           const pi = porIdIns[it.insumoId];
-                          return t + (typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi.unidade) * pi.custo : 0);
+                          return t + (typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi) * pi.custo : 0);
                         }, 0);
                         const rende = g / 1000;
                         const prepPronto = itensCru / rende;
@@ -425,9 +446,9 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
       {linhas.length === 0 && vazio && <p className="fin-explica">{vazio}</p>}
       {linhas.map((l, n) => {
         const ins = todos[l.insumoId];
-        const u = unidadeDe(ins?.unidade);
+        const u = unidadeDe(ins);
         const q = num(l.qtd);
-        const linhaCusto = ins && typeof ins.custo === "number" && q > 0 ? daFicha(l.qtd, ins.unidade) * custoPronto(ins, l.preparo, todos) : null;
+        const linhaCusto = ins && typeof ins.custo === "number" && q > 0 ? daFicha(l.qtd, ins) * custoPronto(ins, l.preparo, todos) : null;
         const ajustar = (delta) => muda(linhas.map((x, k) => (k === n ? { ...x, qtd: String(Math.max(0, Math.round(((num(x.qtd) || 0) + delta) * 1000) / 1000)).replace(".", ",") } : x)));
         return (
           <div key={l.insumoId || n} className="ficha-linha">
@@ -437,7 +458,7 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
               {ins && q > 0 && (
                 <small className="ficha-estoque">
                   {Number(ins.quantidade || 0) > 0
-                    ? `Estoque ${mostrarQtd(ins.quantidade, ins.unidade)} → dá para ${Math.floor((Number(ins.quantidade) * rendimentoDe(ins, l.preparo)) / daFicha(l.qtd, ins.unidade) + 1e-9)}`
+                    ? `Estoque ${mostrarQtd(ins.quantidade, ins.unidade)} → dá para ${Math.floor((Number(ins.quantidade) * rendimentoDe(ins, l.preparo)) / daFicha(l.qtd, ins) + 1e-9)}`
                     : "Sem estoque registrado"}
                 </small>
               )}
@@ -503,7 +524,7 @@ function EscolherPreparo({ linha, ins, onChange }) {
     </div>
   );
 }
-const paraLinhas = (itens, porId) => (itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porId[it.insumoId]?.unidade)).replace(".", ","), ...comRegra(it) }));
+const paraLinhas = (itens, porId) => (itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porId[it.insumoId])).replace(".", ","), ...comRegra(it) }));
 
 /**
  * "Quando sai" de um ingrediente da ficha: sempre, só com uma escolha (Feijão preto/mulato), se o cliente não
@@ -622,13 +643,13 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
     setMudou(true);
     setMsg("");
   };
-  const itens = linhas.filter((l) => l.insumoId && num(l.qtd) > 0).map((l) => ({ insumoId: l.insumoId, qtd: daFicha(l.qtd, todos[l.insumoId]?.unidade), ...comRegra(l) }));
+  const itens = linhas.filter((l) => l.insumoId && num(l.qtd) > 0).map((l) => ({ insumoId: l.insumoId, qtd: daFicha(l.qtd, todos[l.insumoId]), ...comRegra(l) }));
   // Ingrediente que muda com uma escolha (ex.: o peixe pelo tamanho): quantidade em cada opção.
   const [varia, setVaria] = useState(() => ({
     grupo: ficha?.variaPor?.grupo || "",
     linhas: (ficha?.variaPor?.itens || []).map((it) => ({
       insumoId: it.insumoId,
-      qtd: Object.fromEntries(Object.entries(it.qtd || {}).map(([op, q]) => [op, String(paraFicha(q, porId[it.insumoId]?.unidade)).replace(".", ",")])),
+      qtd: Object.fromEntries(Object.entries(it.qtd || {}).map(([op, q]) => [op, String(paraFicha(q, porId[it.insumoId])).replace(".", ",")])),
       ...comRegra(it),
     })),
   }));
@@ -647,7 +668,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
     if (!grupoVaria) return null;
     const vItens = varia.linhas
       .filter((l) => l.insumoId)
-      .map((l) => ({ insumoId: l.insumoId, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, daFicha(l.qtd?.[op] || "0", todos[l.insumoId]?.unidade)])), ...comRegra(l) }))
+      .map((l) => ({ insumoId: l.insumoId, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, daFicha(l.qtd?.[op] || "0", todos[l.insumoId])])), ...comRegra(l) }))
       .filter((it) => Object.values(it.qtd).some((q) => q > 0));
     return vItens.length ? { grupo: grupoVaria.nome, opcoes: grupoVaria.opcoes, itens: vItens } : null;
   })();
@@ -755,7 +776,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
           </small>
           {varia.linhas.map((l, k) => {
             const ins = todos[l.insumoId];
-            const u = unidadeDe(ins?.unidade);
+            const u = unidadeDe(ins);
             return (
               <div key={l.insumoId || k} className="ficha-varia-linha">
                 <div className="ficha-varia-nome">
