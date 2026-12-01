@@ -635,6 +635,17 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
               </div>
             );
           })}
+          {(() => {
+            const dup = linhas.filter((l) => l.insumoId && varia.linhas.some((v) => v.insumoId === l.insumoId));
+            return dup.length ? (
+              <div className="ficha-detalhe-aviso">
+                {dup.map((l) => todos[l.insumoId]?.nome || "Ingrediente").join(", ")} está nos ingredientes de sempre e aqui nos tamanhos: vale só o daqui.{" "}
+                <button type="button" className="ni-link" onClick={() => setLinhas(linhas.filter((l) => !dup.includes(l)))}>
+                  Tirar dos de sempre
+                </button>
+              </div>
+            ) : null;
+          })()}
           {linhas.some((l) => l.insumoId && todos[l.insumoId]) && (
             <div className="ficha-por ficha-pra-baixo">
               <span>Do prato (lá de cima): toque para pôr a quantidade de cada {grupoVaria.nome.toLowerCase()}</span>
