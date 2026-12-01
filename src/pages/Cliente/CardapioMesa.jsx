@@ -138,6 +138,7 @@ function CardapioMesa() {
         resultado[produto.categoria].itens.push({
           id: produto.id,
           nome: produto.nome,
+          ...(produto.mostrarPeso && produto.peso > 0 ? { peso: produto.peso } : {}),
           preco: Number(produto.preco || 0),
           montagem: produto.montagem || null,
           tipo: produto.tipo || null,

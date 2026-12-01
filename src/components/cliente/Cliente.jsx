@@ -142,6 +142,7 @@ function Produto({ item, n, off, foto, emoji, montar, onTocar, posicao }) {
         ) : (
           <span className="cl-prod-preco">R$ {moeda(item.preco)}</span>
         )}
+        {item.peso > 0 && <span className="cl-prod-peso">Prato com {item.peso >= 1 ? `${String(Math.round(item.peso * 100) / 100).replace(".", ",")} kg` : `${Math.round(item.peso * 1000)} g`}</span>}
         {off ? <span className="cl-prod-esgotado">Esgotado</span> : escolhe && <span className="cl-prod-montar">{{ prato: "Montar o prato", lanche: "Montar o lanche", sabor: "Escolher o sabor", recheio: "Escolher" }[tipoDe(item)] || "Escolher"} ›</span>}
       </span>
       <span className="cl-prod-foto">

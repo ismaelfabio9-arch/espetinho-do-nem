@@ -722,11 +722,86 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
           }}
         />
       )}
+      <PesoDoPrato produto={produto} ficha={fichaAtual} todos={todos} />
     </div>
   );
 }
 
 /** O que o dono salvou no Preço certo (configuracoes/precificacao); null enquanto carrega. */
+
+/** Peso de 1 unidade pela ficha: a soma do que vai em g/kg e ml/litro (com escolha, a 1ª opção). */
+export function pesoDaFicha(ficha, todos) {
+  let kg = 0;
+  for (const it of ficha?.itens || []) {
+    const u = todos[it.insumoId]?.unidade;
+    if (u === "kg" || u === "L") kg += Number(it.qtd || 0);
+  }
+  const v = ficha?.variaPor;
+  if (v?.itens?.length) {
+    const op = v.opcoes?.[0];
+    for (const it of v.itens) {
+      const u = todos[it.insumoId]?.unidade;
+      if (u === "kg" || u === "L") kg += Number(it.qtd?.[op] || 0);
+    }
+  }
+  return Math.round(kg * 1000) / 1000;
+}
+
+export const textoPeso = (kg) => (kg >= 1 ? `${String(Math.round(kg * 100) / 100).replace(".", ",")} kg` : `${Math.round(kg * 1000)} g`);
+
+/** "Este prato pesa": pelo que vai nele (ficha) ou pelo que deu na balança, e se aparece no cardápio. */
+function PesoDoPrato({ produto, ficha, todos }) {
+  const calc = pesoDaFicha(ficha, todos);
+  const salvo = typeof produto.peso === "number" && produto.peso > 0 ? produto.peso : null;
+  const [balanca, setBalanca] = useState(salvo ? String(Math.round(salvo * 1000)) : "");
+  const [mostrar, setMostrar] = useState(produto.mostrarPeso === true);
+  const [msg, setMsg] = useState("");
+  if (!calc && !salvo) return null;
+  async function gravar(dados) {
+    try {
+      await setDoc(doc(db, ...L(), "produtos", produto.id), { ...dados, atualizadoEm: new Date().toISOString() }, { merge: true });
+      setMsg("✓ Salvo");
+    } catch {
+      setMsg("Não foi possível salvar. Confira a internet.");
+    }
+  }
+  const g = Number(String(balanca).replace(",", "."));
+  const final = g > 0 ? g / 1000 : calc;
+  return (
+    <div className="ficha-peso">
+      <div className="ficha-peso-topo">
+        <span>Este prato pesa</span>
+        <strong>{textoPeso(final)}</strong>
+      </div>
+      {calc > 0 && <small>Pelos ingredientes da ficha: {textoPeso(calc)}{g > 0 && Math.abs(g / 1000 - calc) > 0.01 ? ` · na balança deu ${textoPeso(g / 1000)}` : ""}</small>}
+      <label className="ficha-peso-linha">
+        Pesou na balança? Deu
+        <input
+          inputMode="decimal"
+          placeholder={calc ? String(Math.round(calc * 1000)) : "600"}
+          value={balanca}
+          onChange={(e) => setBalanca(e.target.value.replace(/[^\d,.]/g, ""))}
+          onBlur={() => gravar({ peso: g > 0 ? Math.round(g) / 1000 : null })}
+          aria-label="Peso do prato na balança, em gramas"
+        />
+        g
+      </label>
+      <label className="ficha-peso-check">
+        <input
+          type="checkbox"
+          checked={mostrar}
+          onChange={(e) => {
+            setMostrar(e.target.checked);
+            gravar({ mostrarPeso: e.target.checked, peso: final > 0 ? final : null });
+          }}
+        />
+        Mostrar o peso no cardápio do cliente
+      </label>
+      {msg && <small className="ficha-peso-msg">{msg}</small>}
+    </div>
+  );
+}
+
 export function usePrecificacao() {
   const [salvo, setSalvo] = useState(null);
   useEffect(() => onSnapshot(doc(db, ...L(), "configuracoes", "precificacao"), (s) => setSalvo(s.data() || {}), () => setSalvo({})), []);
