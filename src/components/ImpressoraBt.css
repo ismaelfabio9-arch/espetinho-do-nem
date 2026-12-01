@@ -1,0 +1,16 @@
+.bt-card p { margin: 4px 0 0; }
+.bt-status { font-weight: 800; }
+.bt-status.ok { color: #15803d !important; }
+.bt-status.off { color: #b45309 !important; }
+body.dark .bt-status.ok { color: #4ade80 !important; }
+body.dark .bt-status.off { color: #fbbf24 !important; }
+.bt-aviso { color: #b45309 !important; font-weight: 600; }
+body.dark .bt-aviso { color: #fbbf24 !important; }
+.bt-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bt-btn { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border, #d1d5db); background: var(--card, #fff); color: var(--text, #111827) !important; font: inherit; font-weight: 700; cursor: pointer; }
+.bt-btn.principal { background: #16a34a; border-color: #16a34a; color: #fff !important; }
+.bt-btn:disabled { opacity: .6; }
+.bt-faixa { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid #fcd34d; background: #fffbeb; color: #78350f !important; font-size: 14px; }
+.bt-faixa b, .bt-faixa span { color: inherit !important; }
+.bt-faixa button { height: 36px; padding: 0 12px; border-radius: 9px; border: 0; background: #b45309; color: #fff !important; font: inherit; font-weight: 800; cursor: pointer; }
+body.dark .bt-faixa { background: #3a2a08; border-color: #6b4f12; color: #fde68a !important; }
