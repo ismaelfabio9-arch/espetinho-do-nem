@@ -5,7 +5,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "..
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
-import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe, PREPARO_CRU, preparoPeloPrato } from "../utils/insumos";
+import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe, PREPARO_CRU, preparoPeloPrato, preparoDe } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
 import { contaDoProduto, pctDasContas, pesoIngredientes, precoBonito } from "../utils/precificacao";
@@ -85,17 +85,8 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     conteudoSub: editar?.conteudoSub === "g" ? "g" : "ml",
   }));
   const [perdeAberto, setPerdeAberto] = useState(() => !!(editar && rendimentoDe(editar) < 1));
-  // Preparos (o mesmo frango cru vira assado, grelhado, cozido): nome e quanto sobra pronto de 1 kg.
-  const porIdIns = Object.fromEntries((insumos || []).map((i) => [i.id, i]));
-  const [preparos, setPreparos] = useState(() =>
-    (editar?.preparos || []).map((p) => ({
-      id: p.id,
-      nome: p.nome,
-      sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)),
-      base: Number(p.base) > 0 ? Number(p.base) : null,
-      itens: (p.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porIdIns[it.insumoId])).replace(".", ",") })),
-    }))
-  );
+  // Os preparos (arroz branco, estrogonofe…) ficam na tela Preparos; aqui só aparecem os nomes.
+  const preparosDoIns = editar?.preparos || [];
   const [pacote, setPacote] = useState(null); // { pagou, qtd } calcular o preço de um pacote
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -128,16 +119,6 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     const sobra = gramasSobra(f.sobra);
     if (f.unidade !== "un" && f.sobra.trim() && !(sobra > 0 && sobra <= MAX_SOBRA)) return setErro(`Quanto sobra de 1 ${u.nomeLongo}: escreva entre 1 e ${MAX_SOBRA} ${u.sub}.`);
     const rendimento = f.unidade !== "un" && sobra > 0 && sobra !== 1000 ? Math.round((sobra / 1000) * 1000) / 1000 : null;
-    const listaPreparos = [];
-    for (const p of f.unidade === "un" ? [] : preparos) {
-      const n = String(p.nome || "").trim();
-      if (!n) continue;
-      const g = gramasSobra(p.sobra);
-      if (!(g > 0 && g <= MAX_SOBRA)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e ${MAX_SOBRA})`);
-      const itens = (p.itens || []).filter((it) => it.insumoId && num(it.qtd) > 0).map((it) => ({ insumoId: it.insumoId, qtd: daFicha(it.qtd, porIdIns[it.insumoId]) }));
-      const custoItens = Math.round(itens.reduce((t, it) => t + (typeof porIdIns[it.insumoId]?.custo === "number" ? it.qtd * porIdIns[it.insumoId].custo : 0), 0) * 100) / 100;
-      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(p.base ? { base: p.base, pronto: Math.round(p.base * g) / 1000 } : {}), ...(itens.length ? { itens, custoItens } : {}) });
-    }
     setSalvando(true);
     setErro("");
     try {
@@ -146,7 +127,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
         const antes = Number(editar.quantidade || 0);
         await setDoc(
           doc(db, ...L(), "insumos", editar.id),
-          { nome: nome.slice(0, 60), ...(preco > 0 ? { custo: preco } : {}), ...(preco > 0 && preco !== editar.custo ? { custoEm: agora } : {}), minimo, rendimento, preparos: listaPreparos, conteudo: f.unidade === "un" && num(f.conteudo) > 0 ? num(f.conteudo) : null, conteudoSub: f.conteudoSub, ...(trocouUnidade ? { unidade: f.unidade, quantidade } : {}), atualizadoEm: agora },
+          { nome: nome.slice(0, 60), ...(preco > 0 ? { custo: preco } : {}), ...(preco > 0 && preco !== editar.custo ? { custoEm: agora } : {}), minimo, rendimento, conteudo: f.unidade === "un" && num(f.conteudo) > 0 ? num(f.conteudo) : null, conteudoSub: f.conteudoSub, ...(trocouUnidade ? { unidade: f.unidade, quantidade } : {}), atualizadoEm: agora },
           { merge: true }
         );
         if (preco > 0 && preco !== editar.custo)
@@ -156,7 +137,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
         fechar();
         return;
       }
-      const dados = { nome: nome.slice(0, 60), unidade: f.unidade, quantidade, minimo, ...(rendimento ? { rendimento } : {}), ...(listaPreparos.length ? { preparos: listaPreparos } : {}), ...(f.unidade === "un" && num(f.conteudo) > 0 ? { conteudo: num(f.conteudo), conteudoSub: f.conteudoSub } : {}), ...(preco > 0 ? { custo: preco, custoEm: agora } : {}), ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora };
+      const dados = { nome: nome.slice(0, 60), unidade: f.unidade, quantidade, minimo, ...(rendimento ? { rendimento } : {}), ...(f.unidade === "un" && num(f.conteudo) > 0 ? { conteudo: num(f.conteudo), conteudoSub: f.conteudoSub } : {}), ...(preco > 0 ? { custo: preco, custoEm: agora } : {}), ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora };
       const ref = await addDoc(collection(db, ...L(), "insumos"), dados);
       if (quantidade > 0)
         await addDoc(collection(db, ...L(), "insumosMov"), { insumoId: ref.id, nome, tipo: "contagem", qtd: quantidade, antes: 0, depois: quantidade, motivo: "Cadastro", em: agora, por: quem(), criadoEm: serverTimestamp() });
@@ -284,6 +265,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
               </button>
             )}
             {f.unidade !== "un" &&
+              preparosDoIns.length === 0 &&
               (perdeAberto ? (
                 <div className="ni-pacote ni-perde">
                   <strong>Muda de peso no preparo?</strong>
@@ -309,89 +291,10 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                   Perde ou ganha peso no preparo (carne grelhada, arroz cozido)? Toque aqui
                 </button>
               ))}
-            {f.unidade !== "un" && (
-              <div className="ni-pacote ni-preparos">
-                <strong>Preparos deste ingrediente</strong>
-                <small>O mesmo {f.nome.trim() || "ingrediente"} cru vira coisas diferentes? Ponha cada preparo e quanto sobra pronto de 1 {u.nomeLongo} (ex.: frango assado 564 g; arroz cozido 2,994 kg). Na ficha de cada prato você escolhe qual vai.</small>
-                {preparos.map((p, k) => {
-                  const g = gramasSobra(p.sobra);
-                  const pr = lerValor(f.preco);
-                  const muda = (d) => setPreparos(preparos.map((x, j) => (j === k ? { ...x, ...d } : x)));
-                  const soPeso = g > 0 && g <= MAX_SOBRA && pr > 0 ? pr / (g / 1000) : null;
-                  return (
-                    <div key={k} className="ni-preparo">
-                      <div className="ni-preparo-linha">
-                        <input aria-label="Nome do preparo" placeholder="Assado" value={p.nome} onChange={(e) => muda({ nome: e.target.value })} />
-                        <button type="button" className="eo-x" aria-label="Tirar preparo" onClick={() => setPreparos(preparos.filter((_, j) => j !== k))}>✕</button>
-                      </div>
-                      <div className="ni-preparo-linha">
-                        <span>De 1 {u.nomeLongo} cru sobram</span>
-                        <input aria-label={`Quanto sobra de 1 ${u.nomeLongo} em ${u.sub}`} inputMode="decimal" placeholder="564" value={p.sobra} onChange={(e) => muda({ sobra: e.target.value })} />
-                        <span>{u.sub} prontos</span>
-                      </div>
-                      <div className="ni-preparo-itens">
-                        <span className="ni-preparo-sub">Temperos e óleo: quanto vai para cada 1 {u.nomeLongo} cru</span>
-                        {(p.itens || []).map((it, ii) => {
-                          const pi = porIdIns[it.insumoId];
-                          const up = unidadeDe(pi);
-                          const val = typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi) * pi.custo : null;
-                          return (
-                            <div key={ii} className="ni-preparo-linha">
-                              <span className="ni-preparo-nome">{pi?.nome || "Ingrediente"}</span>
-                              <input aria-label={`Quanto de ${pi?.nome || "ingrediente"} em ${up.sub}`} inputMode="decimal" value={it.qtd} onChange={(e) => muda({ itens: p.itens.map((x, j) => (j === ii ? { ...x, qtd: e.target.value } : x)) })} />
-                              <span>{up.sub}</span>
-                              <small>{val !== null ? R(val) : typeof pi?.custo === "number" ? "" : "sem preço"}</small>
-                              <button type="button" className="eo-x" aria-label={`Tirar ${pi?.nome || "ingrediente"}`} onClick={() => muda({ itens: p.itens.filter((_, j) => j !== ii) })}>✕</button>
-                            </div>
-                          );
-                        })}
-                        <select
-                          className="ni-preparo-add"
-                          value=""
-                          onChange={(e) => {
-                            const id = e.target.value;
-                            if (!id) return;
-                            const pi = porIdIns[id];
-                            muda({ itens: [...(p.itens || []), { insumoId: id, qtd: pi?.unidade === "un" ? "1" : "20" }] });
-                          }}
-                          aria-label="Pôr ingrediente do preparo"
-                        >
-                          <option value="">+ Pôr tempero ou óleo</option>
-                          {(insumos || []).filter((i) => i.id !== editar?.id && i.ativo !== false && !(p.itens || []).some((x) => x.insumoId === i.id)).map((i) => (
-                            <option key={i.id} value={i.id}>{i.nome}</option>
-                          ))}
-                        </select>
-                      </div>
-                      {soPeso !== null && (() => {
-                        const itensCru = (p.itens || []).reduce((t, it) => {
-                          const pi = porIdIns[it.insumoId];
-                          return t + (typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi) * pi.custo : 0);
-                        }, 0);
-                        const rende = g / 1000;
-                        const prepPronto = itensCru / rende;
-                        const total = soPeso + prepPronto;
-                        return (
-                          <div className="ni-preparo-conta">
-                            <span>Compra: {R(pr)} o {u.nomeLongo} cru</span>
-                            <span>{g > 1000 ? "Ganha peso" : "Perde peso"}: de 1 {u.nomeLongo} cru {g > 1000 ? "ficam" : "sobram"} {g >= 1000 ? `${String(Math.round(g) / 1000).replace(".", ",")} ${u.id}` : `${Math.round(g)} ${u.sub}`} → {R(soPeso)} o {u.nomeLongo} pronto</span>
-                            {itensCru > 0 && <span>Preparo (óleo, tempero…): {R(itensCru)} por {u.nomeLongo} cru → {R(prepPronto)} por {u.nomeLongo} pronto</span>}
-                            <span>Gás, energia e aluguel: o sistema já reparte pelas despesas do mês, na conta da loja de cada prato</span>
-                            <b>
-                              {p.nome.trim() || "Pronto"}: {R(total)} o {u.nomeLongo} pronto · o {u.sub === "g" ? "grama" : "ml"} sai R$ {(total / 1000).toFixed(3).replace(".", ",")} · 100 {u.sub} = {R(total / 10)}
-                            </b>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  );
-                })}
-                <div className="ni-sug">
-                  {["Assado", "Bloquinho", "Desfiado", "Grelhado", "Cozido", "Frito", "Guisado"].filter((n) => !preparos.some((p) => sem(p.nome) === sem(n))).map((n) => (
-                    <button type="button" key={n} className="ficha-do-prato" onClick={() => setPreparos([...preparos, { nome: n, sobra: "" }])}>+ {n}</button>
-                  ))}
-                  <button type="button" className="ficha-do-prato" onClick={() => setPreparos([...preparos, { nome: "", sobra: "" }])}>+ Outro</button>
-                </div>
-              </div>
+            {preparosDoIns.length > 0 && (
+              <p className="ni-preparos-nota">
+                Preparos: {preparosDoIns.map((p) => p.nome).join(", ")}. Para mudar, vá em Cardápio e estoque → Preparos.
+              </p>
             )}
           </div>
         </div>
@@ -453,7 +356,16 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
         return (
           <div key={l.insumoId || n} className="ficha-linha">
             <div className="ficha-nome">
-              <strong>{ins?.nome || "Ingrediente"}</strong>
+              {(() => {
+                const p = preparoDe(ins, l.preparo);
+                return p ? (
+                  <strong>
+                    {p.nome} <span className="ficha-de">de {ins.nome}</span>
+                  </strong>
+                ) : (
+                  <strong>{ins?.nome || "Ingrediente"}</strong>
+                );
+              })()}
               <small>{linhaCusto !== null ? `= ${R(linhaCusto)}${preco > 0 ? ` · ${pctPreco(linhaCusto, preco)} do preço` : ""}` : ins && typeof ins.custo !== "number" ? "sem preço (edite o ingrediente)" : ""}</small>
               {ins && q > 0 && (
                 <small className="ficha-estoque">
@@ -476,10 +388,30 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
         );
       })}
       {extra}
+      {(() => {
+        // Preparos: o que a cozinha já deixa pronto (arroz branco, estrogonofe…). Entra no prato com o custo do pronto.
+        const preps = Object.values(todos)
+          .filter((i) => i?.ativo !== false && (i?.preparos || []).length && !linhas.some((l) => l.insumoId === i.id))
+          .flatMap((i) => i.preparos.map((p, k) => ({ i, p, padrao: k === 0 })))
+          .sort((a, b) => String(a.p.nome).localeCompare(String(b.p.nome), "pt-BR"));
+        if (!preps.length) return null;
+        return (
+          <div className="ficha-por">
+            <span>Pôr preparo:</span>
+            <div className="ni-sug">
+              {preps.map(({ i, p, padrao }) => (
+                <button type="button" key={`${i.id}-${p.id}`} className="ficha-prep-chip" onClick={() => muda([...linhas, { insumoId: i.id, qtd: "100", ...(padrao ? {} : { preparo: p.id }) }])}>
+                  + {p.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       <div className="ficha-por">
         <span>Pôr ingrediente:</span>
         <div className="ni-sug">
-          {fora.map((i) => (
+          {fora.filter((i) => !(i.preparos || []).length).map((i) => (
             <button type="button" key={i.id} onClick={() => muda([...linhas, { insumoId: i.id, qtd: i.unidade === "un" ? "1" : "100" }])}>
               + {i.nome}
             </button>
@@ -787,7 +719,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
             return (
               <div key={l.insumoId || k} className="ficha-varia-linha">
                 <div className="ficha-varia-nome">
-                  <b>{ins?.nome || "Ingrediente"}</b>
+                  <b>{preparoDe(ins, l.preparo) ? <>{preparoDe(ins, l.preparo).nome} <span className="ficha-de">de {ins.nome}</span></> : ins?.nome || "Ingrediente"}</b>
                   <button type="button" className="eo-x" aria-label={`Tirar ${ins?.nome || "ingrediente"}`} onClick={() => mudaVaria({ ...varia, linhas: varia.linhas.filter((_, j) => j !== k) })}>✕</button>
                 </div>
                 <EscolherPreparo linha={l} ins={ins} onChange={(nova) => mudaVaria({ ...varia, linhas: varia.linhas.map((x, j) => (j === k ? nova : x)) })} />
@@ -838,7 +770,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
                         mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: l.insumoId, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, l.qtd || "0"])), ...comRegra(l) }] });
                       }}
                     >
-                      + {todos[l.insumoId].nome}
+                      + {preparoDe(todos[l.insumoId], l.preparo)?.nome || todos[l.insumoId].nome}
                     </button>
                   ))}
               </div>
@@ -851,15 +783,19 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
             <EscolherIngrediente
               titulo={`Ingrediente que muda com ${grupoVaria.nome.toLowerCase()}`}
               doPrato={linhas.filter((l) => l.insumoId && todos[l.insumoId] && !varia.linhas.some((v) => v.insumoId === l.insumoId)).map((l) => todos[l.insumoId])}
-              lista={lista.filter((i) => !varia.linhas.some((l) => l.insumoId === i.id))}
+              lista={lista.filter((i) => !varia.linhas.some((l) => l.insumoId === i.id) && !(i.preparos || []).length)}
+              preparos={Object.values(todos)
+                .filter((i) => i?.ativo !== false && (i?.preparos || []).length && !varia.linhas.some((l) => l.insumoId === i.id))
+                .flatMap((i) => i.preparos.map((p, k) => ({ i, p, padrao: k === 0 })))}
               fechar={() => setEscolhendo(false)}
               novo={(nome) => {
                 setEscolhendo(false);
                 setNovo({ paraVaria: true, nome });
               }}
-              escolher={(id) => {
+              escolher={(id, preparo) => {
                 setEscolhendo(false);
-                const naBase = linhas.find((x) => x.insumoId === id);
+                const naBase0 = linhas.find((x) => x.insumoId === id);
+                const naBase = naBase0 && preparo ? { ...naBase0, preparo } : naBase0 || (preparo ? { preparo } : undefined);
                 const ins = todos[id];
                 const q = naBase?.qtd || (ins?.unidade === "un" ? "1" : "100");
                 if (naBase) setLinhas(linhas.filter((x) => x.insumoId !== id));
@@ -1091,7 +1027,7 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
 
 
 /** Janela para escolher um ingrediente (no visual do sistema, com busca): os do prato primeiro, depois todos. */
-export function EscolherIngrediente({ titulo, doPrato = [], lista = [], escolher, novo, fechar }) {
+export function EscolherIngrediente({ titulo, doPrato = [], lista = [], preparos = [], escolher, novo, fechar }) {
   const [busca, setBusca] = useState("");
   const q = sem(busca);
   const filtra = (l) => (q ? l.filter((i) => sem(i.nome).includes(q)) : l);
@@ -1113,6 +1049,21 @@ export function EscolherIngrediente({ titulo, doPrato = [], lista = [], escolher
         </div>
         <input className="ei-busca" type="search" placeholder="Buscar ingrediente" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
         <div className="ei-lista">
+          {(() => {
+            const ps = q ? preparos.filter(({ i, p }) => sem(p.nome).includes(q) || sem(i.nome).includes(q)) : preparos;
+            if (!ps.length) return null;
+            return (
+              <>
+                <p className="ei-grupo">Preparos</p>
+                {ps.map(({ i, p, padrao }) => (
+                  <button type="button" key={`${i.id}-${p.id}`} className="ei-item" onClick={() => escolher(i.id, padrao ? undefined : p.id)}>
+                    <span>{p.nome}</span>
+                    <small>{typeof i.custo === "number" ? `${R(custoPronto(i, p.id, Object.fromEntries(lista.concat(doPrato).map((x) => [x.id, x]))))}/kg pronto` : "sem preço"}</small>
+                  </button>
+                ))}
+              </>
+            );
+          })()}
           {prato.length > 0 && (
             <>
               <p className="ei-grupo">Do prato</p>
@@ -1125,7 +1076,7 @@ export function EscolherIngrediente({ titulo, doPrato = [], lista = [], escolher
               {outros.map(linha)}
             </>
           )}
-          {!prato.length && !outros.length && <p className="ei-vazio">Nenhum ingrediente com esse nome.</p>}
+          {!prato.length && !outros.length && !preparos.length && <p className="ei-vazio">Nenhum ingrediente com esse nome.</p>}
         </div>
         <button type="button" className="ei-novo" onClick={() => novo(busca.trim())}>
           + Cadastrar ingrediente novo{busca.trim() ? `: ${busca.trim()}` : ""}
