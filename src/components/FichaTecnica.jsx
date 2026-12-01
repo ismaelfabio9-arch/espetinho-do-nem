@@ -5,7 +5,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "..
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
-import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensJuntos, mostrarQtd, paraFicha, rendimentoDe, unidadeDe } from "../utils/insumos";
+import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, paraFicha, rendimentoDe, unidadeDe } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
 import { contaDoProduto, pesoIngredientes, precoBonito } from "../utils/precificacao";
@@ -632,6 +632,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
             onChange={(e) => {
               const id = e.target.value;
               if (!id) return;
+              if (id === "__novo") return setNovo({ paraVaria: true });
               const naBase = linhas.find((x) => x.insumoId === id);
               const ins = todos[id];
               const q = naBase?.qtd || (ins?.unidade === "un" ? "1" : "100");
@@ -645,6 +646,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
             {lista.filter((i) => !varia.linhas.some((l) => l.insumoId === i.id)).map((i) => (
               <option key={i.id} value={i.id}>{i.nome}</option>
             ))}
+            <option value="__novo">+ Cadastrar ingrediente novo…</option>
           </select>
         </div>
       )}
@@ -662,7 +664,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
               <div key={opcao} className={`ficha-op-conta ${ruim ? "ficha-op-ruim" : ""}`}>
                 <b>{opcao}</b>
                 {c === null ? (
-                  <small>falta o preço de algum ingrediente</small>
+                  <small>falta o preço de: {semPreco(fichaAtual, todos, opcao).join(", ") || "algum ingrediente"} (ponha em Ingredientes)</small>
                 ) : !(p > 0) ? (
                   <small>ingredientes {R(c)} · sem preço de venda{minimo ? `: venda por pelo menos ${R(minimo)}` : ""}</small>
                 ) : conta ? (
@@ -705,7 +707,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
             })()}
           </>
         ) : (
-          <span>{itens.length ? "O custo aparece quando todos os ingredientes tiverem preço." : "Ponha os ingredientes para ver quanto custa."}</span>
+          <span>{itens.length ? `Falta o preço de: ${semPreco(fichaAtual, todos).join(", ") || "algum ingrediente"}. Ponha em Ingredientes que a conta aparece.` : "Ponha os ingredientes para ver quanto custa."}</span>
         )}
       </div>
       )}
@@ -718,7 +720,10 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
           fechar={() => setNovo(false)}
           aoCriar={(ins) => {
             setCriados((c) => ({ ...c, [ins.id]: ins }));
-            muda([...linhas, { insumoId: ins.id, qtd: ins.unidade === "un" ? "1" : "100" }]);
+            const q = ins.unidade === "un" ? "1" : "100";
+            // Cadastrado pela lista "muda com o tamanho": já entra lá, com a quantidade em cada opção.
+            if (novo.paraVaria && grupoVaria) mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: ins.id, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, q])) }] });
+            else muda([...linhas, { insumoId: ins.id, qtd: q }]);
           }}
         />
       )}
@@ -729,29 +734,31 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
 
 /** O que o dono salvou no Preço certo (configuracoes/precificacao); null enquanto carrega. */
 
-/** Peso de 1 unidade pela ficha: a soma do que vai em g/kg e ml/litro (com escolha, a 1ª opção). */
-export function pesoDaFicha(ficha, todos) {
+/** Peso de 1 unidade pela ficha, do jeito que o prato sai normalmente (com a opção do tamanho, se tiver):
+ * a soma do que vai em g/kg e ml/litro. Alternativas (arroz OU macarrão, feijão preto OU mulato) contam uma vez. */
+export function pesoDaFicha(ficha, todos, opcao) {
   let kg = 0;
-  for (const it of ficha?.itens || []) {
+  for (const it of itensMontados(itensDaOpcao(ficha, opcao), null)) {
     const u = todos[it.insumoId]?.unidade;
     if (u === "kg" || u === "L") kg += Number(it.qtd || 0);
   }
-  const v = ficha?.variaPor;
-  if (v?.itens?.length) {
-    const op = v.opcoes?.[0];
-    for (const it of v.itens) {
-      const u = todos[it.insumoId]?.unidade;
-      if (u === "kg" || u === "L") kg += Number(it.qtd?.[op] || 0);
-    }
-  }
   return Math.round(kg * 1000) / 1000;
+}
+
+/** Ingredientes da ficha (na opção) que ainda estão sem preço. */
+export function semPreco(ficha, todos, opcao) {
+  return itensMontados(itensDaOpcao(ficha, opcao), null)
+    .filter((it) => typeof todos[it.insumoId]?.custo !== "number")
+    .map((it) => todos[it.insumoId]?.nome || "ingrediente sem cadastro");
 }
 
 export const textoPeso = (kg) => (kg >= 1 ? `${String(Math.round(kg * 100) / 100).replace(".", ",")} kg` : `${Math.round(kg * 1000)} g`);
 
 /** "Este prato pesa": pelo que vai nele (ficha) ou pelo que deu na balança, e se aparece no cardápio. */
 function PesoDoPrato({ produto, ficha, todos }) {
-  const calc = pesoDaFicha(ficha, todos);
+  const opcoes = ficha?.variaPor?.itens?.length ? ficha.variaPor.opcoes || [] : [];
+  const porOpcao = opcoes.map((op) => ({ op, kg: pesoDaFicha(ficha, todos, op) })).filter((x) => x.kg > 0);
+  const calc = porOpcao.length ? porOpcao[0].kg : pesoDaFicha(ficha, todos);
   const salvo = typeof produto.peso === "number" && produto.peso > 0 ? produto.peso : null;
   const [balanca, setBalanca] = useState(salvo ? String(Math.round(salvo * 1000)) : "");
   const [mostrar, setMostrar] = useState(produto.mostrarPeso === true);
@@ -773,7 +780,16 @@ function PesoDoPrato({ produto, ficha, todos }) {
         <span>Este prato pesa</span>
         <strong>{textoPeso(final)}</strong>
       </div>
-      {calc > 0 && <small>Pelos ingredientes da ficha: {textoPeso(calc)}{g > 0 && Math.abs(g / 1000 - calc) > 0.01 ? ` · na balança deu ${textoPeso(g / 1000)}` : ""}</small>}
+      {porOpcao.length > 1 && (
+        <div className="ficha-peso-opcoes">
+          {porOpcao.map((x) => (
+            <span key={x.op}>
+              {x.op}: <b>{textoPeso(x.kg)}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {calc > 0 && <small>Pelos ingredientes da ficha{porOpcao.length > 1 ? ` (${porOpcao[0].op})` : ""}: {textoPeso(calc)}{g > 0 && Math.abs(g / 1000 - calc) > 0.01 ? ` · na balança deu ${textoPeso(g / 1000)}` : ""}</small>}
       <label className="ficha-peso-linha">
         Pesou na balança? Deu
         <input
