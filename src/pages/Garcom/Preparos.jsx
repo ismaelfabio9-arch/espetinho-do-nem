@@ -188,12 +188,14 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
   const [novo, setNovo] = useState(null); // { nome, para }
   const [editarIns, setEditarIns] = useState(null); // ingrediente por unidade: dizer quanto tem cada uma
   // Padrão: o preparo que os pratos usam quando o ingrediente tem mais de um (arroz branco ou carioca).
-  const [padrao, setPadrao] = useState(!ed || (insIni?.preparos || [])[0]?.id === ed.id);
+  // null = automático: o novo só vira padrão se o ingrediente ainda não tem preparo.
+  const [padraoEscolhido, setPadrao] = useState(ed ? (insIni?.preparos || [])[0]?.id === ed.id : null);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [apagar, setApagar] = useState(false);
 
   const ins = porId[principal];
+  const padrao = padraoEscolhido ?? !(ins?.preparos || []).length;
   const u = unidadeDe(ins?.unidade === "L" ? "L" : "kg");
   const b = num(base);
   const pr = num(pronto);
