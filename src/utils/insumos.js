@@ -58,7 +58,8 @@ const rendeValido = (v) => {
   // Menos de 150 g prontos de 1 kg não acontece com comida: foi a porcentagem no campo dos gramas
   // ("70" pensando em 70%). Vale como 700 g.
   if (r > 0 && r < 0.15) return Math.min(1, Math.round(r * 10 * 1000) / 1000);
-  return r > 0 && r < 1 ? r : 1;
+  // Arroz, feijão e macarrão crescem cozinhando (1 kg cru vira ~3 kg): até 5 kg.
+  return r > 0 && r <= 5 ? r : 1;
 };
 /**
  * Preparos do ingrediente: o mesmo filé de frango cru vira assado (de 1 kg sobram 564 g), grelhado, cozido…
