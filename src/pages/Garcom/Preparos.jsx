@@ -11,9 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   collection,
   doc,
-  getDocs,
   onSnapshot,
-  setDoc,
   updateDoc,
 } from "../../firestore";
 import { db } from "../../firebase";
@@ -127,7 +125,7 @@ export default function Preparos() {
                     className="pr-card"
                     onClick={() => setEditar({ insumo: ins, preparo: p })}
                   >
-                    <span className="pr-nome">{p.nome}</span>
+                    <span className="pr-nome">{p.nome}{(ins.preparos || []).length > 1 && ins.preparos[0].id === p.id ? <em className="pr-padrao">padrão nos pratos</em> : null}</span>
                     <small>
                       1 {u.id} de {ins.nome} cru vira {kgTxt(rende)}
                       {outros.length ? ` · com ${outros.join(", ")}` : ""}
@@ -186,7 +184,8 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
   const [escolher, setEscolher] = useState(null); // "principal" | "item"
   const [novo, setNovo] = useState(null); // { nome, para }
   const [editarIns, setEditarIns] = useState(null); // ingrediente por unidade: dizer quanto tem cada uma
-  const [usarNosPratos, setUsarNosPratos] = useState(!ed);
+  // Padrão: o preparo que os pratos usam quando o ingrediente tem mais de um (arroz branco ou carioca).
+  const [padrao, setPadrao] = useState(!ed || (insIni?.preparos || [])[0]?.id === ed.id);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [apagar, setApagar] = useState(false);
@@ -289,8 +288,11 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
     setSalvando(true);
     try {
       const agora = new Date().toISOString();
+      // Editando: fica no mesmo lugar, a não ser que vire o padrão (o primeiro da lista).
+      const pos = ed && insIni?.id === ins.id ? (ins.preparos || []).findIndex((p) => p.id === ed.id) : -1;
+      const novaLista = padrao || !atuais.length ? [dados, ...atuais] : pos > 0 ? [...atuais.slice(0, pos), dados, ...atuais.slice(pos)] : [...atuais, dados];
       await updateDoc(doc(db, ...L(), "insumos", ins.id), {
-        preparos: [...atuais, dados],
+        preparos: novaLista,
         atualizadoEm: agora,
       });
       // Mudou o principal ao editar: tira do antigo.
@@ -299,12 +301,10 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
           preparos: (insIni.preparos || []).filter((p) => p.id !== ed.id),
           atualizadoEm: agora,
         });
-      let pratos = 0;
-      if (usarNosPratos) pratos = await usarNasFichas(ins.id, id);
       registrar({
         area: "cardapio",
         acao: ed ? "Mudou preparo" : "Criou preparo",
-        texto: `${n}: ${kgTxt(b)} de ${ins.nome} cru → ${kgTxt(pr)} pronto${porKg !== null ? ` · ${R(porKg)}/${u.id}` : ""}${pratos ? ` · usado em ${pratos} pratos` : ""}`,
+        texto: `${n}: ${kgTxt(b)} de ${ins.nome} cru → ${kgTxt(pr)} pronto${porKg !== null ? ` · ${R(porKg)}/${u.id}` : ""}${novaLista[0].id === id ? " · padrão nos pratos" : ""}`,
       });
       fechar();
     } catch {
@@ -538,19 +538,17 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
             </p>
           )}
 
-          {ins && (
+          {ins && (ins.preparos || []).some((p) => !(ed && p.id === ed.id)) ? (
             <label className="pr-check">
-              <input
-                type="checkbox"
-                checked={usarNosPratos}
-                onChange={(e) => setUsarNosPratos(e.target.checked)}
-              />
+              <input type="checkbox" checked={padrao} onChange={(e) => setPadrao(e.target.checked)} />
               <span>
-                Usar este preparo nos pratos que levam {ins.nome} e ainda estão
-                sem preparo
+                Este é o {ins.nome.toLowerCase()} padrão dos pratos ({ins.nome} tem outros preparos:{" "}
+                {(ins.preparos || []).filter((p) => !(ed && p.id === ed.id)).map((p) => p.nome).join(", ")}). No prato dá para trocar.
               </span>
             </label>
-          )}
+          ) : ins ? (
+            <p className="pr-dica">Todos os pratos que usam {ins.nome} passam a usar o custo deste preparo. No prato dá para marcar "Cru" se for usado cru.</p>
+          ) : null}
 
           {erro && <p className="fin-erro">{erro}</p>}
           <div className="pr-botoes">
@@ -608,36 +606,4 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
       )}
     </>
   );
-}
-
-/** Põe o preparo nas linhas das fichas que usam este ingrediente sem preparo. Devolve quantos pratos mudaram. */
-async function usarNasFichas(insumoId, preparoId) {
-  const s = await getDocs(collection(db, ...L(), "fichas")).catch(() => null);
-  if (!s) return 0;
-  let n = 0;
-  const poe = (l) =>
-    l?.insumoId === insumoId && !l.preparo ? { ...l, preparo: preparoId } : l;
-  await Promise.all(
-    s.docs.map((d) => {
-      const f = d.data();
-      const usa = (l) => l?.insumoId === insumoId && !l.preparo;
-      if (!(f.itens || []).some(usa) && !(f.variaPor?.itens || []).some(usa))
-        return null;
-      n++;
-      return setDoc(doc(db, ...L(), "fichas", d.id), {
-        ...f,
-        itens: (f.itens || []).map(poe),
-        ...(f.variaPor
-          ? {
-              variaPor: {
-                ...f.variaPor,
-                itens: (f.variaPor.itens || []).map(poe),
-              },
-            }
-          : {}),
-        atualizadoEm: new Date().toISOString(),
-      }).catch(() => {});
-    }),
-  );
-  return n;
 }
