@@ -6,7 +6,7 @@
 import { collection, doc, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
-import { itensDaOpcao, itensMontados, mostrarQtd, rendimentoDe } from "./insumos";
+import { itensDaOpcao, itensMontados, mostrarQtd, preparoDe, rendimentoDe } from "./insumos";
 import { registrar } from "./registro";
 
 export const MOTIVOS = [
@@ -40,6 +40,11 @@ export function contaDaPerda({ ficha, opcao, qtdProduto, insumo, qtdInsumo }, in
       if (!ins || !(Number(it.qtd) > 0) || !(n > 0)) return;
       const cru = r3((Number(it.qtd) * n) / rendimentoDe(ins, it.preparo));
       linhas.push({ insumo: ins, cru, valor: typeof ins.custo === "number" ? r2(cru * ins.custo) : null });
+      for (const pi of preparoDe(ins, it.preparo)?.itens || []) {
+        const extra = insumosPorId[pi.insumoId];
+        const q = r3(Number(pi.qtd || 0) * cru);
+        if (extra && q > 0) linhas.push({ insumo: extra, cru: q, valor: typeof extra.custo === "number" ? r2(q * extra.custo) : null });
+      }
     });
   }
   const semPreco = linhas.filter((l) => l.valor === null).map((l) => l.insumo.nome);
