@@ -342,7 +342,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                           }}
                           aria-label="Pôr ingrediente do preparo"
                         >
-                          <option value="">+ Pôr óleo, tempero ou outro ingrediente do preparo</option>
+                          <option value="">+ Pôr ingrediente do preparo</option>
                           {(insumos || []).filter((i) => i.id !== editar?.id && i.ativo !== false && !(p.itens || []).some((x) => x.insumoId === i.id)).map((i) => (
                             <option key={i.id} value={i.id}>{i.nome}</option>
                           ))}
