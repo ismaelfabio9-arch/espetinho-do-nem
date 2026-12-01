@@ -106,6 +106,18 @@ export const pratoDoPreparo = (prato, preparo) => {
 
 /** Preparo (não o padrão) que o nome do prato pede, ou null. */
 export const preparoPeloPrato = (ins, prato) => (ins?.preparos || []).slice(1).find((p) => pratoDoPreparo(prato, p.nome)) || null;
+/** Embalagem e descartáveis (marmita, talher, sacola…): custo do prato, mas não é ingrediente. */
+const DESCARTAVEL = /embalag|marmit|quentinh|isopor|talher|garfo|colher|faca|sacol|saquinh|guardanapo|copo|canudo|tampa|caixa de pizza|caixa p\/|pote|kit /i;
+export const ehDescartavel = (ins) => !!ins && (ins.descartavel === true || (ins.descartavel !== false && DESCARTAVEL.test(String(ins.nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""))));
+/** Ingredientes que já vão dentro do preparo de outra linha do prato (óleo e cebola do guisado): contar de novo dobra o custo. */
+export function jaNoPreparo(linhas, todos) {
+  const dentro = new Map();
+  for (const l of linhas) {
+    const p = preparoDe(todos[l.insumoId], l.preparo);
+    for (const it of p?.itens || []) if (!dentro.has(it.insumoId)) dentro.set(it.insumoId, p.nome);
+  }
+  return linhas.filter((l) => dentro.has(l.insumoId)).map((l) => ({ insumoId: l.insumoId, preparo: dentro.get(l.insumoId) }));
+}
 /** "rende 70%" quando perde peso; "rende 2,9 vezes" quando cresce (porcentagem nunca passa de 100%). */
 export const textoRende = (r) => (r > 1 ? `rende ${String(Math.round(r * 10) / 10).replace(".", ",")} vezes` : `rende ${Math.round(r * 100)}%`);
 export const rendimentoDe = (ins, preparo) => {

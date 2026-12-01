@@ -390,3 +390,13 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .ficha-prep-grupo > b { font-size: 13px; color: var(--text); }
 .ficha-prep-grupo .ni-sug { margin: 0; }
 .ficha-prep-grupos { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.ficha-descart { display: grid; gap: 6px; margin-top: 6px; padding: 10px; border-radius: 14px; border: 1px dashed var(--border); background: var(--bg, #f3f4f6); }
+.ficha-descart-topo { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: var(--text); }
+.ficha-descart-topo span { font-weight: 800; }
+.ficha-descart > small { color: var(--muted); font-size: 12.5px; }
+.ficha-descart-item { display: grid; gap: 4px; }
+.ficha-recusar { justify-self: start; padding: 2px 4px; border: 0; background: none; color: var(--green, #16a34a) !important; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left; }
+.ficha-dup-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #fef3c7; color: #92400e; font-size: 13px; }
+.ficha-dup-prep button { padding: 6px 12px; border-radius: 999px; border: 0; background: #b45309; color: #fff !important; font: inherit; font-weight: 700; cursor: pointer; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ficha-dup-prep { background: #422006; color: #fde68a; } }
+:root[data-theme="dark"] .ficha-dup-prep { background: #422006; color: #fde68a; }
