@@ -16,6 +16,7 @@ import Produtos from "./Produtos";
 import CardapioHoje from "./CardapioHoje";
 import Estoque from "./Estoque";
 import Insumos from "./Insumos";
+import Preparos from "./Preparos";
 import Financas from "./Financas";
 import Registro from "./Registro";
 import RegistrarPerda from "../../components/RegistrarPerda";
@@ -156,6 +157,7 @@ export function CardapioArea() {
           senha: true,
           tela: () => <Financas abas={["custos"]} titulo="Ingredientes" texto="O preço e o estoque de tudo o que se usa para fazer os produtos." />,
         },
+        { id: "preparos", nome: "Preparos", recurso: "custos", soDono: true, senha: true, tela: () => <Preparos /> },
         { id: "estoque", nome: "Estoque", recurso: ["custos", "estoque"], tela: () => <EstoqueArea /> },
 
         {
