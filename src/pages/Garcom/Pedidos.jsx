@@ -197,7 +197,24 @@ function Pedidos() {
     await imprimir(html, configImpressora.larguraPapel);
   }
 
-  async function finalizar(pedido) {
+  // Mesa com mais de um lançamento (cada "Salvar pedido" é um): finalizar fecha a mesa inteira, numa venda só.
+  function mesaInteira(pedido) {
+    if (pedido.tipo !== "mesa") return pedido;
+    const docs = pedidos.filter((p) => p.tipo === "mesa" && Number(p.mesa) === Number(pedido.mesa));
+    if (docs.length < 2) return pedido;
+    return {
+      ...pedido,
+      ids: docs.map((d) => d.id),
+      itens: docs.flatMap((d) => d.itens || []),
+      total: Math.round(docs.reduce((t, d) => t + Number(d.total || 0), 0) * 100) / 100,
+      totalItens: docs.reduce((t, d) => t + Number(d.totalItens || 0), 0),
+      lancamentos: docs.reduce((t, d) => t + Number(d.lancamentos || 1), 0),
+      salvoEm: docs.map((d) => d.salvoEm).filter(Boolean).sort()[0] || pedido.salvoEm,
+    };
+  }
+
+  async function finalizar(pedidoClicado) {
+    const pedido = mesaInteira(pedidoClicado);
     if (pedido.tipo === "mesa" && (await temPagamentoParcial(pedido.mesa))) {
       window.alert(AVISO_PARCIAL(pedido.mesa));
       return;
@@ -250,7 +267,7 @@ function Pedidos() {
       status: "finalizada",
     });
 
-    await deleteDoc(doc(db, ...L(), "pedidos", pedido.id));
+    for (const idPedido of pedido.ids || [pedido.id]) await deleteDoc(doc(db, ...L(), "pedidos", idPedido));
     // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
     baixarInsumos(pedido.itens || []);
 

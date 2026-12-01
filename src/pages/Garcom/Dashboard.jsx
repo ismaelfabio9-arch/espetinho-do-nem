@@ -288,36 +288,22 @@ function Dashboard() {
 
       const resultado = await getDocs(consultaMesa);
 
-      for (const documento of resultado.docs) {
-        const pedidoDados = documento.data();
-
-        await addDoc(collection(db, ...L(), "vendasDia"), {
+      // Todos os lançamentos da mesa viram uma venda só.
+      const docsMesa = resultado.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (docsMesa.length) {
+        const venda = {
           origem: "mesa",
           mesa: numeroMesa,
-          titulo: pedidoDados.titulo || `Mesa ${numeroMesa}`,
-          itens: pedidoDados.itens || [],
-          total: pedidoDados.total || 0,
-          totalItens: pedidoDados.totalItens || 0,
+          titulo: docsMesa[0].titulo || `Mesa ${numeroMesa}`,
+          itens: docsMesa.flatMap((d) => d.itens || []),
+          total: Math.round(docsMesa.reduce((t, d) => t + Number(d.total || 0), 0) * 100) / 100,
+          totalItens: docsMesa.reduce((t, d) => t + Number(d.totalItens || 0), 0),
           formaPagamento: pagamentoAberto.formaPagamento || "Não informado",
           finalizadoEm: new Date().toISOString(),
-          criadoEm: serverTimestamp(),
-        });
-
-        await addDoc(collection(db, ...L(), "historicoMesas"), {
-          origem: "mesa",
-          mesa: numeroMesa,
-          titulo: pedidoDados.titulo || `Mesa ${numeroMesa}`,
-          itens: pedidoDados.itens || [],
-          total: pedidoDados.total || 0,
-          totalItens: pedidoDados.totalItens || 0,
-          formaPagamento: pagamentoAberto.formaPagamento || "Não informado",
-          finalizadoEm: new Date().toISOString(),
-          pedidoOriginalId: documento.id,
-          status: "finalizada",
-          criadoEm: serverTimestamp(),
-        });
-
-        await deleteDoc(doc(db, ...L(), "pedidos", documento.id));
+        };
+        await addDoc(collection(db, ...L(), "vendasDia"), { ...venda, criadoEm: serverTimestamp() });
+        await addDoc(collection(db, ...L(), "historicoMesas"), { ...venda, pedidoOriginalId: docsMesa[0].id, pedidosOriginais: docsMesa.map((d) => d.id), status: "finalizada", criadoEm: serverTimestamp() });
+        for (const d of docsMesa) await deleteDoc(doc(db, ...L(), "pedidos", d.id));
       }
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
       baixarInsumos(resultado.docs.flatMap((d) => d.data().itens || []));

@@ -636,61 +636,21 @@ if (pedidosDaMesa.length === 0) {
 
       const resultado = await getDocs(consultaMesaAberta);
 
-      if (!resultado.empty) {
-        const documentoMesa = resultado.docs[0];
-        const pedidoAtual = documentoMesa.data();
-
-        const itensAntigos = pedidoAtual.itens || [];
-        const itensNovos = [...itensAntigos];
-
-        itensPedido.forEach((novoItem) => {
-          // Junta só com o mesmo item da mesma pessoa (o que o garçom lança fica sem nome).
-          const itemExistente = itensNovos.find(
-            (item) => item.nome === novoItem.nome && donoDoItem(item) === donoDoItem(novoItem)
-          );
-
-          if (itemExistente) {
-            itemExistente.qtd += novoItem.qtd;
-          } else {
-            itensNovos.push(novoItem);
-          }
-        });
-
-        const novoTotal = itensNovos.reduce(
-          (soma, item) => soma + Number(item.preco || 0) * Number(item.qtd || 0),
-          0
-        );
-
-        const novoTotalItens = itensNovos.reduce(
-          (soma, item) => soma + Number(item.qtd || 0),
-          0
-        );
-
-        await updateDoc(doc(db, ...L(), "pedidos", documentoMesa.id), {
-          itens: itensNovos,
-          total: novoTotal,
-          totalItens: novoTotalItens,
-          // Quantos pedidos a mesa fez (cada "Salvar pedido" conta 1): vai para o histórico.
-          lancamentos: Number(pedidoAtual.lancamentos || 1) + 1,
-          atualizadoEm: new Date().toISOString(),
-        });
-      } else {
-        const idPedido = Date.now();
-
-        await addDoc(collection(db, ...L(), "pedidos"), {
-          idLocal: idPedido,
-          tipo: "mesa",
-          mesa: Number(id), // ✅ já estava correto aqui
-          titulo: `Mesa ${id}`,
-          itens: itensPedido,
-          total,
-          totalItens,
-          lancamentos: 1,
-          status: "aberto",
-          salvoEm: new Date().toISOString(),
-          criadoEm: serverTimestamp(),
-        });
-      }
+      // Cada "Salvar pedido" vira um lançamento novo da mesa (a tela junta todos). Sem regravar o que já
+      // estava salvo: dois aparelhos lançando na mesma mesa sem internet não apagam o pedido um do outro.
+      await addDoc(collection(db, ...L(), "pedidos"), {
+        idLocal: Date.now(),
+        tipo: "mesa",
+        mesa: Number(id),
+        titulo: `Mesa ${id}`,
+        itens: itensPedido,
+        total,
+        totalItens,
+        lancamentos: 1,
+        status: "aberto",
+        salvoEm: new Date().toISOString(),
+        criadoEm: serverTimestamp(),
+      });
 
       registrar({ area: "pedidos", acao: !resultado.empty ? "Acrescentou pedido" : "Abriu a mesa", mesa: id, texto: itensPedido.map(textoDoItem).join(", "), valor: total });
       // Avisa os outros aparelhos da equipe (cozinha, caixa): som de pedido novo ou de acrescentou.
@@ -879,7 +839,6 @@ if (pedidosDaMesa.length === 0) {
       const formaDaVenda = pagamentosFinal ? (formasUsadas.length === 1 ? formasUsadas[0] : "Dividido") : formaPagamento;
       const taxaTotal = pagamentosFinal ? Math.round(pagamentosFinal.reduce((t, x) => t + Number(x.taxaCartao || 0), 0) * 100) / 100 : cartao.taxa;
       let taxaPendente = taxaTotal;
-      let primeiro = true;
 
       // Emite o comprovante do cliente ANTES de apagar os pedidos abertos,
       // já que os documentos de "pedidos" são a fonte dos itens/total.
@@ -932,50 +891,38 @@ if (pedidosDaMesa.length === 0) {
         pedidosNaMesa: resultado.docs.reduce((s, d) => s + Number(d.data().lancamentos || 1), 0),
       };
 
-      for (const documento of resultado.docs) {
-        const pedidoDados = documento.data();
-        // A taxa do cartão vai inteira no primeiro registro da mesa (fora do total dos itens).
-        const taxaDoc = taxaPendente;
-        taxaPendente = 0;
-        // Conta paga em partes: o 1º registro guarda todas as partes; os outros ficam "Dividido" (não contam de novo).
-        const ehPrimeiro = primeiro;
-        primeiro = false;
-        const pagamentoDoc = pagamentosFinal
-          ? { formaPagamento: ehPrimeiro ? formaDaVenda : "Dividido", ...(ehPrimeiro ? { pagamentos: pagamentosFinal } : {}), ...(taxaDoc ? { taxaCartao: taxaDoc } : {}) }
-          : { formaPagamento: formaPagamento || "", ...(taxaDoc ? { taxaCartao: taxaDoc, taxaCartaoPct: cartao.taxaPct } : {}) };
-
-        await addDoc(collection(db, ...L(), "vendasDia"), {
-          origem: "mesa",
-          mesa: Number(id), // ✅ CORREÇÃO BUG 3: sempre Number
-          titulo: pedidoDados.titulo || `Mesa ${id}`,
-          itens: pedidoDados.itens || [],
-          total: pedidoDados.total || 0,
-          totalItens: pedidoDados.totalItens || 0,
-          ...pagamentoDoc,
-          comprovanteEmitido: Boolean(emitirComprovante),
-          ...sessaoMesa,
-          finalizadoEm: new Date().toISOString(),
-          criadoEm: serverTimestamp(),
-        });
-
-        await addDoc(collection(db, ...L(), "historicoMesas"), {
-          origem: "mesa",
-          mesa: Number(id), // ✅ CORREÇÃO BUG 3: sempre Number
-          titulo: pedidoDados.titulo || `Mesa ${id}`,
-          itens: pedidoDados.itens || [],
-          total: pedidoDados.total || 0,
-          totalItens: pedidoDados.totalItens || 0,
-          ...pagamentoDoc,
-          comprovanteEmitido: Boolean(emitirComprovante),
-          ...sessaoMesa,
-          finalizadoEm: new Date().toISOString(),
-          pedidoOriginalId: documento.id,
-          status: "finalizada",
-          criadoEm: serverTimestamp(),
-        });
-
-        await deleteDoc(doc(db, ...L(), "pedidos", documento.id));
-      }
+      // Cada "Salvar pedido" é um lançamento separado (não se perde nada sem internet): no fechamento,
+      // tudo vira uma venda só da mesa, com todos os itens e o pagamento inteiro.
+      const docsMesa = resultado.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const itensVenda = docsMesa.flatMap((d) => d.itens || []);
+      const totalVenda = Math.round(docsMesa.reduce((s, d) => s + Number(d.total || 0), 0) * 100) / 100;
+      const totalItensVenda = docsMesa.reduce((s, d) => s + Number(d.totalItens || 0), 0);
+      const pagamentoVenda = pagamentosFinal
+        ? { formaPagamento: formaDaVenda, pagamentos: pagamentosFinal, ...(taxaPendente ? { taxaCartao: taxaPendente } : {}) }
+        : { formaPagamento: formaPagamento || "", ...(taxaPendente ? { taxaCartao: taxaPendente, taxaCartaoPct: cartao.taxaPct } : {}) };
+      taxaPendente = 0;
+      const finalizadoEm = new Date().toISOString();
+      const venda = {
+        origem: "mesa",
+        mesa: Number(id),
+        titulo: docsMesa[0]?.titulo || `Mesa ${id}`,
+        itens: itensVenda,
+        total: totalVenda,
+        totalItens: totalItensVenda,
+        ...pagamentoVenda,
+        comprovanteEmitido: Boolean(emitirComprovante),
+        ...sessaoMesa,
+        finalizadoEm,
+      };
+      await addDoc(collection(db, ...L(), "vendasDia"), { ...venda, criadoEm: serverTimestamp() });
+      await addDoc(collection(db, ...L(), "historicoMesas"), {
+        ...venda,
+        pedidoOriginalId: docsMesa[0]?.id || "",
+        pedidosOriginais: docsMesa.map((d) => d.id),
+        status: "finalizada",
+        criadoEm: serverTimestamp(),
+      });
+      for (const documento of resultado.docs) await deleteDoc(doc(db, ...L(), "pedidos", documento.id));
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa (não trava o fechamento).
       baixarInsumos(resultado.docs.flatMap((d) => d.data().itens || []));
 
