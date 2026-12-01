@@ -1,3 +1,4 @@
+import { liquidar } from "../../utils/itensMesa";
 import { L, MULTI } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import Equipe from "../../components/Equipe";
@@ -97,7 +98,7 @@ function Config() {
     });
     let n = 0;
     for (const [mesa, docs] of Object.entries(porMesa)) {
-      const itens = docs.flatMap((d) => d.itens || []);
+      const itens = liquidar(docs.flatMap((d) => d.itens || []));
       const total = Math.round(itens.reduce((s, i) => s + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0) * 100) / 100;
       const mesaRef = doc(db, ...L(), "mesas", String(mesa));
       const mesaSnap = await getDoc(mesaRef).catch(() => null);

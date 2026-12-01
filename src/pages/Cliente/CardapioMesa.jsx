@@ -1,3 +1,4 @@
+import { liquidar } from "../../utils/itensMesa";
 import { L, MULTI, getLoja } from "../../loja";
 import { partesDoItem } from "../../utils/montagem";
 import useNomeLoja from "../../hooks/useNomeLoja";
@@ -186,7 +187,8 @@ function CardapioMesa() {
         ...documento.data(),
       }));
 
-      const itens = pedidos.flatMap((pedido) => pedido.itens || []);
+      // Conta líquida (o que o garçom tirou da comanda já descontado).
+      const itens = liquidar(pedidos.flatMap((pedido) => pedido.itens || []));
 
       const agrupados = itens.reduce((resultado, item) => {
         const clienteItem = item.cliente || "Cliente";
