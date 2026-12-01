@@ -432,7 +432,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
                   <input
                     aria-label={`Quanto de ${l.i?.nome || "ingrediente"} em ${ui.sub}`}
                     inputMode="decimal"
-                    placeholder={ui.sub === "un" ? "1" : "100"}
+                    placeholder="0"
                     value={l.qtd}
                     onChange={(e) =>
                       setItens(
@@ -478,7 +478,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
               <input
                 aria-label="Quanto pesou pronto"
                 inputMode="decimal"
-                placeholder="pese"
+                placeholder="0"
                 value={pronto}
                 onChange={(e) => setPronto(e.target.value)}
               />
