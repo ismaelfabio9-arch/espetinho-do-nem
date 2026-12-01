@@ -469,6 +469,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
   const [linhas, setLinhas] = useState(() => paraLinhas(itensJuntos(ficha), porId));
   const [mudou, setMudou] = useState(false);
   const [novo, setNovo] = useState(false); // { nome? }
+  const [escolhendo, setEscolhendo] = useState(false);
   const [msg, setMsg] = useState("");
   const muda = (l) => {
     setLinhas(l);
@@ -668,28 +669,29 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
               </div>
             </div>
           )}
-          <select
-            value=""
-            onChange={(e) => {
-              const id = e.target.value;
-              if (!id) return;
-              if (id === "__novo") return setNovo({ paraVaria: true });
-              const naBase = linhas.find((x) => x.insumoId === id);
-              const ins = todos[id];
-              const q = naBase?.qtd || (ins?.unidade === "un" ? "1" : "100");
-              // Já estava nos ingredientes de sempre: passa para cá (com a mesma quantidade em todos, para ajustar).
-              if (naBase) setLinhas(linhas.filter((x) => x.insumoId !== id));
-              // Vem com a mesma regra que tinha (ex.: "sai se escolher Macarrão"), para não perder.
-              mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: id, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, q])), ...(naBase ? comRegra(naBase) : {}) }] });
-            }}
-            aria-label="Pôr ingrediente que muda com a escolha"
-          >
-            <option value="">+ Pôr ingrediente com a quantidade de cada {grupoVaria.nome.toLowerCase()} (macarrão, feijão, salada…)</option>
-            {lista.filter((i) => !varia.linhas.some((l) => l.insumoId === i.id)).map((i) => (
-              <option key={i.id} value={i.id}>{i.nome}</option>
-            ))}
-            <option value="__novo">+ Cadastrar ingrediente novo…</option>
-          </select>
+          <button type="button" className="ficha-escolher-btn" onClick={() => setEscolhendo(true)}>
+            + Pôr ingrediente com a quantidade de cada {grupoVaria.nome.toLowerCase()}
+          </button>
+          {escolhendo && (
+            <EscolherIngrediente
+              titulo={`Ingrediente que muda com ${grupoVaria.nome.toLowerCase()}`}
+              doPrato={linhas.filter((l) => l.insumoId && todos[l.insumoId] && !varia.linhas.some((v) => v.insumoId === l.insumoId)).map((l) => todos[l.insumoId])}
+              lista={lista.filter((i) => !varia.linhas.some((l) => l.insumoId === i.id))}
+              fechar={() => setEscolhendo(false)}
+              novo={(nome) => {
+                setEscolhendo(false);
+                setNovo({ paraVaria: true, nome });
+              }}
+              escolher={(id) => {
+                setEscolhendo(false);
+                const naBase = linhas.find((x) => x.insumoId === id);
+                const ins = todos[id];
+                const q = naBase?.qtd || (ins?.unidade === "un" ? "1" : "100");
+                if (naBase) setLinhas(linhas.filter((x) => x.insumoId !== id));
+                mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: id, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, q])), ...(naBase ? comRegra(naBase) : {}) }] });
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -909,6 +911,52 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
         </p>
       )}
     </details>
+  );
+}
+
+
+/** Janela para escolher um ingrediente (no visual do sistema, com busca): os do prato primeiro, depois todos. */
+function EscolherIngrediente({ titulo, doPrato = [], lista = [], escolher, novo, fechar }) {
+  const [busca, setBusca] = useState("");
+  const q = sem(busca);
+  const filtra = (l) => (q ? l.filter((i) => sem(i.nome).includes(q)) : l);
+  const idsPrato = new Set(doPrato.map((i) => i.id));
+  const prato = filtra(doPrato);
+  const outros = filtra(lista.filter((i) => !idsPrato.has(i.id)));
+  const linha = (i) => (
+    <button type="button" key={i.id} className="ei-item" onClick={() => escolher(i.id)}>
+      <span>{i.nome}</span>
+      <small>{typeof i.custo === "number" ? `${R(i.custo)}/${i.unidade === "un" ? "un" : i.unidade === "L" ? "litro" : "kg"}` : "sem preço"}</small>
+    </button>
+  );
+  return (
+    <div className="ins-modal" role="dialog" aria-modal="true" aria-label={titulo} onClick={fechar}>
+      <div className="ins-modal-caixa ei" onClick={(e) => e.stopPropagation()}>
+        <div className="ei-topo">
+          <h2>{titulo}</h2>
+          <button type="button" className="eo-x" aria-label="Fechar" onClick={fechar}>✕</button>
+        </div>
+        <input className="ei-busca" type="search" placeholder="Buscar ingrediente" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
+        <div className="ei-lista">
+          {prato.length > 0 && (
+            <>
+              <p className="ei-grupo">Do prato</p>
+              {prato.map(linha)}
+            </>
+          )}
+          {outros.length > 0 && (
+            <>
+              <p className="ei-grupo">{prato.length ? "Outros ingredientes" : "Ingredientes"}</p>
+              {outros.map(linha)}
+            </>
+          )}
+          {!prato.length && !outros.length && <p className="ei-vazio">Nenhum ingrediente com esse nome.</p>}
+        </div>
+        <button type="button" className="ei-novo" onClick={() => novo(busca.trim())}>
+          + Cadastrar ingrediente novo{busca.trim() ? `: ${busca.trim()}` : ""}
+        </button>
+      </div>
+    </div>
   );
 }
 
