@@ -627,6 +627,28 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
               </div>
             );
           })}
+          {linhas.some((l) => l.insumoId && todos[l.insumoId]) && (
+            <div className="ficha-por ficha-pra-baixo">
+              <span>Do prato (lá de cima): toque para pôr a quantidade de cada {grupoVaria.nome.toLowerCase()}</span>
+              <div className="ni-sug">
+                {linhas
+                  .filter((l) => l.insumoId && todos[l.insumoId] && !varia.linhas.some((v) => v.insumoId === l.insumoId))
+                  .map((l) => (
+                    <button
+                      type="button"
+                      key={l.insumoId}
+                      className="ficha-do-prato"
+                      onClick={() => {
+                        setLinhas(linhas.filter((x) => x.insumoId !== l.insumoId));
+                        mudaVaria({ grupo: grupoVaria.nome, linhas: [...varia.linhas, { insumoId: l.insumoId, qtd: Object.fromEntries(grupoVaria.opcoes.map((op) => [op, l.qtd || "0"])), ...comRegra(l) }] });
+                      }}
+                    >
+                      + {todos[l.insumoId].nome}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
           <select
             value=""
             onChange={(e) => {
