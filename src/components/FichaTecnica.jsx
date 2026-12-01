@@ -8,7 +8,7 @@ import { registrar } from "../utils/registro";
 import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, paraFicha, rendimentoDe, unidadeDe } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
-import { contaDoProduto, pesoIngredientes, precoBonito } from "../utils/precificacao";
+import { contaDoProduto, pctDasContas, pesoIngredientes, precoBonito } from "../utils/precificacao";
 import "../styles/Garcom/Financas.css";
 import "../styles/Garcom/Insumos.css";
 
@@ -698,6 +698,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
                 ) : (
                   <small>vende {R(p)} · ingredientes {R(c)} · sobra {R(p - c)} ({Math.round(((p - c) / p) * 100)}%)</small>
                 )}
+                <DetalheConta ficha={fichaAtual} todos={todos} opcao={opcao} opcoes={grupoVaria.opcoes} conta={conta} salvo={contaLoja} />
               </div>
             );
           })}
@@ -838,6 +839,51 @@ function PesoDoPrato({ produto, ficha, todos }) {
       </label>
       {msg && <small className="ficha-peso-msg">{msg}</small>}
     </div>
+  );
+}
+
+
+/** "Ver a conta": quanto cada ingrediente pesa no custo deste tamanho e de onde vem a parte das contas da loja. */
+function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
+  const itens = itensMontados(itensDaOpcao(ficha, opcao), null)
+    .map((it) => {
+      const ins = todos[it.insumoId];
+      const un = custoPronto(ins);
+      return { nome: ins?.nome || "Ingrediente", qtd: Number(it.qtd || 0), unidade: ins?.unidade, un, valor: un === null ? null : Math.round(Number(it.qtd || 0) * un * 100) / 100 };
+    })
+    .sort((a, b) => (b.valor ?? 0) - (a.valor ?? 0));
+  if (!itens.length) return null;
+  const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  // Embalagem (ou item) com o nome de OUTRO tamanho neste tamanho: costuma ser engano (marmita M na P).
+  const outros = opcoes.filter((o) => o !== opcao && o.trim().length > 1);
+  const trocados = itens.filter((it) => outros.some((o) => sem(it.nome).includes(sem(o))) && !sem(it.nome).includes(sem(opcao)));
+  const contas = pctDasContas(salvo || {});
+  const nomeU = (u) => (u === "kg" ? "kg" : u === "L" ? "litro" : "un");
+  return (
+    <details className="ficha-detalhe">
+      <summary>Ver a conta da {opcao}</summary>
+      {trocados.length > 0 && (
+        <p className="ficha-detalhe-aviso">
+          Confira: {trocados.map((t) => t.nome).join(", ")} está na {opcao}. Se não vai nela, ponha 0 nesta coluna.
+        </p>
+      )}
+      <ul>
+        {itens.map((it, k) => (
+          <li key={k}>
+            <span>
+              {it.nome} <small>{mostrarQtd(it.qtd, it.unidade)}{it.un !== null ? ` × ${R(it.un)}/${nomeU(it.unidade)}` : ""}</small>
+            </span>
+            <b>{it.valor === null ? "sem preço" : R(it.valor)}</b>
+          </li>
+        ))}
+      </ul>
+      {conta && conta.parteContas > 0 && (
+        <p className="ficha-detalhe-contas">
+          Parte das contas da loja: {contas.contasMes > 0 && contas.vendasMes ? `${R(contas.contasMes)} de contas por mês ÷ ${R(contas.vendasMes)} de vendas por mês = ` : ""}
+          {String(contas.pct).replace(".", ",")}% de cada venda → {R(conta.parteContas)}. Muda em Preço certo (contas e quanto a loja vende por mês).
+        </p>
+      )}
+    </details>
   );
 }
 
