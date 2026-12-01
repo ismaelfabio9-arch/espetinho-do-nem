@@ -85,11 +85,11 @@ export function custoItensDoPreparo(ins, preparo, todos) {
     return t + (typeof i?.custo === "number" ? Number(it.qtd || 0) * i.custo : 0);
   }, 0);
 }
-/** Outros custos do preparo (gás, energia), por kg (litro) PRONTO (ex.: assado R$ 3,16 por kg assado). */
-export const extraDoPreparo = (ins, preparo) => {
-  const v = Number(preparoDe(ins, preparo)?.extra);
-  return Number.isFinite(v) && v > 0 ? v : 0;
-};
+/**
+ * Gás, energia e aluguel não entram aqui: já estão nas despesas do mês, que o sistema reparte nos pratos
+ * ("conta da loja"). Somar de novo no preparo contaria duas vezes. O campo "extra" antigo fica ignorado.
+ */
+export const extraDoPreparo = () => 0;
 /**
  * Preço de 1 unidade do ingrediente já pronto:
  *   (compra do cru + óleo/tempero do preparo, por kg cru) ÷ quanto sobra pronto + outros custos por kg pronto.
