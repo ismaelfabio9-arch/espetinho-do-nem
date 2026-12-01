@@ -5,7 +5,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "..
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
-import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe, PREPARO_CRU } from "../utils/insumos";
+import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe, PREPARO_CRU, preparoPeloPrato } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
 import { contaDoProduto, pctDasContas, pesoIngredientes, precoBonito } from "../utils/precificacao";
@@ -638,8 +638,15 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
   const [novo, setNovo] = useState(false); // { nome? }
   const [escolhendo, setEscolhendo] = useState(false);
   const [msg, setMsg] = useState("");
+  // Ingrediente novo no prato: se o nome do prato pede um preparo (Estrogonofe de frango → frango "Estrogonofe"), já vem com ele.
+  const comPreparoDoNome = (novas, antes) =>
+    novas.map((l) => {
+      if (!l.insumoId || l.preparo || antes.some((x) => x.insumoId === l.insumoId)) return l;
+      const p = preparoPeloPrato(todos[l.insumoId], produto.nome);
+      return p ? { ...l, preparo: p.id } : l;
+    });
   const muda = (l) => {
-    setLinhas(l);
+    setLinhas(comPreparoDoNome(l, linhas));
     setMudou(true);
     setMsg("");
   };
@@ -654,7 +661,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
     })),
   }));
   const mudaVaria = (v) => {
-    setVaria(v);
+    setVaria({ ...v, linhas: comPreparoDoNome(v.linhas || [], varia.linhas) });
     setMudou(true);
     setMsg("");
   };
