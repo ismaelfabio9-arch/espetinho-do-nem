@@ -67,6 +67,8 @@ const rendeValido = (v) => {
  * vale o "perde no preparo" do ingrediente (rendimento) ou nada.
  */
 export const preparoDe = (ins, preparo) => (preparo ? (ins?.preparos || []).find((p) => p.id === preparo) || null : null);
+/** "rende 70%" quando perde peso; "rende 2,9 vezes" quando cresce (porcentagem nunca passa de 100%). */
+export const textoRende = (r) => (r > 1 ? `rende ${String(Math.round(r * 10) / 10).replace(".", ",")} vezes` : `rende ${Math.round(r * 100)}%`);
 export const rendimentoDe = (ins, preparo) => {
   const p = preparoDe(ins, preparo);
   return p ? rendeValido(p.rende) : rendeValido(ins?.rendimento);

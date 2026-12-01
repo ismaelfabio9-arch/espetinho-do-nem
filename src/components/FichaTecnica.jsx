@@ -5,7 +5,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "..
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
-import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, unidadeDe } from "../utils/insumos";
+import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
 import { contaDoProduto, pctDasContas, pesoIngredientes, precoBonito } from "../utils/precificacao";
@@ -28,7 +28,7 @@ const gramasSobra = (txt) => {
   if (b < 150) return b * 10;
   return b;
 };
-const textoPerda = (g) => (g > 1000 ? `Cresce ${Math.round(g / 10 - 100)}%` : `Perde ${Math.round(100 - g / 10)}%`);
+const textoPerda = (g) => (g > 1000 ? `Rende ${String(Math.round(g / 100) / 10).replace(".", ",")} vezes` : `Perde ${Math.round(100 - g / 10)}%`);
 const num = (v) => {
   const t = String(v ?? "").trim();
   const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
@@ -1044,7 +1044,7 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
                 {mostrarQtd(it.qtd, it.unidade)}
                 {it.un !== null ? ` × ${R(it.un)}/${nomeU(it.unidade)}` : ""}
                 {it.un !== null && (it.unidade === "kg" || it.unidade === "L") ? ` (o ${it.unidade === "kg" ? "grama" : "ml"} sai R$ ${(it.un / 1000).toFixed(3).replace(".", ",")})` : ""}
-                {it.rende !== 1 ? ` · pronto: ${it.rende > 1 ? "cresce" : "rende"} ${Math.round(it.rende * 100)}% (cru ${R(it.cru)}/${nomeU(it.unidade)})` : ""}
+                {it.rende !== 1 ? ` · pronto: ${textoRende(it.rende)} (cru ${R(it.cru)}/${nomeU(it.unidade)})` : ""}
               </small>
             </span>
             <b>{it.valor === null ? "sem preço" : R(it.valor)}</b>
