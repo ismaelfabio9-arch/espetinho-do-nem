@@ -1,3 +1,4 @@
+import { liquidar } from "../../utils/itensMesa";
 import { useRecurso } from "../../recursos";
 import { L } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
@@ -295,7 +296,7 @@ function Dashboard() {
           origem: "mesa",
           mesa: numeroMesa,
           titulo: docsMesa[0].titulo || `Mesa ${numeroMesa}`,
-          itens: docsMesa.flatMap((d) => d.itens || []),
+          itens: liquidar(docsMesa.flatMap((d) => d.itens || [])),
           total: Math.round(docsMesa.reduce((t, d) => t + Number(d.total || 0), 0) * 100) / 100,
           totalItens: docsMesa.reduce((t, d) => t + Number(d.totalItens || 0), 0),
           formaPagamento: pagamentoAberto.formaPagamento || "Não informado",
@@ -306,7 +307,7 @@ function Dashboard() {
         for (const d of docsMesa) await deleteDoc(doc(db, ...L(), "pedidos", d.id));
       }
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
-      baixarInsumos(resultado.docs.flatMap((d) => d.data().itens || []));
+      baixarInsumos(liquidar(resultado.docs.flatMap((d) => d.data().itens || [])));
 
       await setDoc(
         doc(db, ...L(), "mesas", String(numeroMesa)),

@@ -9,7 +9,6 @@ import {
   query,
   where,
   getDocs,
-  updateDoc,
   deleteDoc,
   doc,
   setDoc,
@@ -35,6 +34,7 @@ import PratoNoPedido from "../../components/PratoNoPedido";
 import { totalNoCartao, useTaxas } from "../../utils/taxas";
 import { useRecurso } from "../../recursos";
 import ContaParcial from "../../components/ContaParcial";
+import { diferenca, liquidar, qtdTotal, totalDe } from "../../utils/itensMesa";
 import FormasPagamento, { FORMAS, moeda as moedaFP, resolverPartes } from "../../components/FormasPagamento";
 import { ajustarPartes, falta as faltaDaConta, textoPagamentos, totalPago as totalPagoMesa } from "../../utils/conta";
 import { MONTAGEM_ALMOCO, detalhesMontagem, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha } from "../../utils/montagem";
@@ -224,7 +224,8 @@ if (pedidosDaMesa.length === 0) {
       const idsEncontrados = pedidosDaMesa.map((p) => p.id);
       setTodosPedidosIds(idsEncontrados);
 
-      const todosItens = pedidosDaMesa.flatMap((pedido) => pedido.itens || []);
+      // Conta líquida: os lançamentos com os ajustes (− do que foi tirado) já descontados.
+      const todosItens = liquidar(pedidosDaMesa.flatMap((pedido) => pedido.itens || []));
 
       const itensAgrupados = todosItens.reduce((resultado, item) => {
         const nome = item.nome;
@@ -540,30 +541,24 @@ if (pedidosDaMesa.length === 0) {
       return;
     }
 
-    const novoTotal = novosItens.reduce(
-      (soma, item) => soma + Number(item.preco || 0) * Number(item.qtd || 0),
-      0
-    );
-
-    const novoTotalItens = novosItens.reduce(
-      (soma, item) => soma + Number(item.qtd || 0),
-      0
-    );
-
-    // Consolida tudo no primeiro pedido
-    await updateDoc(doc(db, ...L(), "pedidos", pedidoMesaId), {
-      itens: novosItens,
-      total: novoTotal,
-      totalItens: novoTotalItens,
-      atualizadoEm: new Date().toISOString(),
+    // Sem regravar o que já estava salvo: a mudança vira um ajuste (o que entrou + e o que saiu −). Assim,
+    // sem internet, outro aparelho que lançou ou mexeu na mesma mesa não perde nada.
+    const ajuste = diferenca(itensBrutosMesa, novosItens);
+    if (!ajuste.length) return;
+    await addDoc(collection(db, ...L(), "pedidos"), {
+      idLocal: Date.now(),
+      tipo: "mesa",
+      mesa: Number(id),
+      titulo: `Mesa ${id}`,
+      ajuste: true,
+      itens: ajuste,
+      total: totalDe(ajuste),
+      totalItens: qtdTotal(ajuste),
+      lancamentos: 0,
+      status: "aberto",
+      salvoEm: new Date().toISOString(),
+      criadoEm: serverTimestamp(),
     });
-
-    // ✅ CORREÇÃO BUG 4: apaga pedidos extras se houver mais de um
-    for (const pedidoId of todosPedidosIds) {
-      if (pedidoId !== pedidoMesaId) {
-        await deleteDoc(doc(db, ...L(), "pedidos", pedidoId));
-      }
-    }
   }
 
   // Ajustar a quantidade mexe nos itens como foram pedidos (cada um com o nome de quem pediu):
@@ -875,7 +870,7 @@ if (pedidosDaMesa.length === 0) {
         mesa: id,
         texto: `Mesa ${id}${nomeCliente ? ` (${nomeCliente})` : ""}: R$ ${formatarMoeda(totalTodos)} · ${pagamentosFinal ? textoPagamentos(pagamentosFinal) : formaPagamento || "sem forma"}${troco > 0 ? ` · troco R$ ${formatarMoeda(troco)}` : ""}${taxaTotal ? ` · taxa do cartão R$ ${formatarMoeda(taxaTotal)}` : ""}`,
         valor: totalTodos,
-        detalhes: resultado.docs.flatMap((d) => (d.data().itens || []).map((i) => `${textoDoItem(i)} · R$ ${formatarMoeda(Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0))}${i.cliente && i.cliente !== "Cliente" ? ` · ${i.cliente}` : ""}`)),
+        detalhes: liquidar(resultado.docs.flatMap((d) => d.data().itens || [])).map((i) => `${textoDoItem(i)} · R$ ${formatarMoeda(Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0))}${i.cliente && i.cliente !== "Cliente" ? ` · ${i.cliente}` : ""}`),
       });
       // Controle da mesa no histórico: quem estava, quando abriu e fechou, quantos pedidos fez.
       const agoraIso = new Date().toISOString();
@@ -894,7 +889,7 @@ if (pedidosDaMesa.length === 0) {
       // Cada "Salvar pedido" é um lançamento separado (não se perde nada sem internet): no fechamento,
       // tudo vira uma venda só da mesa, com todos os itens e o pagamento inteiro.
       const docsMesa = resultado.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const itensVenda = docsMesa.flatMap((d) => d.itens || []);
+      const itensVenda = liquidar(docsMesa.flatMap((d) => d.itens || []));
       const totalVenda = Math.round(docsMesa.reduce((s, d) => s + Number(d.total || 0), 0) * 100) / 100;
       const totalItensVenda = docsMesa.reduce((s, d) => s + Number(d.totalItens || 0), 0);
       const pagamentoVenda = pagamentosFinal
@@ -924,7 +919,7 @@ if (pedidosDaMesa.length === 0) {
       });
       for (const documento of resultado.docs) await deleteDoc(doc(db, ...L(), "pedidos", documento.id));
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa (não trava o fechamento).
-      baixarInsumos(resultado.docs.flatMap((d) => d.data().itens || []));
+      baixarInsumos(itensVenda);
 
       await setDoc(
         doc(db, ...L(), "mesas", String(id)),

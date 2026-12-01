@@ -1,3 +1,4 @@
+import { liquidar } from "../../utils/itensMesa";
 import { L } from "../../loja";
 import { partesDoItem } from "../../utils/montagem";
 import { useEffect, useState } from "react";
@@ -201,11 +202,11 @@ function Pedidos() {
   function mesaInteira(pedido) {
     if (pedido.tipo !== "mesa") return pedido;
     const docs = pedidos.filter((p) => p.tipo === "mesa" && Number(p.mesa) === Number(pedido.mesa));
-    if (docs.length < 2) return pedido;
+    if (docs.length < 2 && !pedido.ajuste) return pedido;
     return {
       ...pedido,
       ids: docs.map((d) => d.id),
-      itens: docs.flatMap((d) => d.itens || []),
+      itens: liquidar(docs.flatMap((d) => d.itens || [])),
       total: Math.round(docs.reduce((t, d) => t + Number(d.total || 0), 0) * 100) / 100,
       totalItens: docs.reduce((t, d) => t + Number(d.totalItens || 0), 0),
       lancamentos: docs.reduce((t, d) => t + Number(d.lancamentos || 1), 0),
@@ -317,7 +318,7 @@ function Pedidos() {
   };
   const textoTempo = (m) => (m === null ? "" : m < 1 ? "agora" : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`);
   const nomeCartao = (p) => {
-    if (p.tipo === "mesa") return tituloPedido(p);
+    if (p.tipo === "mesa") return `${tituloPedido(p)}${p.ajuste ? " · alteração" : ""}`;
     if (p.tipo === "entrega") return tituloPedido(p);
     // Título genérico ("Pedido Viagem", "PARA VIAGEM") não diz nada: usa o número do dia e o nome.
     if (p.titulo && !/^(pedido viagem|para viagem|viagem|balc[aã]o)$/i.test(String(p.titulo).trim())) return p.titulo;
@@ -353,7 +354,7 @@ function Pedidos() {
         {ordenarItensPorPreco(pedido.itens).map((item) => (
           <div className="pc2-item" key={item.nome}>
             <div className="pc2-l1">
-              <span>{Number(item.qtd || item.quantidade || 0)}× {partesDoItem(item).nome}</span>
+              <span>{Number(item.qtd || item.quantidade || 0) < 0 ? `Tirar ${-Number(item.qtd || item.quantidade || 0)}× ` : `${Number(item.qtd || item.quantidade || 0)}× `}{partesDoItem(item).nome}</span>
               <span>R$ {formatarMoeda(Number(item.preco || 0) * Number(item.qtd || item.quantidade || 0))}</span>
             </div>
             {partesDoItem(item).detalhes.length > 0 && (
