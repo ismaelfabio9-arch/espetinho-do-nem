@@ -1,7 +1,7 @@
 // Ficha técnica (o que vai em cada produto), cadastro de ingrediente e o preço certo do produto.
 // Usado dentro do cadastro do produto (Cardápio e estoque → Produtos → editar) e na Matéria-prima.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addDoc, arrayUnion, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "../firestore";
+import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "../firestore";
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
@@ -780,7 +780,9 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
           produto.id
             ? (nome, aplicar) => {
                 // Vira "vem no prato" (o cliente pode tirar: sem talher, sem sacola) e só sai do estoque se ele não tirar.
-                updateDoc(doc(db, ...L(), "produtos", produto.id), { "montagem.vem": arrayUnion(nome) }).catch(() => {});
+                const m = produto.montagem || {};
+                const vem = [...new Set([...(m.vem || []), nome])];
+                setDoc(doc(db, ...L(), "produtos", produto.id), { montagem: { ...m, vem } }, { merge: true }).catch(() => {});
                 aplicar({ se: { vem: nome } });
               }
             : null
