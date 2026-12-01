@@ -23,12 +23,17 @@ export function subscribeTenant(fn) {
 }
 
 /** Quem entrou é o dono da loja? (só o dono vê Dinheiro, Preço certo e as configurações da loja). Loja única: sim. */
+// Administrador da IFTech (o mesmo das regras do banco, isAdmin): mexe no sistema das lojas dos clientes
+// com a visão do dono (ingredientes, custos, Preço certo, Dinheiro). O banco já deixa ele ler e gravar tudo.
+const ADMINS_IFTECH = ["ismaelfabio9@gmail.com"];
+export const souAdminIftech = () => ADMINS_IFTECH.includes(String(state.user?.email || auth.currentUser?.email || "").toLowerCase());
+
 export function souDonoAgora() {
   if (!MULTI) return true;
   const eu = String(state.user?.email || auth.currentUser?.email || "").toLowerCase();
   const dono = String(state.loja?.ownerEmail || "").toLowerCase();
   // Cada aparelho do dono que entrou pelo link da IFTech (celular, PC…) também é dono.
-  return !!eu && (eu === dono || (state.loja?.donosLink || []).includes(eu));
+  return !!eu && (eu === dono || (state.loja?.donosLink || []).includes(eu) || ADMINS_IFTECH.includes(eu));
 }
 export function useSouDono() {
   const [dono, setDono] = useState(souDonoAgora);
