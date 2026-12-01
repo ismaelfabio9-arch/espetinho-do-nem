@@ -385,3 +385,8 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
   .pr-lista { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
   .pr-ed { max-width: 560px; }
 }
+.ficha-prep-grupos { display: grid; gap: 8px; width: 100%; }
+.ficha-prep-grupo { display: grid; gap: 4px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--card, #fff); }
+.ficha-prep-grupo > b { font-size: 13px; color: var(--text); }
+.ficha-prep-grupo .ni-sug { margin: 0; }
+.ficha-prep-grupos { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
