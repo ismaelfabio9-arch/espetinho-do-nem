@@ -68,7 +68,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
   }));
   const [perdeAberto, setPerdeAberto] = useState(() => !!(editar && rendimentoDe(editar) < 1));
   // Preparos (o mesmo frango cru vira assado, grelhado, cozido): nome e quanto sobra pronto de 1 kg.
-  const [preparos, setPreparos] = useState(() => (editar?.preparos || []).map((p) => ({ id: p.id, nome: p.nome, sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)) })));
+  const [preparos, setPreparos] = useState(() => (editar?.preparos || []).map((p) => ({ id: p.id, nome: p.nome, sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)), extra: Number(p.extra) > 0 ? fmt(p.extra) : "", precoPronto: "" })));
   const [pacote, setPacote] = useState(null); // { pagou, qtd } calcular o preço de um pacote
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -109,7 +109,8 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
       const b = num(String(p.sobra).replace("%", ""));
       const g = b > 0 && (b < 150 || /%/.test(p.sobra)) ? Math.min(1000, b * 10) : b;
       if (!(g > 0 && g <= 1000)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e 1000)`);
-      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000 });
+      const extra = lerValor(p.extra);
+      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(extra > 0 ? { extra } : {}) });
     }
     setSalvando(true);
     setErro("");
@@ -273,14 +274,45 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                   const b = num(String(p.sobra).replace("%", ""));
                   const g = b > 0 && (b < 150 || /%/.test(p.sobra)) ? Math.min(1000, b * 10) : b;
                   const pr = lerValor(f.preco);
+                  const muda = (d) => setPreparos(preparos.map((x, j) => (j === k ? { ...x, ...d } : x)));
+                  const ex = lerValor(p.extra);
+                  const soPeso = g > 0 && g <= 1000 && pr > 0 ? pr / (g / 1000) : null;
                   return (
                     <div key={k} className="ni-preparo">
-                      <input aria-label="Nome do preparo" placeholder="Assado" value={p.nome} onChange={(e) => setPreparos(preparos.map((x, j) => (j === k ? { ...x, nome: e.target.value } : x)))} />
-                      <span>sobram</span>
-                      <input aria-label={`Quanto sobra de 1 ${u.nomeLongo} em ${u.sub}`} inputMode="decimal" placeholder="564" value={p.sobra} onChange={(e) => setPreparos(preparos.map((x, j) => (j === k ? { ...x, sobra: e.target.value } : x)))} />
-                      <span>{u.sub}</span>
-                      <button type="button" className="eo-x" aria-label="Tirar preparo" onClick={() => setPreparos(preparos.filter((_, j) => j !== k))}>✕</button>
-                      {g > 0 && g < 1000 && pr > 0 && <small className="ni-preparo-res">pronto sai {R(pr / (g / 1000))} o {u.nomeLongo} (perde {Math.round(100 - g / 10)}%)</small>}
+                      <div className="ni-preparo-linha">
+                        <input aria-label="Nome do preparo" placeholder="Assado" value={p.nome} onChange={(e) => muda({ nome: e.target.value })} />
+                        <button type="button" className="eo-x" aria-label="Tirar preparo" onClick={() => setPreparos(preparos.filter((_, j) => j !== k))}>✕</button>
+                      </div>
+                      <div className="ni-preparo-linha">
+                        <span>De 1 {u.nomeLongo} cru sobram</span>
+                        <input aria-label={`Quanto sobra de 1 ${u.nomeLongo} em ${u.sub}`} inputMode="decimal" placeholder="564" value={p.sobra} onChange={(e) => muda({ sobra: e.target.value, precoPronto: "" })} />
+                        <span>{u.sub} prontos</span>
+                      </div>
+                      {pr > 0 && (
+                        <div className="ni-preparo-linha">
+                          <span>ou: o {u.nomeLongo} pronto sai R$</span>
+                          <input
+                            aria-label={`Preço de 1 ${u.nomeLongo} pronto`}
+                            inputMode="decimal"
+                            placeholder={soPeso ? fmt(soPeso) : "31,96"}
+                            value={p.precoPronto}
+                            onChange={(e) => {
+                              const v = lerValor(e.target.value);
+                              muda({ precoPronto: e.target.value, ...(v > pr ? { sobra: String(Math.round((pr / v) * 1000)) } : {}) });
+                            }}
+                          />
+                        </div>
+                      )}
+                      <div className="ni-preparo-linha">
+                        <span>Custo do preparo (tempero, gás) R$</span>
+                        <input aria-label={`Custo do preparo por ${u.nomeLongo} pronto`} inputMode="decimal" placeholder="0,00" value={p.extra} onChange={(e) => muda({ extra: e.target.value })} />
+                        <span>por {u.nomeLongo} pronto</span>
+                      </div>
+                      {soPeso !== null && (
+                        <small className="ni-preparo-res">
+                          {p.nome.trim() || "Pronto"}: {R(soPeso)} pela perda de peso (perde {Math.round(100 - g / 10)}%){ex > 0 ? ` + ${R(ex)} do preparo = ${R(soPeso + ex)}` : ""} o {u.nomeLongo}
+                        </small>
+                      )}
                     </div>
                   );
                 })}
