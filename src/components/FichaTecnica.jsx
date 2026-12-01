@@ -389,20 +389,27 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
       })}
       {extra}
       {(() => {
-        // Preparos: o que a cozinha já deixa pronto (arroz branco, estrogonofe…). Entra no prato com o custo do pronto.
-        const preps = Object.values(todos)
+        // Preparos: o que a cozinha já deixa pronto (arroz branco, estrogonofe…), agrupados pelo ingrediente
+        // (Frango: Assado · Bloquinho; Carne: Guisado). Entra no prato com o custo do pronto.
+        const grupos = Object.values(todos)
           .filter((i) => i?.ativo !== false && (i?.preparos || []).length && !linhas.some((l) => l.insumoId === i.id))
-          .flatMap((i) => i.preparos.map((p, k) => ({ i, p, padrao: k === 0 })))
-          .sort((a, b) => String(a.p.nome).localeCompare(String(b.p.nome), "pt-BR"));
-        if (!preps.length) return null;
+          .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+        if (!grupos.length) return null;
         return (
           <div className="ficha-por">
             <span>Pôr preparo:</span>
-            <div className="ni-sug">
-              {preps.map(({ i, p, padrao }) => (
-                <button type="button" key={`${i.id}-${p.id}`} className="ficha-prep-chip" onClick={() => muda([...linhas, { insumoId: i.id, qtd: "100", ...(padrao ? {} : { preparo: p.id }) }])}>
-                  + {p.nome}
-                </button>
+            <div className="ficha-prep-grupos">
+              {grupos.map((i) => (
+                <div key={i.id} className="ficha-prep-grupo">
+                  <b>{i.nome}</b>
+                  <div className="ni-sug">
+                    {i.preparos.map((p, k) => (
+                      <button type="button" key={p.id} className="ficha-prep-chip" onClick={() => muda([...linhas, { insumoId: i.id, qtd: "100", ...(k === 0 ? {} : { preparo: p.id }) }])}>
+                        + {p.nome}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
@@ -697,7 +704,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
 
   return (
     <div className="ins-ficha">
-      <p className="ficha-titulo">O que vai em 1 <b>{produto.nome}</b>?</p>
+      <p className="ficha-titulo">O que vai em 1 <b>{produto.nome || "unidade"}</b>?</p>
       <LinhasFicha linhas={linhas} muda={muda} todos={todos} lista={lista} novo={() => setNovo({})} extra={doPrato} preco={preco} montagem={produto.montagem} passaveis={passaveis} vazio="Toque nos ingredientes abaixo para pôr na ficha." />
 
       {grupoVaria && (
@@ -1057,7 +1064,9 @@ export function EscolherIngrediente({ titulo, doPrato = [], lista = [], preparos
                 <p className="ei-grupo">Preparos</p>
                 {ps.map(({ i, p, padrao }) => (
                   <button type="button" key={`${i.id}-${p.id}`} className="ei-item" onClick={() => escolher(i.id, padrao ? undefined : p.id)}>
-                    <span>{p.nome}</span>
+                    <span>
+                      {p.nome} <em className="ficha-de">de {i.nome}</em>
+                    </span>
                     <small>{typeof i.custo === "number" ? `${R(custoPronto(i, p.id, Object.fromEntries(lista.concat(doPrato).map((x) => [x.id, x]))))}/kg pronto` : "sem preço"}</small>
                   </button>
                 ))}
