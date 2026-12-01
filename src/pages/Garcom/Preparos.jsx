@@ -85,7 +85,7 @@ export default function Preparos() {
   return (
     <div className="container relatorio-page fin-page">
       <div className="relatorio-documento">
-        <div className="ins-topo">
+        <div className="ins-topo pr-topo">
           <h2>Preparos</h2>
           <button
             type="button"
