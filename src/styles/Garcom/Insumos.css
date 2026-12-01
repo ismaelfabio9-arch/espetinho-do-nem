@@ -365,3 +365,5 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .pr-check input { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--green, #16a34a); }
 .pr-botoes { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 .pr-tirar { margin-right: auto; background: none; border: 0; color: var(--red, #dc2626); font: inherit; font-weight: 700; cursor: pointer; }
+.pr-card .pr-nome, .pr-escolher { color: var(--text) !important; }
+.pr-card .pr-preco { color: var(--green, #16a34a) !important; }
