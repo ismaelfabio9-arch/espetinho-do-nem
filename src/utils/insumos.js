@@ -53,15 +53,30 @@ export const paraFicha = (qtd, unidade) => r3(Number(qtd || 0) * unidadeDe(unida
  * Na ficha a quantidade é a do PRONTO (150 g de frango grelhado): o custo usa o preço do pronto e o estoque
  * baixa o cru que foi gasto (150 g ÷ 0,7 = 214 g).
  */
-export const rendimentoDe = (ins) => {
-  const r = Number(ins?.rendimento);
+const rendeValido = (v) => {
+  const r = Number(v);
   // Menos de 150 g prontos de 1 kg não acontece com comida: foi a porcentagem no campo dos gramas
   // ("70" pensando em 70%). Vale como 700 g.
   if (r > 0 && r < 0.15) return Math.min(1, Math.round(r * 10 * 1000) / 1000);
   return r > 0 && r < 1 ? r : 1;
 };
-/** Preço de 1 unidade do ingrediente já pronto (o cru ÷ o rendimento); null sem preço. */
-export const custoPronto = (ins) => (typeof ins?.custo === "number" ? ins.custo / rendimentoDe(ins) : null);
+/**
+ * Preparos do ingrediente: o mesmo filé de frango cru vira assado (de 1 kg sobram 564 g), grelhado, cozido…
+ * insumos/<id>.preparos: [{ id, nome, rende }]. Na ficha, cada linha diz o preparo (linha.preparo); sem preparo,
+ * vale o "perde no preparo" do ingrediente (rendimento) ou nada.
+ */
+export const preparoDe = (ins, preparo) => (preparo ? (ins?.preparos || []).find((p) => p.id === preparo) || null : null);
+export const rendimentoDe = (ins, preparo) => {
+  const p = preparoDe(ins, preparo);
+  return p ? rendeValido(p.rende) : rendeValido(ins?.rendimento);
+};
+/** Preço de 1 unidade do ingrediente já pronto (o cru ÷ o rendimento do preparo); null sem preço. */
+export const custoPronto = (ins, preparo) => (typeof ins?.custo === "number" ? ins.custo / rendimentoDe(ins, preparo) : null);
+/** "Filé de frango (assado)". */
+export const nomeComPreparo = (ins, preparo) => {
+  const p = preparoDe(ins, preparo);
+  return p ? `${ins?.nome || "Ingrediente"} (${String(p.nome).toLowerCase()})` : ins?.nome || "Ingrediente";
+};
 
 /** Opção da escolha que muda a quantidade (ex.: "Grande"); sem opção válida, a 1ª. */
 export function opcaoDaVaria(ficha, opcao) {
@@ -75,7 +90,7 @@ export function itensDaOpcao(ficha, opcao) {
   const v = ficha?.variaPor;
   if (!v || !(v.itens || []).length) return base;
   const op = opcaoDaVaria(ficha, opcao);
-  const extra = (v.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: Number(it.qtd?.[op] || 0), ...(it.se ? { se: it.se } : {}), ...(it.passa ? { passa: it.passa } : {}) })).filter((x) => x.insumoId && x.qtd > 0);
+  const extra = (v.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: Number(it.qtd?.[op] || 0), ...(it.se ? { se: it.se } : {}), ...(it.passa ? { passa: it.passa } : {}), ...(it.preparo ? { preparo: it.preparo } : {}) })).filter((x) => x.insumoId && x.qtd > 0);
   // Ingrediente que está nos de sempre E no que muda com o tamanho: vale só o do tamanho (não conta duas vezes).
   const doTamanho = new Set((v.itens || []).map((it) => it.insumoId));
   return [...base.filter((it) => !doTamanho.has(it.insumoId)), ...extra];
@@ -107,17 +122,20 @@ export function linhaSai(linha, m) {
  * vai para o outro ingrediente (sem feijão → mais arroz). Junta o mesmo ingrediente numa linha só.
  */
 export function itensMontados(lista, m) {
+  // O mesmo ingrediente em preparos diferentes (frango assado e frango cozido) fica separado: cada um rende diferente.
   const soma = new Map();
-  const por = (id, q) => {
+  const por = (id, q, preparo) => {
     if (!id || !(q > 0)) return;
-    soma.set(id, r3((soma.get(id) || 0) + q));
+    const k = `${id}|${preparo || ""}`;
+    const a = soma.get(k);
+    soma.set(k, { insumoId: id, qtd: r3((a?.qtd || 0) + q), ...(preparo ? { preparo } : {}) });
   };
   (lista || []).forEach((l) => {
     const q = Number(l.qtd || 0);
-    if (linhaSai(l, m)) por(l.insumoId, q);
+    if (linhaSai(l, m)) por(l.insumoId, q, l.preparo);
     else if (l.passa) por(l.passa, q);
   });
-  return [...soma.entries()].map(([insumoId, qtd]) => ({ insumoId, qtd }));
+  return [...soma.values()];
 }
 
 /** Custo de cada opção da escolha que muda a quantidade: [{ opcao, custo }] (null sem essa escolha). */
@@ -135,7 +153,7 @@ export function custoDaFicha(ficha, insumosPorId, opcao) {
   for (const it of itens) {
     const ins = insumosPorId[it.insumoId];
     if (!ins || typeof ins.custo !== "number") return null;
-    total += Number(it.qtd || 0) * custoPronto(ins);
+    total += Number(it.qtd || 0) * custoPronto(ins, it.preparo);
   }
   return Math.round(total * 100) / 100;
 }
@@ -160,6 +178,19 @@ export function itensDaVenda(ficha, item) {
 }
 
 /** Soma o que cada insumo gasta nos itens vendidos: { insumoId: qtd }. */
+/** O que cada venda usa, linha por linha, com o preparo (para tirar do estoque o cru certo). */
+export function consumoDetalhado(itens, fichas) {
+  const out = [];
+  (itens || []).forEach((item) => {
+    const usados = itensDaVenda(fichas[item.produtoId], item);
+    const q = qtdItem(item);
+    usados.forEach((it) => {
+      if (it.insumoId && Number(it.qtd) > 0) out.push({ insumoId: it.insumoId, qtd: r3(Number(it.qtd) * q), preparo: it.preparo || null });
+    });
+  });
+  return out;
+}
+
 export function consumoDosItens(itens, fichas) {
   const out = {};
   (itens || []).forEach((item) => {
@@ -223,8 +254,8 @@ export async function baixarInsumos(itens, origem = "venda") {
         if (s?.exists()) fichas[id] = s.data();
       })
     );
-    const consumo = consumoDosItens(itens, fichas);
-    const insumoIds = Object.keys(consumo);
+    const detalhe = consumoDetalhado(itens, fichas);
+    const insumoIds = [...new Set(detalhe.map((d) => d.insumoId))];
     if (!insumoIds.length) {
       const semFicha = notasDaVenda(itens, fichas, (id) => id);
       if (semFicha.length) registrar({ area: "comida", acao: "Venda sem baixa", texto: (itens || []).map((i) => `${qtdItem(i)}× ${nomeProduto(i)}`).join(", "), detalhes: semFicha });
@@ -237,8 +268,9 @@ export async function baixarInsumos(itens, origem = "venda") {
         if (s?.exists()) antes[id] = s.data();
       })
     );
-    // A ficha diz o pronto; do estoque sai o cru (com a perda no preparo).
-    for (const id of insumoIds) if (antes[id]) consumo[id] = r3(consumo[id] / rendimentoDe(antes[id]));
+    // A ficha diz o pronto; do estoque sai o cru (com a perda de cada preparo: assado, cozido…).
+    const consumo = {};
+    for (const d of detalhe) if (antes[d.insumoId]) consumo[d.insumoId] = r3((consumo[d.insumoId] || 0) + d.qtd / rendimentoDe(antes[d.insumoId], d.preparo));
     const batch = writeBatch(db);
     const agora = new Date().toISOString();
     const nomes = (itens || []).map(textoDoItem).join(", ").slice(0, 280);
@@ -389,7 +421,7 @@ export function daParaQuantos(ficha, insumosPorId) {
   for (const it of itens) {
     const ins = insumosPorId[it.insumoId];
     if (!ins) return null;
-    const n = Math.max(0, Math.floor((Number(ins.quantidade || 0) * rendimentoDe(ins) + 1e-9) / Number(it.qtd)));
+    const n = Math.max(0, Math.floor((Number(ins.quantidade || 0) * rendimentoDe(ins, it.preparo) + 1e-9) / Number(it.qtd)));
     if (n < min) {
       min = n;
       limitante = ins.nome;

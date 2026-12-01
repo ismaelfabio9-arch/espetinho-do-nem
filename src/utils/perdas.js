@@ -38,7 +38,7 @@ export function contaDaPerda({ ficha, opcao, qtdProduto, insumo, qtdInsumo }, in
     itensMontados(itensDaOpcao(ficha, opcao), null).forEach((it) => {
       const ins = insumosPorId[it.insumoId];
       if (!ins || !(Number(it.qtd) > 0) || !(n > 0)) return;
-      const cru = r3((Number(it.qtd) * n) / rendimentoDe(ins));
+      const cru = r3((Number(it.qtd) * n) / rendimentoDe(ins, it.preparo));
       linhas.push({ insumo: ins, cru, valor: typeof ins.custo === "number" ? r2(cru * ins.custo) : null });
     });
   }

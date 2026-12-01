@@ -146,7 +146,7 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
                     <strong>{i.nome}</strong>
                     <small>
                       {typeof i.custo === "number" ? `${R(i.custo)} ${i.unidade === "un" ? "a" : "o"} ${unidadeDe(i.unidade).nomeLongo}` : "sem preço"}
-                      {typeof i.custo === "number" && rendimentoDe(i) < 1 ? ` · pronto ${R(custoPronto(i))} (rende ${Math.round(rendimentoDe(i) * 100)}%)` : ""}
+                      {typeof i.custo === "number" && rendimentoDe(i) < 1 ? ` · pronto ${R(custoPronto(i))} (rende ${Math.round(rendimentoDe(i) * 100)}%)` : ""}{(i.preparos || []).length ? ` · ${(i.preparos || []).map((pp) => `${pp.nome} ${Math.round(rendimentoDe(i, pp.id) * 1000)} g${typeof i.custo === "number" ? ` (${R(custoPronto(i, pp.id))})` : ""}`).join(" · ")}` : ""}
                       {min > 0 ? ` · mínimo ${mostrarQtd(min, i.unidade)}` : ""}
                       {typeof i.custo === "number" && q > 0 ? ` · vale ${R(q * i.custo)}` : ""}
                     </small>
