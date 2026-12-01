@@ -277,3 +277,15 @@
 .cu-bts { display: flex; gap: 8px; flex-wrap: wrap; }
 .cu-saida { border: 1px solid #dc2626; background: transparent; color: #dc2626; border-radius: 10px; font: inherit; font-weight: 700; font-size: 14px; padding: 9px 14px; cursor: pointer; }
 body.dark .cu-saida { color: #f87171; border-color: #f87171; }
+
+/* Este prato pesa (ficha do produto) */
+.ficha-peso { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-2, #f3f4f6); display: grid; gap: 6px; }
+.ficha-peso-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ficha-peso-topo span { font-weight: 700; }
+.ficha-peso-topo strong { font-size: 20px; font-weight: 800; }
+.ficha-peso small { color: var(--muted) !important; }
+.ficha-peso-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.ficha-peso-linha input { width: 90px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font-size: 16px; font-weight: 700; text-align: right; }
+.ficha-peso-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.ficha-peso-check input { width: 18px; height: 18px; }
+.ficha-peso-msg { color: #15803d !important; font-weight: 700; }
