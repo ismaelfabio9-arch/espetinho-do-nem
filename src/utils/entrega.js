@@ -2,7 +2,7 @@
 //   { ligado: true, taxa: 5, retirada: true }
 // Fica em configuracoes/loja porque o cliente (sem login) também lê, para mostrar a taxa e se a loja está aberta.
 import { useEffect, useState } from "react";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

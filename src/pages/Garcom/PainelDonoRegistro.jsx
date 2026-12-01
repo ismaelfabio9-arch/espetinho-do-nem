@@ -2,7 +2,7 @@
 // no período escolhido, ao vivo: dinheiro tirado e reforço, perdas de comida (queimou, estragou…), o que
 // acabou, o caixa que não bateu, o que mexeram na comanda, preços mudados e despesas lançadas.
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "../../firestore";
 import { dbDono } from "../../donoAuth";
 
 const moeda = (v) => Math.abs(Number(v || 0)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

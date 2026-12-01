@@ -3,7 +3,7 @@
 // visível com aquela tecla e se clica nele. Se houver uma janela aberta, vale o botão da janela.
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { useRecurso } from "../recursos";

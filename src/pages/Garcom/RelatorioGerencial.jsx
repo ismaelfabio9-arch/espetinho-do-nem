@@ -2,7 +2,7 @@ import { L } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy } from "../../firestore";
 import { db } from "../../firebase";
 import "../../styles/Garcom/RelatorioGerencial.css";
 import { TIPOS_VENDA, nomeProduto, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";

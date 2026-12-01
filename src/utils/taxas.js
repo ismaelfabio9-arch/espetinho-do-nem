@@ -4,7 +4,7 @@
 // depois que a maquininha tira a taxa (valor / (1 − taxa)). Sem marcar, a loja absorve a taxa.
 // O cliente da mesa também lê (aviso no cardápio do QR Code), por isso fica em configuracoes/loja.
 import { useEffect, useState } from "react";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

@@ -3,7 +3,7 @@
 // (o cliente ficou com ele), cortesia. Vai para a lista de Hoje no Dinheiro, o fechamento do dia e o relatório.
 //
 // ocorrencias/<id>: { tipo, dia: "AAAA-MM-DD", em, texto, valor?, motivo?, mesa?, produtoId?, por }
-import { addDoc, collection, onSnapshot, query, serverTimestamp, where } from "firebase/firestore";
+import { addDoc, collection, onSnapshot, query, serverTimestamp, where } from "../firestore";
 import { useEffect, useState } from "react";
 import { auth, db } from "../firebase";
 import { L } from "../loja";

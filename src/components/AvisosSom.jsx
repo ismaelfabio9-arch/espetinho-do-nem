@@ -2,7 +2,7 @@
 // garçom) em qualquer tela da equipe — não só no Painel. Não toca o que já estava lá ao abrir o sistema,
 // nem o pedido feito pela equipe (mesa, balcão, entrega): só o que o cliente faz.
 import { useEffect } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { liberarSomNoPrimeiroToque, meuAparelho, somDoAviso, tocarSom } from "../utils/sons";

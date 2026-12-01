@@ -9,7 +9,7 @@ import {
   deleteDoc,
   serverTimestamp,
   writeBatch,
-} from "firebase/firestore";
+} from "../../firestore";
 import { registrar } from "../../utils/registro";
 import { db } from "../../firebase";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";

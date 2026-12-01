@@ -2,7 +2,7 @@
 // caixa de um dia anterior ficou aberto. Só aparece onde a loja tem Finanças (Completo e Premium).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, limit, onSnapshot, query, where } from "firebase/firestore";
+import { collection, limit, onSnapshot, query, where } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { useRecurso } from "../recursos";

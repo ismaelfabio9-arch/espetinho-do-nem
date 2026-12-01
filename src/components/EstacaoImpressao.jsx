@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, doc, onSnapshot, query, runTransaction, setDoc, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, runTransaction, setDoc, where } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { useConfigImpressora } from "../hooks/useConfigImpressora";

@@ -2,7 +2,7 @@
 // (só o dono) e tudo o que aconteceu hoje numa lista só, com hora, quem fez e o valor.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { useSouDono } from "../../tenant";

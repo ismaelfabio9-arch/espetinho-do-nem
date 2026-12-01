@@ -3,7 +3,7 @@
 // produto para a lista de produtos continuar leve. O cliente da mesa e o cardápio online leem (regras).
 // A foto é reduzida no próprio celular (até 640 px, ~60–150 KB) antes de salvar: sem serviço pago de arquivos.
 import { useEffect, useState } from "react";
-import { collection, deleteDoc, doc, onSnapshot, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

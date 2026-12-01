@@ -8,7 +8,7 @@ import {
   doc,
   query,
   orderBy,
-} from "firebase/firestore";
+} from "../../firestore";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Historico.css";
 

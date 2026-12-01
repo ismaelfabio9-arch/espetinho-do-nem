@@ -20,7 +20,7 @@ import {
   onSnapshot,
   getDoc,
   setDoc,
-} from "firebase/firestore";
+} from "../../firestore";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { sugestoesBebida, abreEscolha } from "../../utils/montagem";

@@ -5,7 +5,7 @@
 // documento; os dados da loja ficam em mesasLojas/<id>/<coleção>.
 import { useEffect, useState } from "react";
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, where } from "./firestore";
 import { auth, db } from "./firebase";
 import { MULTI, setLoja } from "./loja";
 

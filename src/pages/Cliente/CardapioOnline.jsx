@@ -2,7 +2,7 @@
 // na entrega. O pedido vai pelo servidor da IFTech (/mesas/api/entrega), que confere os preços no
 // cardápio da loja e grava em Pedidos (tipo "entrega"); o garçom recebe o aviso de pedido novo.
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot } from "../../firestore";
 import { db } from "../../firebase";
 import { L, getLoja } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";

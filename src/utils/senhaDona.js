@@ -4,7 +4,7 @@
 // A senha nunca é gravada: só o resumo dela (PBKDF2 com sal). Liberou: vale neste aparelho por 30 minutos
 // ou até tocar em Bloquear.
 import { useEffect, useState } from "react";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

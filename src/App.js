@@ -18,6 +18,7 @@ import ConectarImpressoraBluetooth from "./pages/Garcom/ConectarImpressoraBlueto
 import Notificacoes from "./pages/Garcom/Notificacoes";
 import CardapioMesa from "./pages/Cliente/CardapioMesa";
 import QrCodes from "./pages/Garcom/QrCodes";
+import SemInternet from "./components/SemInternet";
 import VersaoNova from "./components/VersaoNova";
 import ErroTela from "./components/ErroTela";
 import Atalhos from "./components/Atalhos";
@@ -46,6 +47,7 @@ function App() {
     
     <BrowserRouter basename={MULTI ? "/mesas" : undefined}>
       <VersaoNova />
+      <SemInternet />
       <Routes>
         {MULTI && <Route path="/c/:loja/mesa-cliente/:mesa" element={<MesaDaLoja />} />}
         {MULTI && <Route path="/c/:loja/cardapio" element={<CardapioDaLoja />} />}

@@ -1,6 +1,6 @@
 // A mesa tem parte da conta já paga (conta parcial)? Quem fecha a mesa fora da tela dela (Painel, Pedidos)
 // confere antes: com parte paga, o certo é encerrar pela mesa, que cobra só o que falta.
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

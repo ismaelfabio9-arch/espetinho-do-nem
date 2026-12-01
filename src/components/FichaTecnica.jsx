@@ -1,7 +1,7 @@
 // Ficha técnica (o que vai em cada produto), cadastro de ingrediente e o preço certo do produto.
 // Usado dentro do cadastro do produto (Cardápio e estoque → Produtos → editar) e na Matéria-prima.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "../firestore";
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";

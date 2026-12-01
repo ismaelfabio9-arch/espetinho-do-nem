@@ -1,7 +1,7 @@
 // WhatsApp da loja (Configurações → WhatsApp da loja), em configuracoes/loja.whatsapp.
 // Fica em configuracoes/loja porque o cliente (cardápio online e QR da mesa, sem login) também lê.
 import { useEffect, useState } from "react";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

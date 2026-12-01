@@ -2,7 +2,7 @@
 // retiradas e o lucro estimado), cardápio (quantos produtos, ativos, acabados, sem custo, sem foto),
 // estoque (ingredientes acabando e o dinheiro parado), caixa de agora, equipe e mesas.
 import { useEffect, useMemo, useState } from "react";
-import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "../../firestore";
 import { dbDono } from "../../donoAuth";
 import { calcularFinancas, juntarVendas } from "../../utils/financas";
 import { lerTaxas } from "../../utils/taxas";

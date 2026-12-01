@@ -10,7 +10,7 @@ import {
   doc,
   getDoc,
   setDoc,
-} from "firebase/firestore";
+} from "../../firestore";
 import { registrar } from "../../utils/registro";
 import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";

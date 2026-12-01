@@ -8,7 +8,7 @@
 // turno (id) e uma cópia do horário (categoria.horario), que é o que o garçom e o cliente usam.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, doc, onSnapshot, setDoc } from "firebase/firestore";
+import { collection, doc, onSnapshot, setDoc } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { ordenarGruposPorCategoria } from "../../utils/categorias";
