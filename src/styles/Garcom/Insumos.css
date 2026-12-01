@@ -374,3 +374,4 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .ni-conteudo-un button { padding: 8px 14px; border: 0; background: var(--card, #fff); color: var(--text) !important; font: inherit; font-weight: 700; cursor: pointer; }
 .ni-conteudo-un button.ativo { background: var(--green, #16a34a); color: #fff !important; }
 .pr-medida { display: block; padding: 2px 0 0; border: 0; background: none; color: var(--green, #16a34a) !important; font: inherit; font-size: 12.5px; font-weight: 700; text-align: left; cursor: pointer; white-space: normal; }
+.ni-preparo-conta .pr-falta { color: var(--red, #dc2626); font-weight: 700; }

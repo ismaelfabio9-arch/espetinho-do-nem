@@ -251,6 +251,8 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
       return setErro(
         `De ${kgTxt(b)} cru ficou ${kgTxt(pr)} pronto? Confira os pesos (em ${u.id}).`,
       );
+    const semQtd = linhas.filter((l) => l.i && !(l.q > 0));
+    if (semQtd.length) return setErro(`Quanto vai de ${semQtd.map((l) => l.i.nome).join(", ")}? Ponha a quantidade ou tire da lista.`);
     const lista = linhas
       .filter((l) => l.i && l.q > 0)
       .map((l) => ({ insumoId: l.insumoId, qtd: r3(l.q / b) }));
@@ -491,7 +493,17 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
               <span>
                 {ins.nome} cru: {kgTxt(b)} × {R(ins.custo)} = {R(custoBase)}
               </span>
-              {custoItens > 0 && <span>O que vai junto: {R(custoItens)}</span>}
+              {linhas.map((l) => {
+                const ui = unidadeDe(l.i);
+                const nomeL = l.i?.nome || "Ingrediente";
+                if (!(l.q > 0)) return <span key={l.insumoId} className="pr-falta">{nomeL}: falta a quantidade (ainda não entrou)</span>;
+                if (l.valor === null) return <span key={l.insumoId} className="pr-falta">{nomeL}: sem preço em Ingredientes (ainda não entrou)</span>;
+                return (
+                  <span key={l.insumoId}>
+                    {nomeL}: {String(num(l.qtd)).replace(".", ",")} {ui.sub} = {R(l.valor)}
+                  </span>
+                );
+              })}
               <span>Tudo o que entrou: {R(total)}</span>
               {porKg !== null ? (
                 <>
