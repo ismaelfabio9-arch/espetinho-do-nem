@@ -424,7 +424,7 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
                 {linha(x)}
                 {podeRecusar && !l.se && (
                   <button type="button" className="ficha-recusar" onClick={() => podeRecusar(nomeIns, (nova) => muda(linhas.map((y, k) => (k === n ? { ...y, ...nova } : y))))}>
-                    O cliente pode não querer {nomeIns.toLowerCase()}? Toque aqui
+                    O cliente pode não querer ({nomeIns})? Toque aqui
                   </button>
                 )}
               </div>
