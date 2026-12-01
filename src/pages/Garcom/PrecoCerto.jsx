@@ -321,6 +321,9 @@ export default function PrecoCerto({ produtos, custos, daFicha, vendas30 = 0, in
               {campo("fixas", "Despesas fixas", "aluguel, funcionários, luz, água, contador…", { comModo: true, lista: LISTAS.fixas, padraoValor: true })}
               {campo("variaveis", "Despesas variáveis", "entregador, aplicativo, divulgação…: o total do mês em R$ ou em % de cada venda", { comModo: true, lista: LISTAS.variaveis })}
               {(doDinheiro.fixas.length > 0 || doDinheiro.variaveis.length > 0) && (
+                <DespesasDoMes lancamentos={lancamentos} />
+              )}
+              {(doDinheiro.fixas.length > 0 || doDinheiro.variaveis.length > 0) && (
                 <p className="pc-do-dinheiro">Vem dos lançamentos de despesa no Dinheiro (últimos 30 dias). Lançou lá, muda aqui.</p>
               )}
               <button type="button" className="ins-btn pc-lancar" onClick={() => setLancar(true)}>Lançar despesa do mês</button>
@@ -625,5 +628,41 @@ function PorcaoRapida({ produto, insumos, digitado }) {
         </>
       )}
     </div>
+  );
+}
+
+/** As despesas que entram na parte das contas (últimos 30 dias), uma por uma: para achar a repetida ou a errada. */
+function DespesasDoMes({ lancamentos }) {
+  const hoje = new Date();
+  const de = isoDia(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 29));
+  const lista = (lancamentos || [])
+    .map((d) => ({ ...d, tp: tipoDe(d.tipo) }))
+    .filter((d) => (d.tp.grupo === "fixa" || d.tp.grupo === "variavel") && String(d.data || "") >= de)
+    .sort((a, b) => Number(b.valor || 0) - Number(a.valor || 0));
+  if (!lista.length) return null;
+  const chave = (d) => `${d.tp.id}|${Math.round(Number(d.valor || 0) * 100)}`;
+  const vezes = lista.reduce((m, d) => m.set(chave(d), (m.get(chave(d)) || 0) + 1), new Map());
+  const repetidas = lista.filter((d) => vezes.get(chave(d)) > 1).length;
+  const total = lista.reduce((t, d) => t + Number(d.valor || 0), 0);
+  const dia = (s) => String(s || "").split("-").reverse().slice(0, 2).join("/");
+  return (
+    <details className="pc-despesas" open={repetidas > 0}>
+      <summary>
+        Ver as {lista.length} despesas que entram na conta ({R(total)} nos últimos 30 dias){repetidas ? ` · ${repetidas} parecem repetidas` : ""}
+      </summary>
+      <ul>
+        {lista.map((d) => (
+          <li key={d.id} className={vezes.get(chave(d)) > 1 ? "repetida" : ""}>
+            <span>
+              {d.tp.nome}
+              {d.descricao ? <small> · {d.descricao}</small> : null}
+              <small> · {dia(d.data)}{d.tp.grupo === "fixa" ? " · fixa" : " · variável"}</small>
+            </span>
+            <b>{R(Number(d.valor || 0))}</b>
+          </li>
+        ))}
+      </ul>
+      <small className="pc-despesas-dica">Lançou a mesma conta duas vezes, ou pôs compra de comida como despesa? Apague em Dinheiro → Lançamentos (comida comprada não entra aqui: ela já está no custo de cada prato).</small>
+    </details>
   );
 }
