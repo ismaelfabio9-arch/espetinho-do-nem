@@ -76,7 +76,9 @@ export function itensDaOpcao(ficha, opcao) {
   if (!v || !(v.itens || []).length) return base;
   const op = opcaoDaVaria(ficha, opcao);
   const extra = (v.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: Number(it.qtd?.[op] || 0), ...(it.se ? { se: it.se } : {}), ...(it.passa ? { passa: it.passa } : {}) })).filter((x) => x.insumoId && x.qtd > 0);
-  return [...base, ...extra];
+  // Ingrediente que está nos de sempre E no que muda com o tamanho: vale só o do tamanho (não conta duas vezes).
+  const doTamanho = new Set((v.itens || []).map((it) => it.insumoId));
+  return [...base.filter((it) => !doTamanho.has(it.insumoId)), ...extra];
 }
 
 /**
