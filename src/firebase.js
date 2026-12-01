@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
+import { getFirestore, connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { MULTI } from "./loja";
 
@@ -31,7 +31,18 @@ if (MULTI && typeof window !== "undefined" && !["localhost", "127.0.0.1"].includ
 const app = initializeApp(MULTI ? configIftech : configLojaUnica);
 export const auth = getAuth(app);
 
-export const db = getFirestore(app);
+// Sem internet: o banco fica guardado no aparelho (vale para várias abas abertas). O que for lançado
+// aparece na hora neste aparelho e sobe sozinho quando a internet voltar (ver src/firestore.js).
+function abrirBanco() {
+  if (process.env.REACT_APP_EMULATOR === "1") return getFirestore(app);
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch (erro) {
+    console.warn("Banco no aparelho indisponível:", erro);
+    return getFirestore(app);
+  }
+}
+export const db = abrirBanco();
 
 // Só nos testes automáticos (REACT_APP_EMULATOR=1): banco e login de mentira, no próprio computador.
 if (process.env.REACT_APP_EMULATOR === "1") {

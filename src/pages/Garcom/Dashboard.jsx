@@ -19,7 +19,7 @@ import {
   addDoc,
   serverTimestamp,
   writeBatch,
-} from "firebase/firestore";
+} from "../../firestore";
 import { db } from "../../firebase";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";

@@ -1,4 +1,4 @@
-import { doc, runTransaction } from "firebase/firestore";
+import { doc, runTransaction } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 

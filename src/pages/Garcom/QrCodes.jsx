@@ -1,7 +1,7 @@
 // Sistema de Mesas da IFTech: QR Code de cada mesa, para imprimir e colar na mesa.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot } from "../../firestore";
 import QRCode from "qrcode";
 import { db } from "../../firebase";
 import { L, mesaUrl } from "../../loja";

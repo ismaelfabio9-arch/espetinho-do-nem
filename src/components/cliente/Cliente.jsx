@@ -3,7 +3,7 @@
 // A lógica do pedido continua em cada página; aqui é só a aparência e a navegação.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { abreEscolha, detalhesMontagem, precosDoCardapio, tipoDe } from "../../utils/montagem";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "../../firestore";
 import { db } from "../../firebase";
 import { L, MULTI, getLoja } from "../../loja";
 import { mesasApi } from "../../tenant";

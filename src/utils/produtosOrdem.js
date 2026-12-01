@@ -1,5 +1,5 @@
 import { L } from "../loja";
-import { doc, writeBatch } from "firebase/firestore";
+import { doc, writeBatch } from "../firestore";
 
 // Ordena os itens de uma categoria pelo campo "ordem" (posição escolhida
 // manualmente pelo garçom/gerente). Itens sem "ordem" ainda definida caem

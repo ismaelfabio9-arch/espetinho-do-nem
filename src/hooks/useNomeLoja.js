@@ -1,7 +1,7 @@
 // Nome do estabelecimento: na instalação própria, "Espetinho do Nem"; nas lojas do site da
 // IFTech, o nome que a loja cadastrou (configuracoes/loja, gravado na contratação).
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "../firestore";
 import { db } from "../firebase";
 import { L, MULTI } from "../loja";
 

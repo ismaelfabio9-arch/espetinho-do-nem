@@ -2,7 +2,7 @@
 // vendas, mais vendidos, gaveta e dinheiro, custos e lucro, comida (saída de alimento, o que acabou, o que mais
 // saiu do estoque) e o que foi mexido nas comandas. Hoje, ontem, 7 dias, mês ou as datas que escolher.
 import { useEffect, useMemo, useState } from "react";
-import { collection, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, limit, onSnapshot, orderBy, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";

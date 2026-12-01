@@ -10,7 +10,7 @@ import {
   deleteDoc,
   doc,
   serverTimestamp,
-} from "firebase/firestore";
+} from "../../firestore";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import "../../styles/Garcom/Historico.css";

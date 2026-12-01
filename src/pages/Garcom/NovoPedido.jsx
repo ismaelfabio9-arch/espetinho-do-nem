@@ -4,7 +4,7 @@
 import { L } from "../../loja";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot } from "../../firestore";
 import { db } from "../../firebase";
 import Viagem from "./Viagem";
 import { useRecurso } from "../../recursos";

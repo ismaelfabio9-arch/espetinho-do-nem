@@ -8,7 +8,7 @@ import {
   serverTimestamp,
   setDoc,
   writeBatch,
-} from "firebase/firestore";
+} from "../../firestore";
 import { registrar } from "../../utils/registro";
 import { Link, useSearchParams } from "react-router-dom";
 import { FichaDoProduto } from "../../components/FichaTecnica";

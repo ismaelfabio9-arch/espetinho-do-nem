@@ -25,7 +25,7 @@
 // ============================================================
 
 import { formatarMoeda } from "./texto";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp } from "../firestore";
 import { db } from "../firebase";
 import { L, getLoja } from "../loja";
 

@@ -17,7 +17,7 @@ import {
   updateDoc,
   serverTimestamp,
   writeBatch,
-} from "firebase/firestore";
+} from "../../firestore";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Config.css";
 import InstallModal from "../../components/InstallApp";

@@ -4,7 +4,7 @@
 //
 // caixaLoja/<id>: { tipo: "entrada" | "saida", valor, motivo, origem: "fechamento" | "reforco" | "sangria" | "pagamento",
 //                   dia: "AAAA-MM-DD", em, por }
-import { addDoc, collection, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, onSnapshot, serverTimestamp } from "../firestore";
 import { useEffect, useMemo, useState } from "react";
 import { auth, db } from "../firebase";
 import { L } from "../loja";

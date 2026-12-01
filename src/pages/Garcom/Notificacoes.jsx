@@ -9,7 +9,7 @@ import {
   query,
   orderBy,
   getDocs,
-} from "firebase/firestore";
+} from "../../firestore";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Notificacoes.css";
 

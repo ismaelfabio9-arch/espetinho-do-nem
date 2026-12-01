@@ -1,0 +1,9 @@
+.sem-internet { position: sticky; top: 0; z-index: 2000; padding: 8px 14px; font-size: 13.5px; line-height: 1.35; text-align: center; }
+.sem-internet b { font-weight: 800; }
+.sem-internet.off { background: #fef3c7; color: #78350f !important; border-bottom: 1px solid #fcd34d; }
+.sem-internet.enviando { background: #dbeafe; color: #1e3a8a !important; border-bottom: 1px solid #93c5fd; }
+.sem-internet.ok { background: #dcfce7; color: #14532d !important; border-bottom: 1px solid #86efac; }
+body.dark .sem-internet.off { background: #3a2a08; color: #fde68a !important; border-color: #6b4f12; }
+body.dark .sem-internet.enviando { background: #10233f; color: #bfdbfe !important; border-color: #1e3a8a; }
+body.dark .sem-internet.ok { background: #0f2a19; color: #bbf7d0 !important; border-color: #166534; }
+.sem-internet b, .sem-internet * { color: inherit !important; }

@@ -1,6 +1,6 @@
 import { L, MULTI } from "../loja";
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "../firestore";
 import { db } from "../firebase";
 
 export const CONFIG_IMPRESSORA_PADRAO = {

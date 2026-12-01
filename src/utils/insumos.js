@@ -19,7 +19,7 @@
 //
 // A baixa acontece quando a venda é FECHADA (conta paga / pedido finalizado), com increment()
 // no Firestore: dois caixas fechando ao mesmo tempo não se atrapalham.
-import { addDoc, collection, doc, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { nomeProduto, qtdItem } from "./tipoVenda";

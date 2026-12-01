@@ -14,7 +14,7 @@ import {
   doc,
   setDoc,
   getDoc,
-} from "firebase/firestore";
+} from "../../firestore";
 import { auth, db } from "../../firebase";
 import { ordenarGruposPorCategoria, trocarOrdemCategorias } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";

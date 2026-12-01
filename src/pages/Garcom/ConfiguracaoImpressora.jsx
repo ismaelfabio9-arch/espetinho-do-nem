@@ -1,7 +1,7 @@
 import { L } from "../../loja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "../../firestore";
 import { db } from "../../firebase";
 import {
   CONFIG_IMPRESSORA_PADRAO,

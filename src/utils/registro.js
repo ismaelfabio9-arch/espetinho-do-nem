@@ -5,7 +5,7 @@
 // registro/<id>: { em, dia, area: "dinheiro" | "comida" | "pedidos" | "cardapio", acao, texto, valor?, motivo?,
 //                  mesa?, antes?, depois?, detalhes?: [texto], por, aparelho }
 // Só é criado: ninguém da equipe edita nem apaga (regras do banco). Nunca trava a tela se falhar.
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp } from "../firestore";
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 

@@ -2,7 +2,7 @@
 // despesas), comida (compras, perdas, contagens, o que cada venda tirou do estoque e o que não tirou e por quê),
 // pedidos (lançou, tirou com o motivo, alterou, cliente pelo QR/cardápio digital) e cardápio (preços, produtos).
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";

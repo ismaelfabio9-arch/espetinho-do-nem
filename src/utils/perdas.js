@@ -3,7 +3,7 @@
 // tira do estoque os ingredientes da ficha técnica, como uma venda, e o valor é o custo desses ingredientes.
 // Tudo fica no histórico de ingredientes (insumosMov, tipo "perda") com motivoId; o que é do mesmo lançamento
 // tem o mesmo perdaId. Entra nas Perdas (Estoque) e no lucro em Finanças.
-import { collection, doc, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { itensDaOpcao, itensMontados, mostrarQtd, rendimentoDe } from "./insumos";

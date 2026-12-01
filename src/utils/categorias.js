@@ -14,7 +14,7 @@ import {
   serverTimestamp,
   query,
   where,
-} from "firebase/firestore";
+} from "../firestore";
 import { db } from "../firebase";
 import { slugify } from "./texto";
 import { categoriaNoHorario } from "./horario";

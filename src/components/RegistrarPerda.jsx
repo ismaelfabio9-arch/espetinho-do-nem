@@ -2,7 +2,7 @@
 // vários itens no mesmo lançamento (2 marmitas M + 1 kg de arroz + 1 kg de feijão), prato pronto (pela ficha)
 // ou ingrediente (em g ou kg, ml ou litro, unidade). Mostra o que sai do estoque e quanto custou antes de salvar.
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot } from "../firestore";
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { MOTIVOS, contaDaPerda, registrarPerda } from "../utils/perdas";

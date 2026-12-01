@@ -3,7 +3,7 @@
 // saída de alimento (kg, g, un e quanto custou), o que acabou e o que foi mexido nas comandas.
 // Encerrar com ou sem impressão.
 import { useEffect, useMemo, useState } from "react";
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { lerValor, isoDia } from "../utils/financas";

@@ -10,7 +10,7 @@
 //   const viagem = useRecurso("viagem");
 // Loja única (instalação própria, sem REACT_APP_MULTI): tudo no padrão.
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./firestore";
 import { db } from "./firebase";
 import { MULTI, getLoja } from "./loja";
 import { getTenant, subscribeTenant } from "./tenant";

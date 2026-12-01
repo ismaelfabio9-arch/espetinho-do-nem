@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where } from "../../firestore";
 import { authDono, dbDono, entrarDono, sairDono } from "../../donoAuth";
 import PainelDonoVisao from "./PainelDonoVisao";
 import "../../styles/Garcom/PainelDono.css";

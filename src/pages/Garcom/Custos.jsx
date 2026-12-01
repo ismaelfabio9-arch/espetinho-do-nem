@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import RegistrarPerda from "../../components/RegistrarPerda";
 import { Link, useSearchParams } from "react-router-dom";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { NovoInsumo } from "../../components/FichaTecnica";

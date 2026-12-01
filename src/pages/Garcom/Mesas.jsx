@@ -8,7 +8,7 @@ import {
   setDoc,
   getDocs,
   writeBatch,
-} from "firebase/firestore";
+} from "../../firestore";
 import { db } from "../../firebase";
 import { formatarMoeda } from "../../utils/texto";
 import "../../styles/Garcom/Mesas.css";

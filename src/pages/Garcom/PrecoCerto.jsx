@@ -5,7 +5,7 @@
 // Só os ingredientes = conta simples: os ingredientes podem pesar no máximo X% do preço.
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { doc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc, updateDoc } from "../../firestore";
 import { registrar } from "../../utils/registro";
 import { db } from "../../firebase";
 import { L } from "../../loja";
