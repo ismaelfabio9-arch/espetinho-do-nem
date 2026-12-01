@@ -317,7 +317,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                   );
                 })}
                 <div className="ni-sug">
-                  {["Assado", "Grelhado", "Cozido", "Frito", "Guisado"].filter((n) => !preparos.some((p) => sem(p.nome) === sem(n))).map((n) => (
+                  {["Assado", "Bloquinho", "Desfiado", "Grelhado", "Cozido", "Frito", "Guisado"].filter((n) => !preparos.some((p) => sem(p.nome) === sem(n))).map((n) => (
                     <button type="button" key={n} className="ficha-do-prato" onClick={() => setPreparos([...preparos, { nome: n, sobra: "" }])}>+ {n}</button>
                   ))}
                   <button type="button" className="ficha-do-prato" onClick={() => setPreparos([...preparos, { nome: "", sobra: "" }])}>+ Outro</button>
