@@ -376,3 +376,6 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .pr-medida { display: block; padding: 2px 0 0; border: 0; background: none; color: var(--green, #16a34a) !important; font: inherit; font-size: 12.5px; font-weight: 700; text-align: left; cursor: pointer; white-space: normal; }
 .ni-preparo-conta .pr-falta { color: var(--red, #dc2626); font-weight: 700; }
 .pr-padrao { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green, #16a34a); color: #fff; font-size: 11.5px; font-style: normal; font-weight: 700; vertical-align: middle; }
+.ficha-de { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.ni-sug .ficha-prep-chip { border-color: var(--green, #16a34a); color: var(--green, #16a34a) !important; font-weight: 700; }
+.ni-preparos-nota { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
