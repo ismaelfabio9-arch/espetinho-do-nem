@@ -44,6 +44,7 @@ export const unidadeDe = (id) => {
   return UNIDADES.find((u) => u.id === id) || UNIDADES[2];
 };
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const r6 = (v) => Math.round(v * 1e6) / 1e6;
 
 /** 1,5 kg / 300 g / 12 un, para mostrar. */
 export function mostrarQtd(qtd, unidade) {
@@ -54,9 +55,14 @@ export function mostrarQtd(qtd, unidade) {
 }
 
 /** Quantidade da ficha digitada em g / ml / un → unidade do insumo (kg / L / un). */
-export const daFicha = (valor, unidade) => r3(Number(String(valor || "").replace(",", ".")) / unidadeDe(unidade).fator);
+export const daFicha = (valor, unidade) => {
+  const u = unidadeDe(unidade);
+  const v = Number(String(valor || "").replace(",", ".")) / u.fator;
+  // 30 ml de uma garrafa de 900 ml = 0,033333 un: com 3 casas o centavo sairia errado.
+  return u.porUnidade ? Math.round(v * 1e6) / 1e6 : r3(v);
+};
 /** Unidade do insumo → g / ml / un para editar a ficha. */
-export const paraFicha = (qtd, unidade) => r3(Number(qtd || 0) * unidadeDe(unidade).fator);
+export const paraFicha = (qtd, unidade) => Math.round(Number(qtd || 0) * unidadeDe(unidade).fator * 100) / 100;
 
 /**
  * Rendimento: quanto sobra do que foi comprado depois de pronto ou limpo (frango grelhado, peixe sem espinha,
@@ -166,7 +172,7 @@ export function itensMontados(lista, m) {
     if (!id || !(q > 0)) return;
     const k = `${id}|${preparo || ""}`;
     const a = soma.get(k);
-    soma.set(k, { insumoId: id, qtd: r3((a?.qtd || 0) + q), ...(preparo ? { preparo } : {}) });
+    soma.set(k, { insumoId: id, qtd: r6((a?.qtd || 0) + q), ...(preparo ? { preparo } : {}) });
   };
   (lista || []).forEach((l) => {
     const q = Number(l.qtd || 0);
@@ -223,7 +229,7 @@ export function consumoDetalhado(itens, fichas) {
     const usados = itensDaVenda(fichas[item.produtoId], item);
     const q = qtdItem(item);
     usados.forEach((it) => {
-      if (it.insumoId && Number(it.qtd) > 0) out.push({ insumoId: it.insumoId, qtd: r3(Number(it.qtd) * q), preparo: it.preparo || null });
+      if (it.insumoId && Number(it.qtd) > 0) out.push({ insumoId: it.insumoId, qtd: r6(Number(it.qtd) * q), preparo: it.preparo || null });
     });
   });
   return out;
@@ -314,7 +320,7 @@ export async function baixarInsumos(itens, origem = "venda") {
       if (!ins) continue;
       const cru = d.qtd / rendimentoDe(ins, d.preparo);
       consumo[d.insumoId] = r3((consumo[d.insumoId] || 0) + cru);
-      for (const it of preparoDe(ins, d.preparo)?.itens || []) if (it.insumoId && Number(it.qtd) > 0) consumo[it.insumoId] = r3((consumo[it.insumoId] || 0) + Number(it.qtd) * cru);
+      for (const it of preparoDe(ins, d.preparo)?.itens || []) if (it.insumoId && Number(it.qtd) > 0) consumo[it.insumoId] = r6((consumo[it.insumoId] || 0) + Number(it.qtd) * cru);
     }
     const doPreparo = Object.keys(consumo).filter((id) => !antes[id]);
     await Promise.all(

@@ -255,7 +255,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
     if (semQtd.length) return setErro(`Quanto vai de ${semQtd.map((l) => l.i.nome).join(", ")}? Ponha a quantidade ou tire da lista.`);
     const lista = linhas
       .filter((l) => l.i && l.q > 0)
-      .map((l) => ({ insumoId: l.insumoId, qtd: r3(l.q / b) }));
+      .map((l) => ({ insumoId: l.insumoId, qtd: Math.round((l.q / b) * 1e6) / 1e6 }));
     const cItens =
       Math.round(
         lista.reduce(
