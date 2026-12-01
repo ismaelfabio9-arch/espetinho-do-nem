@@ -137,6 +137,14 @@ function ConfiguracaoImpressora() {
             Ligue no computador que está com a impressora. Deixe o sistema aberto nele: quando
             alguém tocar em imprimir no celular, a comanda sai aqui.
           </p>
+          <p>
+            Sem internet: instale a{" "}
+            <a href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.zip" target="_blank" rel="noopener noreferrer">
+              Ponte de impressão
+            </a>{" "}
+            neste computador (Windows 10 ou 11 com Bluetooth). Os celulares conectam nela em "Impressora Bluetooth neste
+            aparelho" e imprimem aqui pelo Bluetooth, mesmo sem internet.
+          </p>
           {config.imprimirNoPc && !estePc && (
             <p style={{ fontWeight: 700, color: agora - sinalPc < SEM_SINAL_PC_MS ? "#15803d" : "#b45309" }}>
               {agora - sinalPc < SEM_SINAL_PC_MS
