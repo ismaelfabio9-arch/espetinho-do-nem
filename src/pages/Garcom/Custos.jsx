@@ -215,7 +215,7 @@ export default function Custos({ produtos, insumos, fichas }) {
                     <>
                       <b>{R(i.custo)}</b>
                       <small>{u === "un" ? "a unidade" : `o ${unidadeDe(u).nomeLongo}`}</small>
-                      {rendimentoDe(i) < 1 && <small>pronto {R(custoPronto(i))} · rende {Math.round(rendimentoDe(i) * 100)}%</small>}
+                      {rendimentoDe(i) !== 1 && <small>pronto {R(custoPronto(i))} · rende {Math.round(rendimentoDe(i) * 100)}%</small>}
                     </>
                   ) : (
                     <b className="pc-chip baixo">Sem preço</b>

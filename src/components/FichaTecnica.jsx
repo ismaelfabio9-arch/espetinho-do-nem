@@ -14,6 +14,21 @@ import "../styles/Garcom/Insumos.css";
 
 const fmt = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const R = (v) => (v < 0 ? `− R$ ${fmt(-v)}` : `R$ ${fmt(v)}`);
+/**
+ * Quanto sobra pronto de 1 kg cru, em gramas. "2,994" é em quilos (arroz que cresce: 2994 g); "70" ou "70%" é
+ * porcentagem (700 g). Até 5 kg: arroz, feijão e macarrão ganham peso cozinhando.
+ */
+const MAX_SOBRA = 5000;
+const gramasSobra = (txt) => {
+  const t = String(txt ?? "");
+  const b = num(t.replace("%", ""));
+  if (!(b > 0)) return 0;
+  if (/%/.test(t)) return b * 10;
+  if (b < 10) return Math.round(b * 1000);
+  if (b < 150) return b * 10;
+  return b;
+};
+const textoPerda = (g) => (g > 1000 ? `Cresce ${Math.round(g / 10 - 100)}%` : `Perde ${Math.round(100 - g / 10)}%`);
 const num = (v) => {
   const t = String(v ?? "").trim();
   const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
@@ -64,7 +79,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     quantidade: editar && Number(editar.quantidade) > 0 ? String(editar.quantidade).replace(".", ",") : "",
     minimo: editar && Number(editar.minimo) > 0 ? String(editar.minimo).replace(".", ",") : "",
     // Rendimento: de 1 kg (ou 1 litro) comprado, quantos g (ml) sobram prontos ou limpos. Vazio = não perde.
-    sobra: editar && rendimentoDe(editar) < 1 ? String(Math.round(rendimentoDe(editar) * 1000)) : "",
+    sobra: editar && rendimentoDe(editar) !== 1 ? String(Math.round(rendimentoDe(editar) * 1000)) : "",
   }));
   const [perdeAberto, setPerdeAberto] = useState(() => !!(editar && rendimentoDe(editar) < 1));
   // Preparos (o mesmo frango cru vira assado, grelhado, cozido): nome e quanto sobra pronto de 1 kg.
@@ -108,17 +123,15 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     const quantidade = Math.max(0, num(f.quantidade) || 0);
     const minimo = Math.max(0, num(f.minimo) || 0);
     // "70" ou "70%" pensando em porcentagem: vale como 700 g de cada 1 kg.
-    const sobraBruta = num(String(f.sobra).replace("%", ""));
-    const sobra = sobraBruta > 0 && (sobraBruta < 150 || /%/.test(f.sobra)) ? Math.min(1000, sobraBruta * 10) : sobraBruta;
-    if (f.unidade !== "un" && f.sobra.trim() && !(sobra > 0 && sobra <= 1000)) return setErro(`Quanto sobra de 1 ${u.nomeLongo}: escreva entre 1 e 1000 ${u.sub}.`);
-    const rendimento = f.unidade !== "un" && sobra > 0 && sobra < 1000 ? Math.round((sobra / 1000) * 1000) / 1000 : null;
+    const sobra = gramasSobra(f.sobra);
+    if (f.unidade !== "un" && f.sobra.trim() && !(sobra > 0 && sobra <= MAX_SOBRA)) return setErro(`Quanto sobra de 1 ${u.nomeLongo}: escreva entre 1 e ${MAX_SOBRA} ${u.sub}.`);
+    const rendimento = f.unidade !== "un" && sobra > 0 && sobra !== 1000 ? Math.round((sobra / 1000) * 1000) / 1000 : null;
     const listaPreparos = [];
     for (const p of f.unidade === "un" ? [] : preparos) {
       const n = String(p.nome || "").trim();
       if (!n) continue;
-      const b = num(String(p.sobra).replace("%", ""));
-      const g = b > 0 && (b < 150 || /%/.test(p.sobra)) ? Math.min(1000, b * 10) : b;
-      if (!(g > 0 && g <= 1000)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e 1000)`);
+      const g = gramasSobra(p.sobra);
+      if (!(g > 0 && g <= MAX_SOBRA)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e ${MAX_SOBRA})`);
       const extra = lerValor(p.extra);
       const itens = (p.itens || []).filter((it) => it.insumoId && num(it.qtd) > 0).map((it) => ({ insumoId: it.insumoId, qtd: daFicha(it.qtd, porIdIns[it.insumoId]?.unidade) }));
       const custoItens = Math.round(itens.reduce((t, it) => t + (typeof porIdIns[it.insumoId]?.custo === "number" ? it.qtd * porIdIns[it.insumoId].custo : 0), 0) * 100) / 100;
@@ -254,41 +267,39 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
             {f.unidade !== "un" &&
               (perdeAberto ? (
                 <div className="ni-pacote ni-perde">
-                  <strong>Perde no preparo ou na limpeza?</strong>
-                  <small>Ex.: frango grelhado, peixe sem espinha, carne sem osso, verdura limpa. Nos produtos você põe o peso do pronto.</small>
+                  <strong>Muda de peso no preparo?</strong>
+                  <small>Ex.: frango grelhado perde (sobram 564 g); arroz cozido cresce (1 kg vira 2994 g, ou escreva 2,994). Nos produtos você põe o peso do pronto.</small>
                   <span className="ni-pac-linha">
                     De 1 {u.nomeLongo} comprado, sobram
                     <input aria-label={`Quanto sobra pronto de 1 ${u.nomeLongo}, em ${u.sub}`} inputMode="decimal" placeholder="700" value={f.sobra} onChange={(e) => setF({ ...f, sobra: e.target.value })} />
                     {u.sub} prontos
                   </span>
                   {(() => {
-                    const sb = num(String(f.sobra).replace("%", ""));
-                    const s = sb > 0 && (sb < 150 || /%/.test(f.sobra)) ? Math.min(1000, sb * 10) : sb;
+                    const s = gramasSobra(f.sobra);
                     const p = lerValor(f.preco);
-                    if (!(s > 0 && s < 1000)) return null;
+                    if (!(s > 0 && s <= MAX_SOBRA && s !== 1000)) return null;
                     return (
                       <p className="ni-pac-res">
-                        Perde {Math.round(100 - s / 10)}% no preparo{p > 0 ? <> → <b>o {u.nomeLongo} pronto sai por {R(p / (s / 1000))}</b> (cru: {R(p)})</> : null}
+                        {textoPerda(s)} no preparo{p > 0 ? <> → <b>o {u.nomeLongo} pronto sai por {R(p / (s / 1000))}</b> (cru: {R(p)})</> : null}
                       </p>
                     );
                   })()}
                 </div>
               ) : (
                 <button type="button" className="ni-link" onClick={() => setPerdeAberto(true)}>
-                  Perde peso no preparo ou na limpeza (grelhado, frito, limpo)? Toque aqui
+                  Perde ou ganha peso no preparo (carne grelhada, arroz cozido)? Toque aqui
                 </button>
               ))}
             {f.unidade !== "un" && (
               <div className="ni-pacote ni-preparos">
                 <strong>Preparos deste ingrediente</strong>
-                <small>O mesmo {f.nome.trim() || "ingrediente"} cru vira coisas diferentes? Ponha cada preparo e quanto sobra pronto de 1 {u.nomeLongo} (ex.: Assado: 564 g). Na ficha de cada prato você escolhe qual vai.</small>
+                <small>O mesmo {f.nome.trim() || "ingrediente"} cru vira coisas diferentes? Ponha cada preparo e quanto sobra pronto de 1 {u.nomeLongo} (ex.: frango assado 564 g; arroz cozido 2,994 kg). Na ficha de cada prato você escolhe qual vai.</small>
                 {preparos.map((p, k) => {
-                  const b = num(String(p.sobra).replace("%", ""));
-                  const g = b > 0 && (b < 150 || /%/.test(p.sobra)) ? Math.min(1000, b * 10) : b;
+                  const g = gramasSobra(p.sobra);
                   const pr = lerValor(f.preco);
                   const muda = (d) => setPreparos(preparos.map((x, j) => (j === k ? { ...x, ...d } : x)));
                   const ex = lerValor(p.extra);
-                  const soPeso = g > 0 && g <= 1000 && pr > 0 ? pr / (g / 1000) : null;
+                  const soPeso = g > 0 && g <= MAX_SOBRA && pr > 0 ? pr / (g / 1000) : null;
                   return (
                     <div key={k} className="ni-preparo">
                       <div className="ni-preparo-linha">
@@ -310,7 +321,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                             value={p.precoPronto}
                             onChange={(e) => {
                               const v = lerValor(e.target.value);
-                              muda({ precoPronto: e.target.value, ...(v > pr ? { sobra: String(Math.round((pr / v) * 1000)) } : {}) });
+                              muda({ precoPronto: e.target.value, ...(v > 0 && pr / v <= MAX_SOBRA / 1000 ? { sobra: String(Math.round((pr / v) * 1000)) } : {}) });
                             }}
                           />
                         </div>
@@ -364,7 +375,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                         return (
                           <div className="ni-preparo-conta">
                             <span>Compra: {R(pr)} o {u.nomeLongo} cru</span>
-                            <span>Perde peso: de 1 {u.nomeLongo} sobram {Math.round(g)} {u.sub} → {R(soPeso)} o {u.nomeLongo} pronto</span>
+                            <span>{g > 1000 ? "Ganha peso" : "Perde peso"}: de 1 {u.nomeLongo} cru {g > 1000 ? "ficam" : "sobram"} {g >= 1000 ? `${String(Math.round(g) / 1000).replace(".", ",")} ${u.id}` : `${Math.round(g)} ${u.sub}`} → {R(soPeso)} o {u.nomeLongo} pronto</span>
                             {itensCru > 0 && <span>Preparo (óleo, tempero…): {R(itensCru)} por {u.nomeLongo} cru → {R(prepPronto)} por {u.nomeLongo} pronto</span>}
                             {ex > 0 && <span>Gás, energia e outros: {R(ex)} por {u.nomeLongo} pronto</span>}
                             <b>
@@ -1056,7 +1067,7 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
                 {mostrarQtd(it.qtd, it.unidade)}
                 {it.un !== null ? ` × ${R(it.un)}/${nomeU(it.unidade)}` : ""}
                 {it.un !== null && (it.unidade === "kg" || it.unidade === "L") ? ` (o ${it.unidade === "kg" ? "grama" : "ml"} sai R$ ${(it.un / 1000).toFixed(3).replace(".", ",")})` : ""}
-                {it.rende < 1 ? ` · pronto: rende ${Math.round(it.rende * 100)}% (cru ${R(it.cru)}/${nomeU(it.unidade)})` : ""}
+                {it.rende !== 1 ? ` · pronto: ${it.rende > 1 ? "cresce" : "rende"} ${Math.round(it.rende * 100)}% (cru ${R(it.cru)}/${nomeU(it.unidade)})` : ""}
               </small>
             </span>
             <b>{it.valor === null ? "sem preço" : R(it.valor)}</b>
