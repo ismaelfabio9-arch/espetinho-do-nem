@@ -70,8 +70,13 @@ export const rendimentoDe = (ins, preparo) => {
   const p = preparoDe(ins, preparo);
   return p ? rendeValido(p.rende) : rendeValido(ins?.rendimento);
 };
-/** Preço de 1 unidade do ingrediente já pronto (o cru ÷ o rendimento do preparo); null sem preço. */
-export const custoPronto = (ins, preparo) => (typeof ins?.custo === "number" ? ins.custo / rendimentoDe(ins, preparo) : null);
+/** Custo de fazer o preparo, por kg (litro) PRONTO: tempero, gás, energia (ex.: assado R$ 3,16 por kg assado). */
+export const extraDoPreparo = (ins, preparo) => {
+  const v = Number(preparoDe(ins, preparo)?.extra);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+};
+/** Preço de 1 unidade do ingrediente já pronto: o cru ÷ o rendimento do preparo + o custo do preparo; null sem preço. */
+export const custoPronto = (ins, preparo) => (typeof ins?.custo === "number" ? ins.custo / rendimentoDe(ins, preparo) + extraDoPreparo(ins, preparo) : null);
 /** "Filé de frango (assado)". */
 export const nomeComPreparo = (ins, preparo) => {
   const p = preparoDe(ins, preparo);
