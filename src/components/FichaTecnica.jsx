@@ -68,7 +68,17 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
   }));
   const [perdeAberto, setPerdeAberto] = useState(() => !!(editar && rendimentoDe(editar) < 1));
   // Preparos (o mesmo frango cru vira assado, grelhado, cozido): nome e quanto sobra pronto de 1 kg.
-  const [preparos, setPreparos] = useState(() => (editar?.preparos || []).map((p) => ({ id: p.id, nome: p.nome, sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)), extra: Number(p.extra) > 0 ? fmt(p.extra) : "", precoPronto: "" })));
+  const porIdIns = Object.fromEntries((insumos || []).map((i) => [i.id, i]));
+  const [preparos, setPreparos] = useState(() =>
+    (editar?.preparos || []).map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)),
+      extra: Number(p.extra) > 0 ? fmt(p.extra) : "",
+      precoPronto: "",
+      itens: (p.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porIdIns[it.insumoId]?.unidade)).replace(".", ",") })),
+    }))
+  );
   const [pacote, setPacote] = useState(null); // { pagou, qtd } calcular o preço de um pacote
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -110,7 +120,9 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
       const g = b > 0 && (b < 150 || /%/.test(p.sobra)) ? Math.min(1000, b * 10) : b;
       if (!(g > 0 && g <= 1000)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e 1000)`);
       const extra = lerValor(p.extra);
-      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(extra > 0 ? { extra } : {}) });
+      const itens = (p.itens || []).filter((it) => it.insumoId && num(it.qtd) > 0).map((it) => ({ insumoId: it.insumoId, qtd: daFicha(it.qtd, porIdIns[it.insumoId]?.unidade) }));
+      const custoItens = Math.round(itens.reduce((t, it) => t + (typeof porIdIns[it.insumoId]?.custo === "number" ? it.qtd * porIdIns[it.insumoId].custo : 0), 0) * 100) / 100;
+      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(extra > 0 ? { extra } : {}), ...(itens.length ? { itens, custoItens } : {}) });
     }
     setSalvando(true);
     setErro("");
@@ -303,16 +315,64 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                           />
                         </div>
                       )}
+                      <div className="ni-preparo-itens">
+                        <span className="ni-preparo-sub">Vai no preparo de cada 1 {u.nomeLongo} cru (óleo, tempero, alho…)</span>
+                        {(p.itens || []).map((it, ii) => {
+                          const pi = porIdIns[it.insumoId];
+                          const up = unidadeDe(pi?.unidade);
+                          const val = typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi.unidade) * pi.custo : null;
+                          return (
+                            <div key={ii} className="ni-preparo-linha">
+                              <span className="ni-preparo-nome">{pi?.nome || "Ingrediente"}</span>
+                              <input aria-label={`Quanto de ${pi?.nome || "ingrediente"} em ${up.sub}`} inputMode="decimal" value={it.qtd} onChange={(e) => muda({ itens: p.itens.map((x, j) => (j === ii ? { ...x, qtd: e.target.value } : x)) })} />
+                              <span>{up.sub}</span>
+                              <small>{val !== null ? R(val) : typeof pi?.custo === "number" ? "" : "sem preço"}</small>
+                              <button type="button" className="eo-x" aria-label={`Tirar ${pi?.nome || "ingrediente"}`} onClick={() => muda({ itens: p.itens.filter((_, j) => j !== ii) })}>✕</button>
+                            </div>
+                          );
+                        })}
+                        <select
+                          className="ni-preparo-add"
+                          value=""
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            if (!id) return;
+                            const pi = porIdIns[id];
+                            muda({ itens: [...(p.itens || []), { insumoId: id, qtd: pi?.unidade === "un" ? "1" : "20" }] });
+                          }}
+                          aria-label="Pôr ingrediente do preparo"
+                        >
+                          <option value="">+ Pôr óleo, tempero ou outro ingrediente do preparo</option>
+                          {(insumos || []).filter((i) => i.id !== editar?.id && i.ativo !== false && !(p.itens || []).some((x) => x.insumoId === i.id)).map((i) => (
+                            <option key={i.id} value={i.id}>{i.nome}</option>
+                          ))}
+                        </select>
+                      </div>
                       <div className="ni-preparo-linha">
-                        <span>Custo do preparo (tempero, gás) R$</span>
-                        <input aria-label={`Custo do preparo por ${u.nomeLongo} pronto`} inputMode="decimal" placeholder="0,00" value={p.extra} onChange={(e) => muda({ extra: e.target.value })} />
+                        <span>Gás, energia e outros R$</span>
+                        <input aria-label={`Outros custos do preparo por ${u.nomeLongo} pronto`} inputMode="decimal" placeholder="0,00" value={p.extra} onChange={(e) => muda({ extra: e.target.value })} />
                         <span>por {u.nomeLongo} pronto</span>
                       </div>
-                      {soPeso !== null && (
-                        <small className="ni-preparo-res">
-                          {p.nome.trim() || "Pronto"}: {R(soPeso)} pela perda de peso (perde {Math.round(100 - g / 10)}%){ex > 0 ? ` + ${R(ex)} do preparo = ${R(soPeso + ex)}` : ""} o {u.nomeLongo}
-                        </small>
-                      )}
+                      {soPeso !== null && (() => {
+                        const itensCru = (p.itens || []).reduce((t, it) => {
+                          const pi = porIdIns[it.insumoId];
+                          return t + (typeof pi?.custo === "number" && num(it.qtd) > 0 ? daFicha(it.qtd, pi.unidade) * pi.custo : 0);
+                        }, 0);
+                        const rende = g / 1000;
+                        const prepPronto = itensCru / rende;
+                        const total = soPeso + prepPronto + ex;
+                        return (
+                          <div className="ni-preparo-conta">
+                            <span>Compra: {R(pr)} o {u.nomeLongo} cru</span>
+                            <span>Perde peso: de 1 {u.nomeLongo} sobram {Math.round(g)} {u.sub} → {R(soPeso)} o {u.nomeLongo} pronto</span>
+                            {itensCru > 0 && <span>Preparo (óleo, tempero…): {R(itensCru)} por {u.nomeLongo} cru → {R(prepPronto)} por {u.nomeLongo} pronto</span>}
+                            {ex > 0 && <span>Gás, energia e outros: {R(ex)} por {u.nomeLongo} pronto</span>}
+                            <b>
+                              {p.nome.trim() || "Pronto"}: {R(total)} o {u.nomeLongo} pronto · o {u.sub === "g" ? "grama" : "ml"} sai R$ {(total / 1000).toFixed(3).replace(".", ",")} · 100 {u.sub} = {R(total / 10)}
+                            </b>
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })}
@@ -379,7 +439,7 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
         const ins = todos[l.insumoId];
         const u = unidadeDe(ins?.unidade);
         const q = num(l.qtd);
-        const linhaCusto = ins && typeof ins.custo === "number" && q > 0 ? daFicha(l.qtd, ins.unidade) * custoPronto(ins, l.preparo) : null;
+        const linhaCusto = ins && typeof ins.custo === "number" && q > 0 ? daFicha(l.qtd, ins.unidade) * custoPronto(ins, l.preparo, todos) : null;
         const ajustar = (delta) => muda(linhas.map((x, k) => (k === n ? { ...x, qtd: String(Math.max(0, Math.round(((num(x.qtd) || 0) + delta) * 1000) / 1000)).replace(".", ",") } : x)));
         return (
           <div key={l.insumoId || n} className="ficha-linha">
@@ -843,7 +903,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
               // O que mais pesa no preço: os 3 ingredientes mais caros deste produto.
               if (!(preco > 0) || itens.length < 3) return null;
               const caros = itens
-                .map((it) => ({ nome: nomeComPreparo(todos[it.insumoId], it.preparo), v: Number(it.qtd) * Number(custoPronto(todos[it.insumoId], it.preparo) || 0) }))
+                .map((it) => ({ nome: nomeComPreparo(todos[it.insumoId], it.preparo), v: Number(it.qtd) * Number(custoPronto(todos[it.insumoId], it.preparo, todos) || 0) }))
                 .filter((x) => x.nome && x.v > 0)
                 .sort((a, b) => b.v - a.v)
                 .slice(0, 3);
@@ -968,7 +1028,7 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
   const itens = itensMontados(itensDaOpcao(ficha, opcao), null)
     .map((it) => {
       const ins = todos[it.insumoId];
-      const un = custoPronto(ins, it.preparo);
+      const un = custoPronto(ins, it.preparo, todos);
       return { nome: nomeComPreparo(ins, it.preparo), qtd: Number(it.qtd || 0), unidade: ins?.unidade, un, rende: rendimentoDe(ins, it.preparo), cru: ins?.custo ?? null, valor: un === null ? null : Math.round(Number(it.qtd || 0) * un * 100) / 100 };
     })
     .sort((a, b) => (b.valor ?? 0) - (a.valor ?? 0));

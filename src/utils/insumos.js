@@ -70,13 +70,32 @@ export const rendimentoDe = (ins, preparo) => {
   const p = preparoDe(ins, preparo);
   return p ? rendeValido(p.rende) : rendeValido(ins?.rendimento);
 };
-/** Custo de fazer o preparo, por kg (litro) PRONTO: tempero, gás, energia (ex.: assado R$ 3,16 por kg assado). */
+/**
+ * O que vai no preparo (óleo, tempero, alho…) para cada 1 kg (litro) CRU: preparo.itens [{ insumoId, qtd }] na unidade
+ * de cada ingrediente. Custo disso por kg cru (com os preços de agora quando tem a lista de ingredientes; sem ela,
+ * o valor guardado quando o preparo foi salvo).
+ */
+export function custoItensDoPreparo(ins, preparo, todos) {
+  const p = preparoDe(ins, preparo);
+  if (!p || !(p.itens || []).length) return 0;
+  if (!todos) return Number(p.custoItens) > 0 ? Number(p.custoItens) : 0;
+  return p.itens.reduce((t, it) => {
+    const i = todos[it.insumoId];
+    return t + (typeof i?.custo === "number" ? Number(it.qtd || 0) * i.custo : 0);
+  }, 0);
+}
+/** Outros custos do preparo (gás, energia), por kg (litro) PRONTO (ex.: assado R$ 3,16 por kg assado). */
 export const extraDoPreparo = (ins, preparo) => {
   const v = Number(preparoDe(ins, preparo)?.extra);
   return Number.isFinite(v) && v > 0 ? v : 0;
 };
-/** Preço de 1 unidade do ingrediente já pronto: o cru ÷ o rendimento do preparo + o custo do preparo; null sem preço. */
-export const custoPronto = (ins, preparo) => (typeof ins?.custo === "number" ? ins.custo / rendimentoDe(ins, preparo) + extraDoPreparo(ins, preparo) : null);
+/**
+ * Preço de 1 unidade do ingrediente já pronto:
+ *   (compra do cru + óleo/tempero do preparo, por kg cru) ÷ quanto sobra pronto + outros custos por kg pronto.
+ * null sem preço.
+ */
+export const custoPronto = (ins, preparo, todos) =>
+  typeof ins?.custo === "number" ? (ins.custo + custoItensDoPreparo(ins, preparo, todos)) / rendimentoDe(ins, preparo) + extraDoPreparo(ins, preparo) : null;
 /** "Filé de frango (assado)". */
 export const nomeComPreparo = (ins, preparo) => {
   const p = preparoDe(ins, preparo);
@@ -158,7 +177,7 @@ export function custoDaFicha(ficha, insumosPorId, opcao) {
   for (const it of itens) {
     const ins = insumosPorId[it.insumoId];
     if (!ins || typeof ins.custo !== "number") return null;
-    total += Number(it.qtd || 0) * custoPronto(ins, it.preparo);
+    total += Number(it.qtd || 0) * custoPronto(ins, it.preparo, insumosPorId);
   }
   return Math.round(total * 100) / 100;
 }
@@ -273,9 +292,24 @@ export async function baixarInsumos(itens, origem = "venda") {
         if (s?.exists()) antes[id] = s.data();
       })
     );
-    // A ficha diz o pronto; do estoque sai o cru (com a perda de cada preparo: assado, cozido…).
+    // A ficha diz o pronto; do estoque sai o cru (com a perda de cada preparo: assado, cozido…)
+    // e o que vai no preparo (óleo, tempero) pelo cru gasto.
     const consumo = {};
-    for (const d of detalhe) if (antes[d.insumoId]) consumo[d.insumoId] = r3((consumo[d.insumoId] || 0) + d.qtd / rendimentoDe(antes[d.insumoId], d.preparo));
+    for (const d of detalhe) {
+      const ins = antes[d.insumoId];
+      if (!ins) continue;
+      const cru = d.qtd / rendimentoDe(ins, d.preparo);
+      consumo[d.insumoId] = r3((consumo[d.insumoId] || 0) + cru);
+      for (const it of preparoDe(ins, d.preparo)?.itens || []) if (it.insumoId && Number(it.qtd) > 0) consumo[it.insumoId] = r3((consumo[it.insumoId] || 0) + Number(it.qtd) * cru);
+    }
+    const doPreparo = Object.keys(consumo).filter((id) => !antes[id]);
+    await Promise.all(
+      doPreparo.map(async (id) => {
+        const s = await getDoc(doc(db, ...L(), "insumos", id)).catch(() => null);
+        if (s?.exists()) antes[id] = s.data();
+      })
+    );
+    insumoIds.push(...doPreparo.filter((id) => antes[id]));
     const batch = writeBatch(db);
     const agora = new Date().toISOString();
     const nomes = (itens || []).map(textoDoItem).join(", ").slice(0, 280);
