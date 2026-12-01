@@ -83,7 +83,17 @@ const rendeValido = (v) => {
  * insumos/<id>.preparos: [{ id, nome, rende }]. Na ficha, cada linha diz o preparo (linha.preparo); sem preparo,
  * vale o "perde no preparo" do ingrediente (rendimento) ou nada.
  */
-export const preparoDe = (ins, preparo) => (preparo ? (ins?.preparos || []).find((p) => p.id === preparo) || null : null);
+/**
+ * O preparo de uma linha da ficha. Sem escolher, vale o preparo padrão do ingrediente (o primeiro da lista):
+ * o arroz que tem "Arroz branco" entra nos pratos já com o custo do pronto. "cru" = usa cru de propósito.
+ */
+export const PREPARO_CRU = "cru";
+export const preparoPadrao = (ins) => (ins?.preparos || [])[0] || null;
+export const preparoDe = (ins, preparo) => {
+  if (preparo === PREPARO_CRU) return null;
+  const lista = ins?.preparos || [];
+  return (preparo && lista.find((p) => p.id === preparo)) || lista[0] || null;
+};
 /** "rende 70%" quando perde peso; "rende 2,9 vezes" quando cresce (porcentagem nunca passa de 100%). */
 export const textoRende = (r) => (r > 1 ? `rende ${String(Math.round(r * 10) / 10).replace(".", ",")} vezes` : `rende ${Math.round(r * 100)}%`);
 export const rendimentoDe = (ins, preparo) => {

@@ -5,7 +5,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "..
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
-import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe } from "../utils/insumos";
+import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe, PREPARO_CRU } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
 import { contaDoProduto, pctDasContas, pesoIngredientes, precoBonito } from "../utils/precificacao";
@@ -498,27 +498,27 @@ const pctPreco = (v, preco) => {
 };
 const comRegra = (l) => ({ ...(l.se ? { se: l.se } : {}), ...(l.passa ? { passa: l.passa } : {}), ...(l.preparo ? { preparo: l.preparo } : {}) });
 
-/** Qual preparo do ingrediente vai neste prato (assado, cozido…): cada um rende diferente. */
+/** Qual preparo do ingrediente vai neste prato (assado, cozido…): cada um rende diferente. Sem escolher, vale o padrão. */
 function EscolherPreparo({ linha, ins, onChange }) {
   const preparos = ins?.preparos || [];
   if (!preparos.length) return null;
+  const atual = linha.preparo === PREPARO_CRU ? PREPARO_CRU : preparos.some((p) => p.id === linha.preparo) ? linha.preparo : preparos[0].id;
   return (
     <div className="ficha-preparos" role="radiogroup" aria-label={`Preparo de ${ins.nome}`}>
-      {[{ id: "", nome: "Cru" }, ...preparos].map((p) => (
+      {[...preparos, { id: PREPARO_CRU, nome: "Cru" }].map((p) => (
         <button
           type="button"
-          key={p.id || "cru"}
+          key={p.id}
           role="radio"
-          aria-checked={(linha.preparo || "") === p.id}
-          className={(linha.preparo || "") === p.id ? "on" : ""}
+          aria-checked={atual === p.id}
+          className={atual === p.id ? "on" : ""}
           onClick={() => {
             // eslint-disable-next-line no-unused-vars
             const { preparo, ...resto } = linha;
-            onChange(p.id ? { ...resto, preparo: p.id } : resto);
+            onChange(p.id === preparos[0].id ? resto : { ...resto, preparo: p.id });
           }}
         >
           {p.nome}
-          {p.id ? ` (${Math.round(rendimentoDe(ins, p.id) * 1000)} g)` : ""}
         </button>
       ))}
     </div>
