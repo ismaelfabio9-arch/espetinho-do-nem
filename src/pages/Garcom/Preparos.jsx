@@ -12,12 +12,15 @@ import {
   collection,
   doc,
   onSnapshot,
+  getDocs,
+  setDoc,
   updateDoc,
 } from "../../firestore";
 import { db } from "../../firebase";
 import {
   custoPronto,
   daFicha,
+  pratoDoPreparo,
   paraFicha,
   rendimentoDe,
   unidadeDe,
@@ -301,10 +304,12 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
           preparos: (insIni.preparos || []).filter((p) => p.id !== ed.id),
           atualizadoEm: agora,
         });
+      // Prato com o nome do preparo (Estrogonofe de frango ↔ preparo Estrogonofe) passa a usar este preparo.
+      const pratos = novaLista[0].id === id ? [] : await pratosPeloNome(ins.id, id, n);
       registrar({
         area: "cardapio",
         acao: ed ? "Mudou preparo" : "Criou preparo",
-        texto: `${n}: ${kgTxt(b)} de ${ins.nome} cru → ${kgTxt(pr)} pronto${porKg !== null ? ` · ${R(porKg)}/${u.id}` : ""}${novaLista[0].id === id ? " · padrão nos pratos" : ""}`,
+        texto: `${n}: ${kgTxt(b)} de ${ins.nome} cru → ${kgTxt(pr)} pronto${porKg !== null ? ` · ${R(porKg)}/${u.id}` : ""}${novaLista[0].id === id ? " · padrão nos pratos" : ""}${pratos.length ? ` · usado em: ${pratos.join(", ")}` : ""}`,
       });
       fechar();
     } catch {
@@ -543,7 +548,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
               <input type="checkbox" checked={padrao} onChange={(e) => setPadrao(e.target.checked)} />
               <span>
                 Este é o {ins.nome.toLowerCase()} padrão dos pratos ({ins.nome} tem outros preparos:{" "}
-                {(ins.preparos || []).filter((p) => !(ed && p.id === ed.id)).map((p) => p.nome).join(", ")}). No prato dá para trocar.
+                {(ins.preparos || []).filter((p) => !(ed && p.id === ed.id)).map((p) => p.nome).join(", ")}). No prato dá para trocar.{!padrao && nome.trim() ? ` Os pratos com "${nome.trim()}" no nome já usam este.` : ""}
               </span>
             </label>
           ) : ins ? (
@@ -606,4 +611,26 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
       )}
     </>
   );
+}
+
+/** Liga ao preparo as linhas deste ingrediente nos pratos com o nome dele (só as que ainda estão no padrão). Devolve os nomes. */
+async function pratosPeloNome(insumoId, preparoId, nomePreparo) {
+  const [fs, ps] = await Promise.all([getDocs(collection(db, ...L(), "fichas")).catch(() => null), getDocs(collection(db, ...L(), "produtos")).catch(() => null)]);
+  if (!fs) return [];
+  const nomeProd = Object.fromEntries((ps?.docs || []).map((d) => [d.id, d.data().nome]));
+  const mudou = [];
+  await Promise.all(
+    fs.docs.map((d) => {
+      const f = d.data();
+      const prato = nomeProd[d.id] || f.nome || "";
+      if (!pratoDoPreparo(prato, nomePreparo)) return null;
+      const poe = (l) => (l?.insumoId === insumoId && !l.preparo ? { ...l, preparo: preparoId } : l);
+      const itens = (f.itens || []).map(poe);
+      const vItens = (f.variaPor?.itens || []).map(poe);
+      if (JSON.stringify(itens) === JSON.stringify(f.itens || []) && JSON.stringify(vItens) === JSON.stringify(f.variaPor?.itens || [])) return null;
+      mudou.push(prato);
+      return setDoc(doc(db, ...L(), "fichas", d.id), { ...f, itens, ...(f.variaPor ? { variaPor: { ...f.variaPor, itens: vItens } } : {}), atualizadoEm: new Date().toISOString() }).catch(() => {});
+    })
+  );
+  return mudou;
 }

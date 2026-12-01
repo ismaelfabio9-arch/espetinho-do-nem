@@ -94,6 +94,18 @@ export const preparoDe = (ins, preparo) => {
   const lista = ins?.preparos || [];
   return (preparo && lista.find((p) => p.id === preparo)) || lista[0] || null;
 };
+/** Preparo pelo nome do prato: o prato tem todas as palavras do preparo ("Estrogonofe" ↔ "Estrogonofe de frango"). */
+const PALAVRAS_VAZIAS = new Set(["de", "da", "do", "das", "dos", "com", "e", "a", "o", "ao", "na", "no"]);
+const palavras = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !PALAVRAS_VAZIAS.has(w));
+/** O prato tem todas as palavras do preparo no nome ("Filé grelhado" ↔ "Filé de frango grelhado"). */
+export const pratoDoPreparo = (prato, preparo) => {
+  const p = palavras(preparo);
+  const n = new Set(palavras(prato));
+  return p.length > 0 && p.every((w) => n.has(w));
+};
+
+/** Preparo (não o padrão) que o nome do prato pede, ou null. */
+export const preparoPeloPrato = (ins, prato) => (ins?.preparos || []).slice(1).find((p) => pratoDoPreparo(prato, p.nome)) || null;
 /** "rende 70%" quando perde peso; "rende 2,9 vezes" quando cresce (porcentagem nunca passa de 100%). */
 export const textoRende = (r) => (r > 1 ? `rende ${String(Math.round(r * 10) / 10).replace(".", ",")} vezes` : `rende ${Math.round(r * 100)}%`);
 export const rendimentoDe = (ins, preparo) => {
