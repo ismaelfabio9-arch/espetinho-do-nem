@@ -289,3 +289,5 @@ body.dark .cu-saida { color: #f87171; border-color: #f87171; }
 .ficha-peso-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .ficha-peso-check input { width: 18px; height: 18px; }
 .ficha-peso-msg { color: #15803d !important; font-weight: 700; }
+.ficha-peso-opcoes { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.ficha-peso-opcoes b { font-weight: 800; }
