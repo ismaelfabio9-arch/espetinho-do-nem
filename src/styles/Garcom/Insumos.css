@@ -358,7 +358,7 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .pr-linha { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
 .pr-linha input { width: 72px; flex: none; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font-size: 15px; font-weight: 700; text-align: right; }
 .pr-linha small { min-width: 58px; margin-left: auto; text-align: right; color: var(--muted); font-size: 12.5px; }
-.pr-item-nome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-item-nome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pr-escolher { flex: 1 1 auto; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-dica { color: var(--muted); font-size: 12.5px; }
 .pr-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--text); }
@@ -367,3 +367,10 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .pr-tirar { margin-right: auto; background: none; border: 0; color: var(--red, #dc2626); font: inherit; font-weight: 700; cursor: pointer; }
 .pr-card .pr-nome, .pr-escolher { color: var(--text) !important; }
 .pr-card .pr-preco { color: var(--green, #16a34a) !important; }
+.ni-conteudo { display: grid; gap: 6px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--border); font-size: 14px; color: var(--text); }
+.ni-conteudo .ni-linha input { width: 100px; text-align: right; font-weight: 700; }
+.ni-conteudo small { color: var(--muted); }
+.ni-conteudo-un { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.ni-conteudo-un button { padding: 8px 14px; border: 0; background: var(--card, #fff); color: var(--text) !important; font: inherit; font-weight: 700; cursor: pointer; }
+.ni-conteudo-un button.ativo { background: var(--green, #16a34a); color: #fff !important; }
+.pr-medida { display: block; padding: 2px 0 0; border: 0; background: none; color: var(--green, #16a34a) !important; font: inherit; font-size: 12.5px; font-weight: 700; text-align: left; cursor: pointer; white-space: normal; }

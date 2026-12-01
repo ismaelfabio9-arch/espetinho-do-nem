@@ -31,7 +31,18 @@ export const UNIDADES = [
   { id: "L", nome: "litro", sub: "ml", fator: 1000, nomeLongo: "litro" },
   { id: "un", nome: "unidade", sub: "un", fator: 1, nomeLongo: "unidade" },
 ];
-export const unidadeDe = (id) => UNIDADES.find((u) => u.id === id) || UNIDADES[2];
+/**
+ * Unidade de um id ("kg") ou de um ingrediente. Ingrediente comprado por unidade que diz quanto tem cada uma
+ * (óleo: 1 un = 900 ml; ketchup: 1 un = 1000 g) é digitado na ficha e nos preparos em ml/g: 30 ml = 0,033 un.
+ */
+export const unidadeDe = (id) => {
+  if (id && typeof id === "object") {
+    const u = UNIDADES.find((x) => x.id === id.unidade) || UNIDADES[2];
+    const c = Number(id.conteudo);
+    return u.id === "un" && c > 0 ? { ...u, sub: id.conteudoSub === "g" ? "g" : "ml", fator: c, porUnidade: true } : u;
+  }
+  return UNIDADES.find((u) => u.id === id) || UNIDADES[2];
+};
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
 /** 1,5 kg / 300 g / 12 un, para mostrar. */
