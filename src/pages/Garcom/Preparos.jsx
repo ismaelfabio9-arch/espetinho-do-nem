@@ -480,7 +480,7 @@ function EditarPreparo({ insumos, porId, inicial, fechar }) {
                   <span>
                     Pesou pronto: {kgTxt(pr)} (
                     {pr > b
-                      ? `cresceu ${Math.round((pr / b - 1) * 100)}%`
+                      ? `rendeu ${String(Math.round((pr / b) * 10) / 10).replace(".", ",")} vezes o cru`
                       : `perdeu ${Math.round((1 - pr / b) * 100)}%`}
                     )
                   </span>

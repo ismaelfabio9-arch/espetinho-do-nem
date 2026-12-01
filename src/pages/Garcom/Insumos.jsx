@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp } from "../../firestore";
 import { auth, db } from "../../firebase";
-import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, previsao, rendimentoDe, unidadeDe } from "../../utils/insumos";
+import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, previsao, rendimentoDe, textoRende, unidadeDe } from "../../utils/insumos";
 import { NovoInsumo } from "../../components/FichaTecnica";
 import RegistrarPerda from "../../components/RegistrarPerda";
 import { resumoSaidas } from "../../utils/perdas";
@@ -146,7 +146,7 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
                     <strong>{i.nome}</strong>
                     <small>
                       {typeof i.custo === "number" ? `${R(i.custo)} ${i.unidade === "un" ? "a" : "o"} ${unidadeDe(i.unidade).nomeLongo}` : "sem preço"}
-                      {typeof i.custo === "number" && rendimentoDe(i) !== 1 ? ` · pronto ${R(custoPronto(i))} (rende ${Math.round(rendimentoDe(i) * 100)}%)` : ""}{(i.preparos || []).length ? ` · ${(i.preparos || []).map((pp) => `${pp.nome} ${Math.round(rendimentoDe(i, pp.id) * 1000)} g${typeof i.custo === "number" ? ` (${R(custoPronto(i, pp.id))})` : ""}`).join(" · ")}` : ""}
+                      {typeof i.custo === "number" && rendimentoDe(i) !== 1 ? ` · pronto ${R(custoPronto(i))} (${textoRende(rendimentoDe(i))})` : ""}{(i.preparos || []).length ? ` · ${(i.preparos || []).map((pp) => `${pp.nome} ${Math.round(rendimentoDe(i, pp.id) * 1000)} g${typeof i.custo === "number" ? ` (${R(custoPronto(i, pp.id))})` : ""}`).join(" · ")}` : ""}
                       {min > 0 ? ` · mínimo ${mostrarQtd(min, i.unidade)}` : ""}
                       {typeof i.custo === "number" && q > 0 ? ` · vale ${R(q * i.custo)}` : ""}
                     </small>
