@@ -95,7 +95,9 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     const preco = lerValor(f.preco);
     const quantidade = Math.max(0, num(f.quantidade) || 0);
     const minimo = Math.max(0, num(f.minimo) || 0);
-    const sobra = num(f.sobra);
+    // "70" ou "70%" pensando em porcentagem: vale como 700 g de cada 1 kg.
+    const sobraBruta = num(String(f.sobra).replace("%", ""));
+    const sobra = sobraBruta > 0 && (sobraBruta < 150 || /%/.test(f.sobra)) ? Math.min(1000, sobraBruta * 10) : sobraBruta;
     if (f.unidade !== "un" && f.sobra.trim() && !(sobra > 0 && sobra <= 1000)) return setErro(`Quanto sobra de 1 ${u.nomeLongo}: escreva entre 1 e 1000 ${u.sub}.`);
     const rendimento = f.unidade !== "un" && sobra > 0 && sobra < 1000 ? Math.round((sobra / 1000) * 1000) / 1000 : null;
     setSalvando(true);
@@ -187,6 +189,11 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
               <input id="ni-preco" inputMode="decimal" placeholder="0,00" value={f.preco} onChange={(e) => setF({ ...f, preco: e.target.value })} />
               <span>por {nomeUn}</span>
             </div>
+            {f.unidade !== "un" && lerValor(f.preco) > 0 && (
+              <small className="ni-grama">
+                1 {f.unidade === "kg" ? "kg" : "litro"} por R$ {lerValor(f.preco).toFixed(2).replace(".", ",")} → o {f.unidade === "kg" ? "grama" : "ml"} sai R$ {(lerValor(f.preco) / 1000).toFixed(3).replace(".", ",")} (100 {f.unidade === "kg" ? "g" : "ml"} = R$ {(lerValor(f.preco) / 10).toFixed(2).replace(".", ",")}). Comprou mais de 1 {f.unidade === "kg" ? "kg" : "litro"}? Use "Comprou em fardo" abaixo.
+              </small>
+            )}
             {pacote ? (
               <div className="ni-pacote">
                 <strong>Comprei em fardo, saco ou caixa:</strong>
@@ -231,7 +238,8 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                     {u.sub} prontos
                   </span>
                   {(() => {
-                    const s = num(f.sobra);
+                    const sb = num(String(f.sobra).replace("%", ""));
+                    const s = sb > 0 && (sb < 150 || /%/.test(f.sobra)) ? Math.min(1000, sb * 10) : sb;
                     const p = lerValor(f.preco);
                     if (!(s > 0 && s < 1000)) return null;
                     return (
@@ -849,7 +857,7 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
     .map((it) => {
       const ins = todos[it.insumoId];
       const un = custoPronto(ins);
-      return { nome: ins?.nome || "Ingrediente", qtd: Number(it.qtd || 0), unidade: ins?.unidade, un, valor: un === null ? null : Math.round(Number(it.qtd || 0) * un * 100) / 100 };
+      return { nome: ins?.nome || "Ingrediente", qtd: Number(it.qtd || 0), unidade: ins?.unidade, un, rende: rendimentoDe(ins), cru: ins?.custo ?? null, valor: un === null ? null : Math.round(Number(it.qtd || 0) * un * 100) / 100 };
     })
     .sort((a, b) => (b.valor ?? 0) - (a.valor ?? 0));
   if (!itens.length) return null;
@@ -871,7 +879,13 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
         {itens.map((it, k) => (
           <li key={k}>
             <span>
-              {it.nome} <small>{mostrarQtd(it.qtd, it.unidade)}{it.un !== null ? ` × ${R(it.un)}/${nomeU(it.unidade)}` : ""}</small>
+              {it.nome}{" "}
+              <small>
+                {mostrarQtd(it.qtd, it.unidade)}
+                {it.un !== null ? ` × ${R(it.un)}/${nomeU(it.unidade)}` : ""}
+                {it.un !== null && (it.unidade === "kg" || it.unidade === "L") ? ` (o ${it.unidade === "kg" ? "grama" : "ml"} sai R$ ${(it.un / 1000).toFixed(3).replace(".", ",")})` : ""}
+                {it.rende < 1 ? ` · pronto: rende ${Math.round(it.rende * 100)}% (cru ${R(it.cru)}/${nomeU(it.unidade)})` : ""}
+              </small>
             </span>
             <b>{it.valor === null ? "sem preço" : R(it.valor)}</b>
           </li>

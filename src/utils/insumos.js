@@ -55,6 +55,9 @@ export const paraFicha = (qtd, unidade) => r3(Number(qtd || 0) * unidadeDe(unida
  */
 export const rendimentoDe = (ins) => {
   const r = Number(ins?.rendimento);
+  // Menos de 150 g prontos de 1 kg não acontece com comida: foi a porcentagem no campo dos gramas
+  // ("70" pensando em 70%). Vale como 700 g.
+  if (r > 0 && r < 0.15) return Math.min(1, Math.round(r * 10 * 1000) / 1000);
   return r > 0 && r < 1 ? r : 1;
 };
 /** Preço de 1 unidade do ingrediente já pronto (o cru ÷ o rendimento); null sem preço. */
