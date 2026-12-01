@@ -357,7 +357,7 @@ function LinhasFicha({ linhas, muda, todos, lista, novo, extra = null, vazio, pr
               {ins && q > 0 && (
                 <small className="ficha-estoque">
                   {Number(ins.quantidade || 0) > 0
-                    ? `Estoque ${mostrarQtd(ins.quantidade, ins.unidade)} → dá para ${Math.floor(Number(ins.quantidade) / daFicha(l.qtd, ins.unidade) + 1e-9)}`
+                    ? `Estoque ${mostrarQtd(ins.quantidade, ins.unidade)} → dá para ${Math.floor((Number(ins.quantidade) * rendimentoDe(ins, l.preparo)) / daFicha(l.qtd, ins.unidade) + 1e-9)}`
                     : "Sem estoque registrado"}
                 </small>
               )}
