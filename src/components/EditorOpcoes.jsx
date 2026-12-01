@@ -14,9 +14,19 @@ const numero = (t) => {
 /**
  * A 1ª escolha de uma opção só (tamanho, Normal/Artesanal) recebe o PREÇO FINAL de cada opção (6 sabores R$ 13,
  * 10 sabores R$ 16): o preço do produto vira o menor deles e o banco guarda a diferença, como sempre.
- * No prato a escolha não tem preço (-1). As outras escolhas continuam com "+ R$".
+ * No prato, só a escolha de tamanho (Marmita P/M, Pequeno/Grande) tem o preço final; as outras continuam com "+ R$".
  */
-export const indicePrecoCheio = (tipo, escolhas) => (tipo === "prato" ? -1 : (escolhas || []).findIndex((g) => !(Number(g.max) > 1) && !g.maxDe && !g.livre));
+const nomeDaOpcao = (o) => (typeof o === "string" ? o : o?.nome || "");
+/** Escolha que é o tamanho do prato (Marmita P/M, Pequeno/Grande, 500 g): no prato, ela tem o preço final de cada opção. */
+const pareceTamanho = (g) =>
+  /tamanh|por[cç][aã]o|peso|marmit|quentinh/i.test(g?.nome || "") ||
+  (g?.opcoes || []).some((o) => /marmit|quentinh|pequen|m[eé]di[oa]\b|grande|fam[ií]lia|^\s*[PMG]\s*$|\d+\s*(ml|l|g|kg)\b/i.test(nomeDaOpcao(o)));
+export const indicePrecoCheio = (tipo, escolhas) => {
+  const deUma = (g) => !(Number(g.max) > 1) && !g.maxDe && !g.livre;
+  // No prato, só o tamanho (Marmita P, M, Local) leva o preço final; feijão, arroz e salada não mudam o preço.
+  if (tipo === "prato") return (escolhas || []).findIndex((g) => deUma(g) && pareceTamanho(g));
+  return (escolhas || []).findIndex(deUma);
+};
 /**
  * A escolha de tamanho (de uma opção só, com 2 ou mais opções) que diz quantos recheios o cliente escolhe:
  * 6 sabores → 6, açaí 300 ml → 3, tapioca grande → 4 (o dono põe o número de cada tamanho).
@@ -184,7 +194,7 @@ export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = fals
       {tipo !== "simples" && (
         <div className="eo-bloco">
           <span className="eo-rotulo">{tipo === "sabor" ? "Sabores" : "O cliente escolhe"}</span>
-          <p className="eo-dica">{tipo === "lanche" ? "Ex.: Normal ou Artesanal (+ R$ 4,00), a carne, até 2 patês." : tipo === "recheio" ? "Ex.: o tipo (arroz branco ou integral), o tamanho (6 sabores, 10 sabores) ou o recheio." : tipo === "sabor" ? "Se um sabor custar mais, ponha quanto a mais." : "Ex.: o feijão (Carioca, Preto)."} {tipo === "prato" ? "No prato a escolha normalmente não muda o preço (deixe o + R$ vazio). Tamanho com preço (Pequeno, Médio, Grande)? Ponha quanto custa a mais em cada um. Porção a mais de arroz ou feijão vai em Adicionais com preço (ou como acompanhamento)." : "Na 1ª escolha ponha o preço de cada opção (ex.: 6 sabores R$ 13, 10 sabores R$ 16); nas outras, só quanto custa a mais."}</p>
+          <p className="eo-dica">{tipo === "lanche" ? "Ex.: Normal ou Artesanal (+ R$ 4,00), a carne, até 2 patês." : tipo === "recheio" ? "Ex.: o tipo (arroz branco ou integral), o tamanho (6 sabores, 10 sabores) ou o recheio." : tipo === "sabor" ? "Se um sabor custar mais, ponha quanto a mais." : "Ex.: o feijão (Carioca, Preto)."} {tipo === "prato" ? "No prato a escolha normalmente não muda o preço (deixe o + R$ vazio). Tamanho (Marmita P, Marmita M, Pequeno, Grande)? Ponha o preço final de cada um (ex.: Marmita P R$ 16, Marmita M R$ 18). Porção a mais de arroz ou feijão vai em Adicionais com preço (ou como acompanhamento)." : "Na 1ª escolha ponha o preço de cada opção (ex.: 6 sabores R$ 13, 10 sabores R$ 16); nas outras, só quanto custa a mais."}</p>
           {ed.escolhas.map((g, i) => (
             <div key={i} className="eo-grupo">
               <div className="eo-linha">
@@ -209,7 +219,7 @@ export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = fals
               {(() => {
                 const ic = indicePrecoCheio(tipo, ed.escolhas);
                 const conta = ed.escolhas.find((x) => x.maxDe && x.maxDe === g.nome);
-                return tipo !== "prato" && (i === ic || conta) ? (
+                return i === ic || conta ? (
                   <div className="eo-cabeca">
                     <span>Opção</span>
                     {i === ic && <span>Preço</span>}
@@ -220,7 +230,7 @@ export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = fals
               {g.opcoes.map((o, j) => (
                 <div key={j} className="eo-linha eo-opcao">
                   <input value={o.nome} onChange={(e) => opcao(i, j, { nome: e.target.value })} placeholder={DICA_OPCAO[tipo] || "Opção"} aria-label={`Opção ${j + 1} de ${g.nome || "escolha"}`} />
-                  {tipo !== "prato" && i === indicePrecoCheio(tipo, ed.escolhas) && (
+                  {i === indicePrecoCheio(tipo, ed.escolhas) && (
                     <>
                       <span className="eo-reais">R$</span>
                       <input className="eo-preco" inputMode="decimal" value={o.mais} onChange={(e) => opcao(i, j, { mais: e.target.value })} placeholder="preço" aria-label={`Preço de ${o.nome || `opção ${j + 1}`}`} />
