@@ -342,3 +342,26 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .ni-preparo-add option { color: var(--text); background: var(--card, #fff); }
 .ni-preparo-conta { display: grid; gap: 4px; margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: var(--bg, #f3f4f6); font-size: 13px; color: var(--muted); }
 .ni-preparo-conta b { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--text); font-size: 14px; }
+/* Preparos */
+.pr-explica { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.pr-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pr-card { width: 100%; display: grid; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font: inherit; cursor: pointer; }
+.pr-card:hover { border-color: var(--green, #16a34a); }
+.pr-nome { font-weight: 800; font-size: 15.5px; }
+.pr-card small { color: var(--muted); font-size: 13px; }
+.pr-preco { font-weight: 700; font-size: 14px; color: var(--green, #16a34a); }
+.pr-ed { display: grid; gap: 12px; max-height: 92vh; overflow-y: auto; }
+.pr-campo { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.pr-campo input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font-size: 15px; font-weight: 600; }
+.pr-bloco { display: grid; gap: 6px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.pr-sub { font-size: 13.5px; font-weight: 800; color: var(--text); }
+.pr-linha { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
+.pr-linha input { width: 72px; flex: none; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font-size: 15px; font-weight: 700; text-align: right; }
+.pr-linha small { min-width: 58px; margin-left: auto; text-align: right; color: var(--muted); font-size: 12.5px; }
+.pr-item-nome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-escolher { flex: 1 1 auto; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-dica { color: var(--muted); font-size: 12.5px; }
+.pr-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--text); }
+.pr-check input { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--green, #16a34a); }
+.pr-botoes { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.pr-tirar { margin-right: auto; background: none; border: 0; color: var(--red, #dc2626); font: inherit; font-weight: 700; cursor: pointer; }

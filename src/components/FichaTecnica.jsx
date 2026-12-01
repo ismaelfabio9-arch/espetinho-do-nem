@@ -89,6 +89,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
       id: p.id,
       nome: p.nome,
       sobra: String(Math.round(rendimentoDe(editar, p.id) * 1000)),
+      base: Number(p.base) > 0 ? Number(p.base) : null,
       itens: (p.itens || []).map((it) => ({ insumoId: it.insumoId, qtd: String(paraFicha(it.qtd, porIdIns[it.insumoId]?.unidade)).replace(".", ",") })),
     }))
   );
@@ -132,7 +133,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
       if (!(g > 0 && g <= MAX_SOBRA)) return setErro(`${n}: de 1 ${u.nomeLongo}, quantos ${u.sub} sobram prontos? (entre 1 e ${MAX_SOBRA})`);
       const itens = (p.itens || []).filter((it) => it.insumoId && num(it.qtd) > 0).map((it) => ({ insumoId: it.insumoId, qtd: daFicha(it.qtd, porIdIns[it.insumoId]?.unidade) }));
       const custoItens = Math.round(itens.reduce((t, it) => t + (typeof porIdIns[it.insumoId]?.custo === "number" ? it.qtd * porIdIns[it.insumoId].custo : 0), 0) * 100) / 100;
-      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(itens.length ? { itens, custoItens } : {}) });
+      listaPreparos.push({ id: p.id || sem(n).replace(/[^a-z0-9]+/g, "-") || `p${listaPreparos.length}`, nome: n.slice(0, 30), rende: Math.round((g / 1000) * 1000) / 1000, ...(p.base ? { base: p.base, pronto: Math.round(p.base * g) / 1000 } : {}), ...(itens.length ? { itens, custoItens } : {}) });
     }
     setSalvando(true);
     setErro("");
@@ -1062,7 +1063,7 @@ function DetalheConta({ ficha, todos, opcao, opcoes = [], conta, salvo }) {
 
 
 /** Janela para escolher um ingrediente (no visual do sistema, com busca): os do prato primeiro, depois todos. */
-function EscolherIngrediente({ titulo, doPrato = [], lista = [], escolher, novo, fechar }) {
+export function EscolherIngrediente({ titulo, doPrato = [], lista = [], escolher, novo, fechar }) {
   const [busca, setBusca] = useState("");
   const q = sem(busca);
   const filtra = (l) => (q ? l.filter((i) => sem(i.nome).includes(q)) : l);
