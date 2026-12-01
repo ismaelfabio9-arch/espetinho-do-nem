@@ -76,7 +76,8 @@ const NOVA_CATEGORIA = "__nova__";
 function Produtos() {
   // Planos Completo e Premium: ingredientes (ficha técnica), custo e preço certo dentro do produto.
   const souDono = useSouDono();
-  const financasLigado = useRecurso("custos") && souDono;
+  const custosLigado = useRecurso("custos");
+  const financasLigado = custosLigado && souDono;
   // Fotos dos produtos: planos Completo e Premium.
   const fotosLigado = useRecurso("fotos");
   const fotos = useFotos(fotosLigado);
@@ -1071,6 +1072,12 @@ function Produtos() {
                   <span className="eo-rotulo">🧮 Ingredientes</span>
                   <p className="eo-dica">O que vai em 1 {produto.nome || "unidade"} e quanto de cada (arroz, feijão, frango…). Soma o custo; o preço de cada ingrediente fica na aba Ingredientes. Produto comprado pronto (refrigerante) não precisa.</p>
                   <FichaDoProduto key={produto.id} produto={produto} precoAtual={ficha.preco} onNomes={setNomesIngredientes} grupos={gruposDaFicha(ficha)} />
+                </div>
+              )}
+              {!financasLigado && custosLigado && (
+                <div className="prod-ficha-ingred prod-ficha-custo">
+                  <span className="eo-rotulo">🧮 Ingredientes</span>
+                  <p className="eo-dica">Os ingredientes, as gramas de cada marmita e o custo só aparecem para o dono da loja. Saia e entre com a conta do dono para ver e mexer.</p>
                 </div>
               )}
               {ficha.erro && <p className="prod-ficha-erro">{ficha.erro}</p>}
