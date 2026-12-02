@@ -55,10 +55,13 @@ function Config() {
   const [modalEncerrarDia, setModalEncerrarDia] = useState(false);
   // Loja com "resumo-no-fechamento" (Chef Baguette): o resumo do dia aparece ao encerrar o dia.
   const resumoNoFechamento = useRecurso("resumo-no-fechamento");
+  const dinheiroCompleto = useRecurso("dinheiro-completo");
   // Loja com "valores-so-dono": o resumo não aparece no aparelho da loja; o dono vê e imprime no Painel do Dono.
   const valoresSoDono = useRecurso("valores-so-dono");
+  // Nessa loja a equipe também encerra o dia (sem ver valor nenhum); o fechamento fica no Painel do Dono.
+  const equipeEncerra = valoresSoDono && !souDono && !dinheiroCompleto;
+  const podeEncerrar = souDono || equipeEncerra;
   // Kit Burger: fechamento do dia com tudo (gaveta, dona tirou, comida, o que acabou) e com ou sem impressão.
-  const dinheiroCompleto = useRecurso("dinheiro-completo");
   const [pedirSenha, janelaSenha] = useComSenha();
   // Veio do Dinheiro → Hoje ("Fechar o caixa e encerrar o dia"): abre o fechamento direto.
   const [params, setParams] = useSearchParams();
@@ -456,7 +459,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
         </label>
       </div>
 
-      {souDono && (
+      {podeEncerrar && (
       <div className="config-card">
         <div className="config-icon">📊</div>
         <div style={{ flex: 1 }}>
@@ -464,7 +467,9 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
           <p>
             {encerrando
               ? "Encerrando... aguarde."
-              : "Gerar relatório, salvar histórico e zerar estoque."}
+              : equipeEncerra
+                ? "Fecha as mesas e encerra o dia. O resumo vai para o dono."
+                : "Gerar relatório, salvar histórico e zerar estoque."}
           </p>
         </div>
 
@@ -475,7 +480,8 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
             disabled={encerrando}
             onChange={(e) => {
               if (e.target.checked) {
-                pedirSenha(() => setModalEncerrarDia(true));
+                if (equipeEncerra) setModalEncerrarDia(true);
+                else pedirSenha(() => setModalEncerrarDia(true));
               }
             }}
           />
@@ -491,7 +497,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
         <FechamentoDia encerrando={encerrando} onCancelar={() => setModalEncerrarDia(false)} onConfirmar={(dados) => confirmarEncerrarDia(dados)} />
       )}
 
-      {modalEncerrarDia && souDono && !dinheiroCompleto && (
+      {modalEncerrarDia && podeEncerrar && !dinheiroCompleto && (
         <div className="modal-fechar-dia">
           <div className="modal-fechar-dia-card">
             <div className="modal-fechar-dia-icone">⚠️</div>
@@ -507,7 +513,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
 
             <strong>Essa ação não pode ser desfeita.</strong>
 
-            {caixaAberto && (
+            {caixaAberto && !equipeEncerra && (
               <p className="modal-caixa-aviso">
                 O caixa ainda está aberto. O certo é <Link to="/caixa">fechar o caixa</Link> (contar o dinheiro da gaveta) antes de encerrar o dia.
               </p>
