@@ -162,11 +162,12 @@ export function gerarResumoDiaHTML(r, config) {
   const linha = (a, b, cls = "") => `<div class="linha-item ${cls}"><span>${escapeHtml(a)}</span><span>${escapeHtml(b)}</span></div>`;
   return `
     ${cabecalho(config)}
-    <div class="linha-central negrito grande">RESUMO DO DIA</div>
+    <div class="linha-central negrito grande">${escapeHtml(r.titulo || "RESUMO DO DIA")}</div>
     <div class="linha-central pequeno">${escapeHtml(r.data)}${r.de ? ` · ${escapeHtml(r.de)} às ${escapeHtml(r.ate)}` : ""}</div>
     <div class="separador"></div>
     <div class="linha-central pequeno">TOTAL VENDIDO</div>
     <div class="linha-central negrito grande">R$ ${formatarMoeda(r.total)}</div>
+    ${r.lojas && r.lojas.length ? `<div class="separador"></div><div class="linha-central negrito">POR LOJA</div>${r.lojas.map((l) => linha(`${l.nome} (${l.pedidos})`, `R$ ${formatarMoeda(l.total)}`)).join("")}` : ""}
     <div class="separador"></div>
     ${linha("Pedidos", String(r.pedidos))}
     ${linha("Itens vendidos", String(r.itens))}

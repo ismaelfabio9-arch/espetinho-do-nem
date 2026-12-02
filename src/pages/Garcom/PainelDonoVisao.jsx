@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import "../../styles/Garcom/PainelDonoVisao.css";
 import PainelDonoRegistro from "./PainelDonoRegistro";
 import PainelDonoLojas from "./PainelDonoLojas";
+import PainelDonoFechamento from "./PainelDonoFechamento";
 import { TIPOS_VENDA, nomeProduto, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 
 /** 66.633,71 (com o ponto do milhar). */
@@ -156,6 +157,8 @@ export default function PainelDonoVisao({ lojas, periodo, setPeriodo, email, atu
           <button type="button" className="sair" onClick={onSair}>Sair</button>
         </div>
       </header>
+
+      <PainelDonoFechamento lojas={lojas} />
 
       <div className="pd-periodos no-print" role="tablist" aria-label="Período">
         {PERIODOS.map((x) => (

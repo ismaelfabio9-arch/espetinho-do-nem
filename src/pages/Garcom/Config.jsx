@@ -55,6 +55,8 @@ function Config() {
   const [modalEncerrarDia, setModalEncerrarDia] = useState(false);
   // Loja com "resumo-no-fechamento" (Chef Baguette): o resumo do dia aparece ao encerrar o dia.
   const resumoNoFechamento = useRecurso("resumo-no-fechamento");
+  // Loja com "valores-so-dono": o resumo não aparece no aparelho da loja; o dono vê e imprime no Painel do Dono.
+  const valoresSoDono = useRecurso("valores-so-dono");
   // Kit Burger: fechamento do dia com tudo (gaveta, dona tirou, comida, o que acabou) e com ou sem impressão.
   const dinheiroCompleto = useRecurso("dinheiro-completo");
   const [pedirSenha, janelaSenha] = useComSenha();
@@ -294,9 +296,9 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
 
       const resumo = { ...calcularResumoDia(vendasDia), fechadasNoEncerramento: fechadas };
       registrar({ area: "dinheiro", acao: "Encerrou o dia", texto: `Total do dia R$ ${resumo.total.toFixed(2).replace(".", ",")} em ${resumo.pedidos} pedidos`, valor: resumo.total, detalhes: resumo.formas.map((f) => `${f.forma}: R$ ${f.valor.toFixed(2).replace(".", ",")}`) });
-      mostrarMensagem("Dia encerrado.");
+      mostrarMensagem(valoresSoDono ? "Dia encerrado. O fechamento fica no Painel do Dono." : "Dia encerrado.");
       setModalEncerrarDia(false);
-      if (resumoNoFechamento) setResumoDia(resumo);
+      if (resumoNoFechamento && !valoresSoDono) setResumoDia(resumo);
     } catch (erro) {
       console.error("Erro ao encerrar dia:", erro);
       mostrarMensagem("Erro ao encerrar o dia.");
