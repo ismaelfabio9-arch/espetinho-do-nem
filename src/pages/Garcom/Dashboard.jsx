@@ -95,6 +95,10 @@ function Dashboard() {
   const valor = (v) => (ocultar ? "R$ ••••" : `R$ ${formatarMoeda(v)}`);
   // Loja com "resumo-no-fechamento": o painel não mostra valores (o resumo aparece ao encerrar o dia).
   const resumoNoFechamento = useRecurso("resumo-no-fechamento");
+  // Loja com "valores-so-dono": a equipe não vê o total do dia nem o valor das mesas; o dono vê.
+  const valoresSoDono = useRecurso("valores-so-dono");
+  const semValores = resumoNoFechamento || (valoresSoDono && !souDono);
+  const equipeSemValores = valoresSoDono && !souDono;
 
   useEffect(() => {
     const pedidosRef = query(collection(db, ...L(), "pedidos"), orderBy("salvoEm", "desc"));
@@ -569,7 +573,7 @@ function Dashboard() {
             </Link>
 
             <span className="menu-secao">Áreas</span>
-{!dinheiroCompleto && (
+{!dinheiroCompleto && !equipeSemValores && (
             <Link to="/vendas" onClick={() => setMenuAberto(false)}>
               💵
               <span>Vendas <small>caixa, histórico, relatório</small></span>
@@ -581,7 +585,7 @@ function Dashboard() {
               <span>Cardápio e estoque <small>produtos, hoje, estoque, preço</small></span>
             </Link>
 
-            {(financasLigado || dinheiroCompleto) && (
+            {(financasLigado || dinheiroCompleto) && !equipeSemValores && (
               <Link to="/dinheiro" onClick={() => setMenuAberto(false)}>
                 💰
                 <span>Dinheiro <small>{dinheiroCompleto ? "hoje, caixa, pedidos, relatório" : "lucro, despesas e compras"}</small></span>
@@ -591,7 +595,7 @@ function Dashboard() {
             {caixaLigado && (
               <>
                 <span className="menu-secao">Rápido</span>
-                <Link to="/dinheiro?aba=hoje&acao=sangria" onClick={() => setMenuAberto(false)}>Sangria</Link>
+                {!equipeSemValores && <Link to="/dinheiro?aba=hoje&acao=sangria" onClick={() => setMenuAberto(false)}>Sangria</Link>}
                 <Link to="/dinheiro?aba=hoje&acao=perda" onClick={() => setMenuAberto(false)}>Saída de alimento</Link>
                 <Link to="/dinheiro?aba=hoje&acao=acabou" onClick={() => setMenuAberto(false)}>Acabou</Link>
               </>
@@ -627,7 +631,7 @@ function Dashboard() {
       <AvisoCaixa />
       <AvisoImpressoraBt />
 
-      {!resumoNoFechamento && (
+      {!semValores && (
       <section className="summary-ref">
         <div className="summary-main-ref">
           <div className="icon-circle-ref green">
@@ -756,7 +760,7 @@ function Dashboard() {
                 )}
               </div>
 
-              <strong className={resumoNoFechamento && mesa.status !== "livre" ? "mesa-aberta-txt" : undefined}>{resumoNoFechamento ? (mesa.status === "livre" ? "Livre" : "Aberta") : valor(mesa.total)}</strong>
+              <strong className={semValores && mesa.status !== "livre" ? "mesa-aberta-txt" : undefined}>{semValores ? (mesa.status === "livre" ? "Livre" : "Aberta") : valor(mesa.total)}</strong>
               <small>{mesa.totalItens} itens</small>
             </article>
           );
