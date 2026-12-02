@@ -98,6 +98,7 @@ function Viagem({ modo = "balcao", topo = null }) {
           preco: Number(produto.preco || 0),
           ordem: produto.ordem,
           montagem: produto.montagem || null,
+          ...(produto.porKg ? { porKg: true } : {}),
           tipo: produto.tipo || null,
         });
 
