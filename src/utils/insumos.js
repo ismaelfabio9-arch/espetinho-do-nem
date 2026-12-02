@@ -22,7 +22,7 @@
 import { addDoc, collection, doc, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
-import { nomeProduto, qtdItem } from "./tipoVenda";
+import { nomeProduto, qtdConsumo, qtdItem } from "./tipoVenda";
 import { registrar } from "./registro";
 import { textoDoItem } from "./montagem";
 
@@ -261,7 +261,7 @@ export function consumoDetalhado(itens, fichas) {
   const out = [];
   (itens || []).forEach((item) => {
     const usados = itensDaVenda(fichas[item.produtoId], item);
-    const q = qtdItem(item);
+    const q = qtdConsumo(item);
     usados.forEach((it) => {
       if (it.insumoId && Number(it.qtd) > 0) out.push({ insumoId: it.insumoId, qtd: r6(Number(it.qtd) * q), preparo: it.preparo || null });
     });
@@ -275,7 +275,7 @@ export function consumoDosItens(itens, fichas) {
     const ficha = fichas[item.produtoId];
     const usados = itensDaVenda(ficha, item);
     if (!usados.length) return;
-    const q = qtdItem(item);
+    const q = qtdConsumo(item);
     usados.forEach((it) => {
       if (!it.insumoId || !(Number(it.qtd) > 0)) return;
       out[it.insumoId] = r3((out[it.insumoId] || 0) + Number(it.qtd) * q);

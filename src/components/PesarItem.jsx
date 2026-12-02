@@ -1,0 +1,73 @@
+/**
+ * Self-service (vendido por quilo): pergunta quanto pesou e calcula o valor.
+ * Aceita "1,14" (kg) ou "1140" (gramas: acima de 20 vira gramas).
+ */
+import { useState } from "react";
+import "../styles/PesarItem.css";
+
+const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** "1,14" → 1.14 kg; "1140" ou "1140 g" → 1.14 kg. */
+export function lerPeso(txt) {
+  const t = String(txt || "").trim().toLowerCase();
+  const n = Number(t.replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
+  if (!(n > 0)) return 0;
+  const gramas = /g\b/.test(t) && !/kg/.test(t);
+  return Math.round((gramas || n > 20 ? n / 1000 : n) * 1000) / 1000;
+}
+export const textoKg = (kg) => `${kg.toFixed(3).replace(".", ",")} kg`;
+
+/** Linha do pedido de um item pesado: nome com o peso (pesos iguais somam na mesma linha). */
+export function linhaPesada(item, kg) {
+  const valor = Math.round(Number(item.preco || 0) * kg * 100) / 100;
+  return { produtoId: item.id, nome: `${item.nome} · ${textoKg(kg)}`, nomeBase: item.nome, preco: valor, qtd: 1, pesoKg: kg, precoKg: Number(item.preco || 0) };
+}
+
+export default function PesarItem({ item, onConfirmar, onFechar }) {
+  const [peso, setPeso] = useState("");
+  const kg = lerPeso(peso);
+  const valor = Math.round(Number(item.preco || 0) * kg * 100) / 100;
+  const ok = kg > 0 && kg <= 50;
+  return (
+    <div className="pesar-fundo" role="dialog" aria-modal="true" aria-label={`Peso de ${item.nome}`} onClick={onFechar}>
+      <form
+        className="pesar-caixa"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) onConfirmar(kg);
+        }}
+      >
+        <div className="pesar-topo">
+          <div>
+            <h2>{item.nome}</h2>
+            <small>{brl(item.preco)} o quilo</small>
+          </div>
+          <button type="button" className="pesar-x" aria-label="Fechar" onClick={onFechar}>✕</button>
+        </div>
+        <label className="pesar-campo">
+          <span>Quanto pesou na balança?</span>
+          <div>
+            <input autoFocus inputMode="decimal" placeholder="0,000" value={peso} onChange={(e) => setPeso(e.target.value)} aria-label="Peso em quilos" />
+            <b>kg</b>
+          </div>
+          <small>Ex.: 1,14 para 1 quilo e 140 gramas. Também pode escrever em gramas: 450.</small>
+        </label>
+        <div className={`pesar-total${ok ? "" : " vazio"}`}>
+          {ok ? (
+            <>
+              <span>{textoKg(kg)} × {brl(item.preco)}</span>
+              <strong>{brl(valor)}</strong>
+            </>
+          ) : (
+            <span>{kg > 50 ? "Confira o peso." : "Digite o peso para ver o valor."}</span>
+          )}
+        </div>
+        <div className="pesar-botoes">
+          <button type="button" className="pesar-cancelar" onClick={onFechar}>Cancelar</button>
+          <button type="submit" className="pesar-ok" disabled={!ok}>Adicionar {ok ? brl(valor) : ""}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

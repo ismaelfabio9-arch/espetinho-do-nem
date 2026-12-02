@@ -19,6 +19,9 @@ export const nomeProduto = (item) => item.nomeBase || String(item.nome || "").sp
 
 export const qtdItem = (item) => Number(item.qtd || item.quantidade || 0);
 
+/** Quanto sai do estoque: no self-service (vendido por quilo) é o peso × a quantidade de linhas iguais. */
+export const qtdConsumo = (item) => qtdItem(item) * (Number(item.pesoKg) > 0 ? Number(item.pesoKg) : 1);
+
 /** Soma das vendas: pedidos, itens, faturamento, taxas de entrega e produtos. */
 export function resumir(vendas) {
   const produtos = {};

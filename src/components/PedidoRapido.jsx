@@ -78,7 +78,7 @@ export default function PedidoRapido({ categorias, contagem, onTocar, emoji, ind
                   <span className="rapido-txt">
                     <strong>{item.nome}</strong>
                     {(item.montagem?.vem || []).length > 0 && <span className="rapido-vem">{item.montagem.vem.join(", ")}</span>}
-                    {precos ? (
+                    {precos && !item.porKg ? (
                       <>
                         <span className="rapido-preco">a partir de R$ {moeda(Math.min(...precos.map((x) => x.preco)))}</span>
                         <span className="rapido-tams">
@@ -90,7 +90,7 @@ export default function PedidoRapido({ categorias, contagem, onTocar, emoji, ind
                         </span>
                       </>
                     ) : (
-                      <span className="rapido-preco">R$ {moeda(item.preco)}</span>
+                      <span className="rapido-preco">R$ {moeda(item.preco)}{item.porKg ? " o kg" : ""}</span>
                     )}
                     {!off && abreEscolha(item, montar) && <span className="rapido-montar">{{ prato: "montar", lanche: "montar", sabor: "sabor", recheio: "escolher" }[tipoDe(item)] || "escolher"} ›</span>}
                   </span>

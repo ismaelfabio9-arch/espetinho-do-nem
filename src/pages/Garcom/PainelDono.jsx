@@ -7,6 +7,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, query, where } from "../../firestore";
 import { authDono, dbDono, entrarDono, sairDono } from "../../donoAuth";
 import PainelDonoVisao from "./PainelDonoVisao";
+import SistemasDoDono from "./SistemasDoDono";
+import { getLoja } from "../../loja";
 import "../../styles/Garcom/PainelDono.css";
 
 export default function PainelDono() {
@@ -87,6 +89,8 @@ export default function PainelDono() {
       <div className="no-print">
         <button type="button" className="voltar" onClick={() => { fechar(); navigate("/config"); }}>← Voltar</button>
       </div>
+      {/* Os sistemas do dono (esta e as outras lojas, o Delivery…): abre direto, sem passar pelo site. */}
+      {user && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} />}
 
       {!user ? (
         <div className="dono-entrar">
