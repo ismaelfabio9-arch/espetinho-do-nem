@@ -133,7 +133,7 @@ function Viagem({ modo = "balcao", topo = null }) {
 
   function tocarItem(item) {
     // Self-service (por quilo): pergunta o peso antes.
-    if (item.porKg) return setPesando(item);
+    if (item.porKg && porQuilo) return setPesando(item);
     if (abreEscolha(item, montarLigado)) {
       if (linhasDoProduto(item.id).length) return setPerguntar(item);
       setEditando(null);
@@ -173,6 +173,7 @@ function Viagem({ modo = "balcao", topo = null }) {
   }
 
   const [pesando, setPesando] = useState(null); // produto vendido por quilo esperando o peso
+  const porQuilo = useRecurso("por-quilo");
   function adicionarPesado(item, kg) {
     const linha = linhaPesada(item, kg);
     setPedido((atual) => ({ ...atual, [linha.nome]: { ...linha, qtd: (atual[linha.nome]?.qtd || 0) + 1 } }));
