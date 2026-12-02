@@ -18,6 +18,8 @@ export default function PainelDono() {
   const [entrando, setEntrando] = useState(false);
   const [erro, setErro] = useState("");
   const [lojas, setLojas] = useState(null);
+  // Todas as lojas que esta conta acessa (dono ou da equipe), para trocar de loja.
+  const [acessos, setAcessos] = useState([]);
   const [periodo, setPeriodo] = useState("hoje");
   const [atualizadoEm, setAtualizadoEm] = useState("");
   const sistemasLigado = useRecurso("sistemas-dono");
@@ -27,6 +29,7 @@ export default function PainelDono() {
     sairDono();
     setUser(null);
     setLojas(null);
+    setAcessos([]);
   }, []);
 
   useEffect(() => onAuthStateChanged(authDono, (u) => setUser(u)), []);
@@ -48,8 +51,9 @@ export default function PainelDono() {
     try {
       const email = String(u.email || "").toLowerCase();
       const snap = await getDocs(query(collection(dbDono, "mesasLojas"), where("memberEmails", "array-contains", email)));
-      const minhas = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
+      const todas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setAcessos(todas.filter((l) => l.active !== false).map((l) => ({ id: l.id, nome: l.name || "Loja" })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+      const minhas = todas
         .filter((l) => String(l.ownerEmail || "").toLowerCase() === email && l.active === true)
         .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"));
       const comDados = await Promise.all(
@@ -94,11 +98,11 @@ export default function PainelDono() {
       {/* Os sistemas do dono (esta e as outras lojas, o Delivery…): abre direto, sem passar pelo site. */}
       {user && sistemasLigado && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} />}
       {/* Dono com 2 ou mais lojas: entra em qualquer uma daqui (o aparelho passa a abrir a loja escolhida). */}
-      {user && !sistemasLigado && lojas && lojas.length > 1 && (
+      {user && !sistemasLigado && acessos.length > 1 && (
         <section className="dono-sistemas no-print" aria-label="Trocar de loja">
           <h2>Trocar de loja</h2>
           <div className="dono-sistemas-lista">
-            {lojas.map((l) => {
+            {acessos.map((l) => {
               const aqui = l.id === getLoja();
               return (
                 <div key={l.id} className="dono-sistema mesas">
