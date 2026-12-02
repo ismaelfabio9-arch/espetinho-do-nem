@@ -88,7 +88,7 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
     <div className={emRelatorio ? "container rel-parte" : "container"}>
       {mensagem && <div className="toast">{mensagem}</div>}
 
-      {!emRelatorio && (
+      {!emRelatorio && !semValores && (
         <>
           <Link to="/config" className="voltar">
             ← Voltar
