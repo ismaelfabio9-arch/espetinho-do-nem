@@ -341,7 +341,8 @@ export function detalhesMontagem(m) {
 /** "2× Guisado de boi (Marmita M, Sem feijão, + Ovo)": o item como a dona lê no registro. */
 export function textoDoItem(i) {
   const det = detalhesMontagem(i?.montagem);
-  return `${Number(i?.qtd || i?.quantidade || 0)}× ${i?.nomeBase || i?.nome || ""}${det.length ? ` (${det.join(", ")})` : ""}`;
+  const kg = Number(i?.pesoKg) > 0 ? ` (${Number(i.pesoKg).toFixed(3).replace(".", ",")} kg)` : "";
+  return `${Number(i?.qtd || i?.quantidade || 0)}× ${i?.nomeBase || i?.nome || ""}${kg}${det.length ? ` (${det.join(", ")})` : ""}`;
 }
 
 /** Nome do prato e o que vem nele, um por linha: { nome: "Guisado de boi", detalhes: ["Marmita P", "Feijão preto"] }. */
@@ -349,5 +350,8 @@ export function partesDoItem(item) {
   const [nomeLido, ...doNome] = String(item?.nome || "").split(" — ");
   const det = detalhesMontagem(item?.montagem);
   const detalhes = (det.length ? det : doNome.join(" — ").split(/,\s*(?![^()]*\))/)).filter(Boolean).map((d) => d.charAt(0).toUpperCase() + d.slice(1));
+  // Self-service: o peso da balança e o preço do quilo aparecem embaixo do nome.
+  const kg = Number(item?.pesoKg);
+  if (kg > 0) return { nome: item?.nomeBase || nomeLido, detalhes: [`${kg.toFixed(3).replace(".", ",")} kg${Number(item?.precoKg) > 0 ? ` × R$ ${Number(item.precoKg).toFixed(2).replace(".", ",")} o kg` : ""}`] };
   return { nome: item?.nomeBase || nomeLido, detalhes };
 }
