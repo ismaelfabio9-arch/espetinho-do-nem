@@ -92,6 +92,9 @@ function Linha({ rotulo, valor, sub, tom }) {
   );
 }
 
+/** Loja sem nenhum custo cadastrado (plano Básico, sem Ingredientes): o "lucro" seria igual à venda. Não mostra. */
+const semCustos = (f) => Number(f.vendas) > 0 && !Number(f.custoProdutos) && Number(f.vendidoSemCusto) > 0;
+
 export default function PainelDonoLojas({ lojas, ini, fim, versao }) {
   const [extras, setExtras] = useState({});
   const [aberta, setAberta] = useState(lojas.length === 1 ? lojas[0]?.id : null);
@@ -125,8 +128,8 @@ export default function PainelDonoLojas({ lojas, ini, fim, versao }) {
             <button type="button" key={l.id} className="pdl-tr" role="row" onClick={() => setAberta(l.id)}>
               <span><i style={{ background: l.cor }} />{l.nome}</span>
               <span>R$ {moeda(r.f.vendas)}</span>
-              <span className={r.f.lucro < 0 ? "menos" : "mais"}>R$ {moeda(r.f.lucro)}</span>
-              <span>{r.f.margem === null || r.f.margem === undefined ? "—" : `${Math.round(r.f.margem)}%`}</span>
+              {semCustos(r.f) ? <span className="pdl-sem">sem custos</span> : <span className={r.f.lucro < 0 ? "menos" : "mais"}>R$ {moeda(r.f.lucro)}</span>}
+              <span>{semCustos(r.f) || r.f.margem === null || r.f.margem === undefined ? "—" : `${Math.round(r.f.margem)}%`}</span>
               <span>R$ {moeda(r.saidas.perdas)}</span>
               <span>{r.ativos.length}</span>
               <span className={r.insBaixo.length ? "alerta" : ""}>{r.insBaixo.length || "—"}</span>
@@ -135,8 +138,8 @@ export default function PainelDonoLojas({ lojas, ini, fim, versao }) {
           <div className="pdl-tr pdl-total" role="row">
             <span>Total</span>
             <span>R$ {moeda(soma((r) => r.f.vendas))}</span>
-            <span className={soma((r) => r.f.lucro) < 0 ? "menos" : "mais"}>R$ {moeda(soma((r) => r.f.lucro))}</span>
-            <span>{soma((r) => r.f.vendas) > 0 ? `${Math.round((soma((r) => r.f.lucro) / soma((r) => r.f.vendas)) * 100)}%` : "—"}</span>
+            {prontas.every(({ r }) => semCustos(r.f)) ? <span className="pdl-sem">sem custos</span> : <span className={soma((r) => r.f.lucro) < 0 ? "menos" : "mais"}>R$ {moeda(soma((r) => r.f.lucro))}</span>}
+            <span>{!prontas.every(({ r }) => semCustos(r.f)) && soma((r) => r.f.vendas) > 0 ? `${Math.round((soma((r) => r.f.lucro) / soma((r) => r.f.vendas)) * 100)}%` : "—"}</span>
             <span>R$ {moeda(soma((r) => r.saidas.perdas))}</span>
             <span>{soma((r) => r.ativos.length)}</span>
             <span>{soma((r) => r.insBaixo.length) || "—"}</span>
@@ -177,7 +180,7 @@ export default function PainelDonoLojas({ lojas, ini, fim, versao }) {
                       <Linha rotulo="Despesas fixas" valor={`− R$ ${moeda(r.f.fixas)}`} sub="aluguel, funcionários, contas" />
                       <Linha rotulo="Outras despesas" valor={`− R$ ${moeda(r.f.variaveis)}`} />
                       <Linha rotulo="Perdas de comida" valor={`− R$ ${moeda(r.saidas.perdas)}`} sub={r.saidas.porMotivo.filter((m) => m.grupo !== "saida").slice(0, 3).map((m) => `${m.nome} ${m.vezes}x`).join(", ") || ""} />
-                      <Linha rotulo="Lucro estimado" valor={`R$ ${moeda(r.f.lucro)}`} sub={[r.f.margem === null || r.f.margem === undefined ? "" : `margem de ${Math.round(r.f.margem)}%`, r.f.vendidoSemCusto > 0 ? `parcial: ${r.f.semCusto} produtos vendidos sem custo` : ""].filter(Boolean).join(" · ")} tom={r.f.lucro < 0 ? "menos forte" : "mais forte"} />
+                      <Linha rotulo="Lucro estimado" valor={semCustos(r.f) ? "sem custos" : `R$ ${moeda(r.f.lucro)}`} sub={[r.f.margem === null || r.f.margem === undefined ? "" : `margem de ${Math.round(r.f.margem)}%`, r.f.vendidoSemCusto > 0 ? `parcial: ${r.f.semCusto} produtos vendidos sem custo` : ""].filter(Boolean).join(" · ")} tom={r.f.lucro < 0 ? "menos forte" : "mais forte"} />
                       <Linha rotulo="Compras de mercadoria" valor={`R$ ${moeda(r.f.compras)}`} />
                       <Linha rotulo="Retiradas do dono" valor={`R$ ${moeda(r.f.retiradas)}`} />
                       <Linha rotulo="Saiu sem venda" valor={`R$ ${moeda(r.saidas.saidas)}`} sub="equipe, doação, cortesia, dono" />
