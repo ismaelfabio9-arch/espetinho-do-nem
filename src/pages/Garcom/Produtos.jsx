@@ -76,6 +76,7 @@ const NOVA_CATEGORIA = "__nova__";
 function Produtos() {
   // Planos Completo e Premium: ingredientes (ficha técnica), custo e preço certo dentro do produto.
   const souDono = useSouDono();
+  const porQuilo = useRecurso("por-quilo");
   const custosLigado = useRecurso("custos");
   const financasLigado = custosLigado && souDono;
   // Fotos dos produtos: planos Completo e Premium.
@@ -1037,6 +1038,7 @@ function Produtos() {
                 Nome
                 <input value={ficha.nome} placeholder={ficha.novo ? "Ex.: Coca-Cola lata, Prato do dia, Pastel" : undefined} autoFocus={ficha.novo} onChange={(e) => setFicha({ ...ficha, nome: e.target.value, erro: "" })} />
               </label>
+              {(porQuilo || ficha.porKg) && (
               <label className="prod-porkg">
                 <input type="checkbox" checked={!!ficha.porKg} onChange={(e) => setFicha({ ...ficha, porKg: e.target.checked, erro: "" })} />
                 <span>
@@ -1044,6 +1046,7 @@ function Produtos() {
                   <small>Açaí, sorvete, comida a quilo: no pedido o sistema pergunta quanto pesou (ex.: 1,14 kg) e calcula o valor.</small>
                 </span>
               </label>
+              )}
               <div className="prod-ficha-dupla">
                 <label>
                   {ficha.porKg ? "Preço do quilo (R$)" : "Preço (R$)"}

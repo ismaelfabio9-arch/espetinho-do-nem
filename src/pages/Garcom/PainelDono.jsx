@@ -9,6 +9,7 @@ import { authDono, dbDono, entrarDono, sairDono } from "../../donoAuth";
 import PainelDonoVisao from "./PainelDonoVisao";
 import SistemasDoDono from "./SistemasDoDono";
 import { getLoja } from "../../loja";
+import { useRecurso } from "../../recursos";
 import "../../styles/Garcom/PainelDono.css";
 
 export default function PainelDono() {
@@ -19,6 +20,7 @@ export default function PainelDono() {
   const [lojas, setLojas] = useState(null);
   const [periodo, setPeriodo] = useState("hoje");
   const [atualizadoEm, setAtualizadoEm] = useState("");
+  const sistemasLigado = useRecurso("sistemas-dono");
 
   // Sai do painel: encerra o login do dono (não fica salvo) e volta.
   const fechar = useCallback(() => {
@@ -90,7 +92,7 @@ export default function PainelDono() {
         <button type="button" className="voltar" onClick={() => { fechar(); navigate("/config"); }}>← Voltar</button>
       </div>
       {/* Os sistemas do dono (esta e as outras lojas, o Delivery…): abre direto, sem passar pelo site. */}
-      {user && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} />}
+      {user && sistemasLigado && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} />}
 
       {!user ? (
         <div className="dono-entrar">
