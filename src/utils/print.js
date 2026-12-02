@@ -328,7 +328,7 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm") {
   return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
 }
 
-function ehCelular() {
+export function ehCelular() {
   const ua = navigator.userAgent || "";
   return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
