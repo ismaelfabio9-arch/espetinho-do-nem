@@ -553,7 +553,8 @@ body .voltar-fixo:hover { border-color: var(--green) !important; }
 .pm-topo h2 { margin: 2px 0 0; font-size: 22px; color: var(--text) !important; }
 .pm-fechar { flex: none; width: 36px; height: 36px; border: none; border-radius: 999px; background: var(--card-2); color: var(--muted); font-size: 15px; cursor: pointer; }
 .pm-dica { margin: 0; font-size: 13px; color: var(--muted) !important; }
-.pm-lista { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.pm-lista { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; border: 1px solid var(--border); border-radius: 14px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pm-lista > * { flex-shrink: 0; }
 .pm-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--card-2); }
 .pm-linha + .pm-linha { border-top: 1px solid var(--border); }
 .pm-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
