@@ -44,6 +44,8 @@ export const RECURSOS = {
   // Pedido do Chef Baguette: produto vendido por quilo (self-service) e "Seus sistemas" no Painel do Dono.
   "por-quilo": false,
   "sistemas-dono": false,
+  // Pedido do Chef Baguette: a equipe não vê valores (total do dia, caixa, vendas, relatórios, dinheiro). Só o dono vê.
+  "valores-so-dono": false,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,
@@ -58,7 +60,7 @@ export const NIVEL_FUNCAO_PADRAO = {
   "montar-prato": "basico", "imprimir-cozinha": "basico", "mais-vendidos": "basico", registro: "basico",
   viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo",
   "qr-pedido": "premium", "chamar-garcom": "premium", "pedir-conta": "premium", "pedido-online": "premium", custos: "premium",
-  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", beta: "quem-pediu",
+  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", beta: "quem-pediu",
 };
 const RANK = { basico: 0, completo: 1, premium: 2, "quem-pediu": 9 };
 let cfgPlanos = null;

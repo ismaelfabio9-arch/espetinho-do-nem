@@ -37,10 +37,10 @@ export function Vendas() {
       icone="💵"
       padrao={caixa ? "caixa" : "hoje"}
       abas={[
-        { id: "caixa", nome: "Caixa", recurso: "financas", senha: true, tela: () => <Caixa /> },
-        { id: "hoje", nome: "Pedidos de hoje", tela: () => <HistoricoMesas /> },
-        { id: "dias", nome: "Dias anteriores", tela: () => <Historico /> },
-        { id: "relatorio", nome: "Relatório", recurso: "relatorios", senha: true, tela: () => (completo ? <RelatorioCompleto /> : <RelatorioGerencial />) },
+        { id: "caixa", nome: "Caixa", recurso: "financas", valores: true, senha: true, tela: () => <Caixa /> },
+        { id: "hoje", nome: "Pedidos de hoje", valores: true, tela: () => <HistoricoMesas /> },
+        { id: "dias", nome: "Dias anteriores", valores: true, tela: () => <Historico /> },
+        { id: "relatorio", nome: "Relatório", recurso: "relatorios", valores: true, senha: true, tela: () => (completo ? <RelatorioCompleto /> : <RelatorioGerencial />) },
         { id: "mexido", nome: "O que foi mexido", recurso: "registro", soDono: true, senha: true, tela: () => <Registro /> },
       ]}
     />
@@ -95,8 +95,8 @@ export function Dinheiro() {
         icone="💰"
         padrao="hoje"
         abas={[
-          { id: "hoje", antigos: ["lancamentos", "despesas"], nome: "Hoje", senha: !soEquipe, tela: () => <DinheiroHoje /> },
-          { id: "relatorio", antigos: ["lucro", "pedidos", "dias", "mexido"], nome: "Relatório", tela: () => <RelatorioArea /> },
+          { id: "hoje", antigos: ["lancamentos", "despesas"], nome: "Hoje", senha: !soEquipe, valores: !soEquipe, tela: () => <DinheiroHoje /> },
+          { id: "relatorio", antigos: ["lucro", "pedidos", "dias", "mexido"], nome: "Relatório", valores: true, tela: () => <RelatorioArea /> },
         ]}
       />
     );
@@ -106,7 +106,7 @@ export function Dinheiro() {
       icone="💰"
       padrao="hoje"
       abas={[
-        { id: "hoje", nome: "Hoje", recurso: "dinheiro-completo", tela: () => <DinheiroHoje /> },
+        { id: "hoje", nome: "Hoje", recurso: "dinheiro-completo", valores: true, tela: () => <DinheiroHoje /> },
         { id: "lucro", nome: "Lucro e caixa", recurso: "financas", soDono: true, senha: true, tela: () => <Financas abas={["resumo"]} titulo="Lucro e caixa" /> },
         { id: "despesas", nome: "Despesas e compras", recurso: "financas", soDono: true, senha: true, tela: () => <Financas abas={["lancamentos"]} titulo="Despesas e compras" /> },
       ]}
@@ -128,10 +128,10 @@ function RelatorioArea() {
       param="parte"
       padrao={antiga || "geral"}
       abas={[
-        { id: "geral", nome: "Geral", senha: true, tela: () => <RelatorioCompleto /> },
+        { id: "geral", nome: "Geral", valores: true, senha: true, tela: () => <RelatorioCompleto /> },
         { id: "lucro", nome: "Lucro por produto", soDono: true, senha: true, tela: () => <LucroPorProduto /> },
-        { id: "pedidos", nome: "Pedidos do dia", tela: () => <HistoricoMesas emRelatorio /> },
-        { id: "dias", nome: "Dias anteriores", tela: () => <Historico emRelatorio /> },
+        { id: "pedidos", nome: "Pedidos do dia", valores: true, tela: () => <HistoricoMesas emRelatorio /> },
+        { id: "dias", nome: "Dias anteriores", valores: true, tela: () => <Historico emRelatorio /> },
         ...(custos && souDono ? [{ id: "estoque", nome: "Estoque e perdas", senha: true, tela: () => <Insumos embutido semLista somente={["perdas", "historico"]} /> }] : []),
         { id: "mexido", nome: "O que foi mexido", recurso: "registro", soDono: true, senha: true, tela: () => <Registro emRelatorio /> },
       ]}
