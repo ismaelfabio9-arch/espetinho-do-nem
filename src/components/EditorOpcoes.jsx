@@ -59,7 +59,7 @@ export function opcoesParaEditar(produto) {
         max: Number(g.max) > 1 ? Number(g.max) : 1,
         ...(g.maxDe ? { maxDe: g.maxDe } : {}),
         ...(g.livre ? { livre: true } : {}),
-        opcoes: (g.opcoes || []).map((o) => ({ nome: o, mais: i === ic ? (temPreco ? moeda(base + (Number(g.precos?.[o]) || 0)) : "") : moeda(g.precos?.[o]), ...(contador ? { qtd: qtd(o) } : {}) })),
+        opcoes: (g.opcoes || []).map((o) => ({ nome: o, mais: i === ic ? (temPreco ? moeda(base + (Number(g.precos?.[o]) || 0)) : "") : moeda(g.precos?.[o]), ...(contador ? { qtd: qtd(o) } : {}), ...((g.kg || []).includes(o) ? { kg: true } : {}) })),
       };
     }),
     extras: (m.extras || []).map((e) => ({ nome: e.nome, preco: moeda(e.preco) })),
@@ -69,7 +69,7 @@ export function opcoesParaEditar(produto) {
 /** O preço do produto quando a escolha tem o preço de cada opção: o menor deles (null quando não tem). */
 export function precoPelasOpcoes(tipo, ed) {
   const g = ed.escolhas[indicePrecoCheio(tipo, ed.escolhas)];
-  const v = (g?.opcoes || []).filter((o) => String(o.nome || "").trim() && numero(o.mais) > 0).map((o) => numero(o.mais));
+  const v = (g?.opcoes || []).filter((o) => String(o.nome || "").trim() && numero(o.mais) > 0 && !o.kg).map((o) => numero(o.mais));
   return v.length ? Math.min(...v) : null;
 }
 
@@ -100,9 +100,12 @@ export function opcoesParaSalvar(tipo, ed) {
         const n = Math.round(numero(o.qtd)) || numeroDoNome(o.nome);
         if (limpa(o.nome) && n > 0) maxPor[limpa(o.nome)] = Math.min(20, n);
       });
+      // Self-service: opções vendidas por quilo (o preço é o do quilo; no pedido pergunta o peso).
+      const kg = i === ic ? [...new Set(g.opcoes.filter((o) => o.kg && limpa(o.nome)).map((o) => limpa(o.nome)))] : [];
       return {
         nome: limpa(g.nome),
         opcoes: opcoes.slice(0, g.maxDe ? 20 : 12),
+        ...(kg.length ? { kg } : {}),
         ...(Object.keys(precos).length ? { precos } : {}),
         ...(max > 1 ? { max } : {}),
         ...(g.maxDe && !(max > 1) && !g.livre ? { maxDe: limpa(g.maxDe), maxPor } : {}),
@@ -134,7 +137,7 @@ const EXEMPLO_GRUPO = { sabor: "Sabor", recheio: "Tamanho", lanche: "Hambúrguer
 const DICA_GRUPO = { sabor: "Ex.: Sabor", recheio: "Ex.: Tamanho, Recheio", lanche: "Ex.: Hambúrguer, Carne, Patê", prato: "Ex.: Feijão, Salada" };
 const DICA_OPCAO = { sabor: "Ex.: Morango", recheio: "Ex.: Grande", lanche: "Ex.: Artesanal", prato: "Ex.: Preto" };
 
-export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = false, ingredientes = [], precoBase = null }) {
+export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = false, ingredientes = [], precoBase = null, porQuilo = false }) {
   // Os ingredientes do produto que podem ser recheio (a massa não é).
   const recheios = [...new Set((ingredientes || []).filter((n) => n && !/massa/i.test(n)))];
   const [novoItem, setNovoItem] = useState("");
@@ -233,7 +236,8 @@ export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = fals
                   {i === indicePrecoCheio(tipo, ed.escolhas) && (
                     <>
                       <span className="eo-reais">R$</span>
-                      <input className="eo-preco" inputMode="decimal" value={o.mais} onChange={(e) => opcao(i, j, { mais: e.target.value })} placeholder="preço" aria-label={`Preço de ${o.nome || `opção ${j + 1}`}`} />
+                      <input className="eo-preco" inputMode="decimal" value={o.mais} onChange={(e) => opcao(i, j, { mais: e.target.value })} placeholder={o.kg ? "o kg" : "preço"} aria-label={o.kg ? `Preço do quilo de ${o.nome || "No quilo"}` : `Preço de ${o.nome || `opção ${j + 1}`}`} />
+                      {o.kg && <span className="eo-kg">o kg</span>}
                     </>
                   )}
                   {i !== indicePrecoCheio(tipo, ed.escolhas) && (tipo !== "prato" || g.opcoes.length > 1) && (
@@ -267,6 +271,9 @@ export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = fals
               })()}
               <div className="eo-acoes">
                 <button type="button" className="eo-mais" onClick={() => grupo(i, { opcoes: [...g.opcoes, { nome: "", mais: "" }] })}>+ Opção</button>
+                {porQuilo && i === indicePrecoCheio(tipo, ed.escolhas) && !g.opcoes.some((o) => o.kg) && (
+                  <button type="button" className="eo-mais eo-mais-kg" onClick={() => grupo(i, { opcoes: [...g.opcoes, { nome: "No quilo", mais: "", kg: true }] })}>+ No quilo (self-service)</button>
+                )}
                 {g.maxDe && recheios.length > 0 && (
                   <button type="button" className="eo-mais" onClick={() => grupo(i, { opcoes: recheios.map((n) => ({ nome: n, mais: "" })) })}>Usar os ingredientes do produto ({recheios.length})</button>
                 )}
