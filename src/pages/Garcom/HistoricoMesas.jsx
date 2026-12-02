@@ -18,7 +18,8 @@ import AbasTipo from "../../components/AbasTipo";
 import { TIPOS_VENDA, contarPorTipo, moeda, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 import { partesDoItem } from "../../utils/montagem";
 
-function HistoricoMesas({ emRelatorio = false }) {
+// semValores: funcionário da loja com "Equipe não vê valores": vê as mesas fechadas hoje (para restaurar), sem preço nenhum.
+function HistoricoMesas({ emRelatorio = false, semValores = false }) {
   const [historico, setHistorico] = useState([]);
   const [mensagem, setMensagem] = useState("");
   const [tipo, setTipo] = useState("mesa");
@@ -105,11 +106,13 @@ function HistoricoMesas({ emRelatorio = false }) {
 
       <AbasTipo tipo={tipo} onTroca={setTipo} contagem={contarPorTipo(historico)} />
 
+      {!semValores && (
       <div className="hist-resumo">
         <div><span>Pedidos</span><strong>{resumo.pedidos}</strong></div>
         <div><span>Itens</span><strong>{resumo.itens}</strong></div>
         <div><span>Total</span><strong>R$ {moeda(resumo.total)}</strong></div>
       </div>
+      )}
 
       {lista.length === 0 ? (
         <div className="card-principal">
@@ -132,7 +135,7 @@ function HistoricoMesas({ emRelatorio = false }) {
                       : formatarData(mesa.finalizadoEm)}
                   </small>
                 </div>
-                <strong>R$ {moeda(mesa.total)}</strong>
+                {!semValores && <strong>R$ {moeda(mesa.total)}</strong>}
               </div>
 
               <div className="hist-itens">
@@ -140,10 +143,10 @@ function HistoricoMesas({ emRelatorio = false }) {
                   <div key={`${item.nome}-${i}`} className="hist-linha">
                     <span className="hist-qtd">{qtdItem(item)}x</span>
                     <span className="hist-nome"><span className="item-partes"><span className="item-nome">{partesDoItem(item).nome}</span>{partesDoItem(item).detalhes.map((d, k) => <span key={k} className="item-det">{d}</span>)}</span></span>
-                    <span className="hist-valor">R$ {moeda(Number(item.preco || 0) * qtdItem(item))}</span>
+                    {!semValores && <span className="hist-valor">R$ {moeda(Number(item.preco || 0) * qtdItem(item))}</span>}
                   </div>
                 ))}
-                {Number(mesa.taxaEntrega || 0) > 0 && (
+                {!semValores && Number(mesa.taxaEntrega || 0) > 0 && (
                   <div className="hist-linha">
                     <span className="hist-qtd"></span>
                     <span className="hist-nome">Taxa de entrega</span>
@@ -152,11 +155,13 @@ function HistoricoMesas({ emRelatorio = false }) {
                 )}
               </div>
 
+              {!semValores && (
               <div className="hist-linha hist-rodape">
                 <span className="hist-qtd">{mesa.totalItens || 0}</span>
                 <span className="hist-nome">{mesa.formaPagamento ? `itens · ${mesa.formaPagamento}` : "itens"}</span>
                 <span className="hist-valor">R$ {moeda(mesa.total)}</span>
               </div>
+              )}
 
               {tipo === "mesa" && (
                 <button
