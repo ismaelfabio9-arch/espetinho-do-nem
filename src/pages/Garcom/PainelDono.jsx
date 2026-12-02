@@ -93,6 +93,29 @@ export default function PainelDono() {
       </div>
       {/* Os sistemas do dono (esta e as outras lojas, o Delivery…): abre direto, sem passar pelo site. */}
       {user && sistemasLigado && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} />}
+      {/* Dono com 2 ou mais lojas: entra em qualquer uma daqui (o aparelho passa a abrir a loja escolhida). */}
+      {user && !sistemasLigado && lojas && lojas.length > 1 && (
+        <section className="dono-sistemas no-print" aria-label="Trocar de loja">
+          <h2>Trocar de loja</h2>
+          <div className="dono-sistemas-lista">
+            {lojas.map((l) => {
+              const aqui = l.id === getLoja();
+              return (
+                <div key={l.id} className="dono-sistema mesas">
+                  <span className="dono-sistema-ic" aria-hidden="true">🍽️</span>
+                  <span className="dono-sistema-txt">
+                    <b>{l.nome}</b>
+                    <small>{aqui ? "você está nesta loja" : "Sistema de Mesas"}</small>
+                  </span>
+                  <span className="dono-sistema-btns">
+                    {aqui ? <span className="dono-aqui">Aberta</span> : <a href={`/mesas/?loja=${encodeURIComponent(l.id)}`}>Entrar</a>}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {!user ? (
         <div className="dono-entrar">
