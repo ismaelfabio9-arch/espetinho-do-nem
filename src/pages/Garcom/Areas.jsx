@@ -37,7 +37,7 @@ export function Vendas() {
   if (completo) return <Navigate to={`/dinheiro?aba=${VENDAS_PARA_DINHEIRO[params.get("aba")] || "hoje"}`} replace />;
   return (
     <Area
-      titulo="Vendas"
+      titulo={equipeSemValores ? "Mesas fechadas" : "Vendas"}
       icone="💵"
       padrao={caixa && !equipeSemValores ? "caixa" : "hoje"}
       abas={[
