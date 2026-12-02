@@ -12,7 +12,9 @@ function sistemaDe(c) {
   const nome = String(c.companyName || c.comercio?.nome || "Loja");
   const sistema = String(c.productName || "Sistema");
   const status = STATUS[c.status] || "";
-  if (c.comercio?.lojaId && c.comercio.kind === "mesas") {
+  // Sistema de Mesas: no cadastro da IFTech o tipo dele é "espetinho" (o nome antigo); o link abre a loja certa.
+  const ehMesas = c.comercio?.lojaId && (["espetinho", "mesas"].includes(c.comercio.kind) || String(c.accessUrl || "").includes("/mesas"));
+  if (ehMesas) {
     return { id: c.id, tipo: "mesas", titulo: nome, sub: [sistema, status].filter(Boolean).join(" · "), links: [{ rotulo: "Abrir", url: `/mesas/?loja=${encodeURIComponent(c.comercio.lojaId)}` }] };
   }
   if (c.delivery) {
@@ -45,7 +47,7 @@ export default function SistemasDoDono({ uid, lojaAtual }) {
           .filter((x) => x && x.links.length)
           // A mesma loja contratada de novo aparece uma vez só.
           .filter((x) => {
-            const k = `${x.tipo}:${x.links[0].url}`;
+            const k = x.tipo === "outro" ? `outro:${x.id}` : `${x.tipo}:${x.links[0].url}`;
             if (vistos.has(k)) return false;
             vistos.add(k);
             return true;
