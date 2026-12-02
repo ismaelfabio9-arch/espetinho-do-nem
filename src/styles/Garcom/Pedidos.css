@@ -199,3 +199,5 @@ html body .pc2 .pc2-entregue { background: var(--c-box); color: var(--c-mute); }
   .pc2-mais:not(:has(button)) { display: none; }
   .pedido-card.pc2.atrasado { box-shadow: 0 0 0 1px #dc2626; }
 }
+/* Item que entrou na mesa depois que a cozinha começou. */
+.pc2-novo { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-style: normal; font-weight: 800; text-transform: uppercase; vertical-align: 1px; }

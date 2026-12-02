@@ -39,42 +39,55 @@ const grupoDe = (p) => (p.tipo === "mesa" ? "mesa" : p.tipo === "entrega" ? "ent
 const largo = () => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1000px)").matches;
 
 /**
- * Só para mostrar: a mudança na comanda (ajuste: + o que acrescentou, − o que tirou) entra no cartão da mesa
- * que a cozinha ainda não começou, em vez de virar outro cartão. Acrescentou 2 refri e tirou 1: o cartão mostra 1.
- * O que não dá para juntar (a cozinha já começou) continua num cartão "alteração" / "tiraram".
+ * Uma mesa = um cartão. Cada "Salvar pedido" e cada mudança na comanda é um lançamento separado no banco
+ * (não se perde nada sem internet), mas na tela de Pedidos a mesa aparece uma vez só, com o que ela tem
+ * (os + e − já descontados). O passo do cartão é o do lançamento mais atrasado: acrescentou depois que a
+ * cozinha começou, o cartão volta para "Novo" e os itens novos aparecem marcados.
  */
-function juntarAjustes(lista) {
+const PASSOS_MESA = ["aberto", "Em preparo", "Pronto", "Entregue"];
+const passoMesa = (st) => (st === "aberta" || !st ? 0 : Math.max(0, PASSOS_MESA.indexOf(st)));
+function agruparMesas(lista) {
   const qtd = (i) => Number(i.qtd ?? i.quantidade ?? 0) || 0;
-  const novo = (st) => !st || st === "aberto" || st === "aberta";
   const hora = (p) => Date.parse(p.salvoEm || "") || 0;
-  const copia = lista.map((p) => ({ ...p, itens: (p.itens || []).map((i) => ({ ...i, qtd: qtd(i) })), mexido: false }));
-  const ajustes = copia.filter((p) => p.tipo === "mesa" && p.ajuste).sort((a, b) => hora(a) - hora(b));
-  for (const aj of ajustes) {
-    const alvo = copia
-      .filter((p) => p.tipo === "mesa" && !p.ajuste && Number(p.mesa) === Number(aj.mesa) && novo(p.status) && hora(p) <= hora(aj))
-      .sort((a, b) => hora(b) - hora(a))[0];
-    if (!alvo) continue;
-    const sobra = [];
-    for (const item of aj.itens) {
-      const la = alvo.itens.find((i) => chaveDoItem(i) === chaveDoItem(item));
-      if (item.qtd > 0) {
-        if (la) la.qtd += item.qtd;
-        else alvo.itens.push({ ...item });
-      } else if (item.qtd < 0) {
-        const tira = la ? Math.min(la.qtd, -item.qtd) : 0;
-        if (la) la.qtd -= tira;
-        if (-item.qtd - tira > 0) sobra.push({ ...item, qtd: item.qtd + tira });
-      }
+  const porMesa = new Map();
+  const saida = [];
+  for (const p of lista) {
+    if (p.tipo !== "mesa") {
+      saida.push(p);
+      continue;
     }
-    alvo.itens = alvo.itens.filter((i) => i.qtd > 0);
-    alvo.mexido = true;
-    // Entrou inteiro no cartão: muda de passo junto com ele (senão voltaria a aparecer sozinho).
-    if (!sobra.length) alvo.juntos = [...(alvo.juntos || []), aj.id];
-    aj.itens = sobra;
-    aj.mexido = true;
+    const k = String(p.mesa);
+    if (!porMesa.has(k)) {
+      porMesa.set(k, []);
+      saida.push({ __mesa: k });
+    }
+    porMesa.get(k).push(p);
   }
-  const refaz = (p) => ({ ...p, total: Math.round(p.itens.reduce((t, i) => t + Number(i.preco || 0) * i.qtd, 0) * 100) / 100, totalItens: p.itens.reduce((t, i) => t + i.qtd, 0) });
-  return copia.filter((p) => p.tipo !== "mesa" || p.itens.length > 0).map((p) => (p.mexido ? refaz(p) : p));
+  return saida
+    .map((p) => {
+      if (!p.__mesa) return p;
+      const docs = porMesa.get(p.__mesa).slice().sort((a, b) => hora(a) - hora(b));
+      const itens = liquidar(docs.flatMap((d) => d.itens || []));
+      if (!itens.length) return null;
+      const menor = Math.min(...docs.map((d) => passoMesa(d.status)));
+      const misto = docs.some((d) => passoMesa(d.status) > menor);
+      // Itens que entraram depois que a cozinha começou (lançamentos ainda no passo do cartão).
+      const novos = misto ? new Set(liquidar(docs.filter((d) => passoMesa(d.status) === menor).flatMap((d) => d.itens || [])).map(chaveDoItem)) : null;
+      const ultimo = docs[docs.length - 1];
+      return {
+        ...ultimo,
+        id: docs[0].id,
+        ids: docs.map((d) => d.id),
+        ajuste: false,
+        status: PASSOS_MESA[menor],
+        itens: novos ? itens.map((i) => (novos.has(chaveDoItem(i)) ? { ...i, acrescentado: true } : i)) : itens,
+        total: Math.round(itens.reduce((t, i) => t + Number(i.preco || 0) * qtd(i), 0) * 100) / 100,
+        totalItens: itens.reduce((t, i) => t + qtd(i), 0),
+        salvoEm: docs.map((d) => d.salvoEm).filter(Boolean).sort()[0] || ultimo.salvoEm,
+        lancamentos: docs.length,
+      };
+    })
+    .filter(Boolean);
 }
 
 function Pedidos() {
@@ -212,7 +225,7 @@ function Pedidos() {
     await updateDoc(pedidoRef, {
       status: novoStatus,
     });
-    for (const outro of juntos) await updateDoc(doc(db, ...L(), "pedidos", outro), { status: novoStatus }).catch(() => {});
+    for (const outro of juntos || []) if (outro !== id) await updateDoc(doc(db, ...L(), "pedidos", outro), { status: novoStatus }).catch(() => {});
     const p = pedidos.find((x) => x.id === id);
     registrar({ area: "pedidos", acao: "Mudou o status", texto: p ? tituloPedido(p) : id, antes: p?.status || "", depois: novoStatus });
   }
@@ -327,7 +340,7 @@ function Pedidos() {
 
 
 
-  const exibidos = juntarAjustes(pedidos);
+  const exibidos = agruparMesas(pedidos);
   const contagem = exibidos.reduce((c, p) => ({ ...c, [grupoDe(p)]: (c[grupoDe(p)] || 0) + 1 }), {});
 
   const pedidosFiltrados = exibidos.filter((pedido) => {
@@ -398,7 +411,7 @@ function Pedidos() {
         {ordenarItensPorPreco(pedido.itens).map((item) => (
           <div className="pc2-item" key={item.nome}>
             <div className="pc2-l1">
-              <span>{Number(item.qtd || item.quantidade || 0) < 0 ? `Tirar ${-Number(item.qtd || item.quantidade || 0)}× ` : `${Number(item.qtd || item.quantidade || 0)}× `}{partesDoItem(item).nome}</span>
+              <span>{Number(item.qtd || item.quantidade || 0) < 0 ? `Tirar ${-Number(item.qtd || item.quantidade || 0)}× ` : `${Number(item.qtd || item.quantidade || 0)}× `}{partesDoItem(item).nome}{item.acrescentado && <em className="pc2-novo">novo</em>}</span>
               {!soTirou && <span>{Number(item.qtd || item.quantidade || 0) < 0 ? "− " : ""}R$ {formatarMoeda(Math.abs(Number(item.preco || 0) * Number(item.qtd || item.quantidade || 0)))}</span>}
             </div>
             {partesDoItem(item).detalhes.length > 0 && (
@@ -454,7 +467,7 @@ function Pedidos() {
 
       <div className="pc2-acoes">
         {prox ? (
-          <button type="button" className="pc2-prox" onClick={() => alterarStatus(pedido.id, prox[0], pedido.juntos)}>{prox[1]}</button>
+          <button type="button" className="pc2-prox" onClick={() => alterarStatus(pedido.id, prox[0], pedido.ids)}>{prox[1]}</button>
         ) : (
           <span className="pc2-entregue">{soTirou ? "Visto" : "Entregue"}</span>
         )}
@@ -462,7 +475,7 @@ function Pedidos() {
       </div>
       <div className="pc2-mais">
         {pedido.tipo === "entrega" ? <button type="button" onClick={() => void imprimirEntrega(pedido)}>Imprimir</button> : <span />}
-        {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.juntos)}>Voltar um passo</button>}
+        {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.ids)}>Voltar um passo</button>}
       </div>
     </div>
     );
