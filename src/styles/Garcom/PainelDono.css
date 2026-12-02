@@ -51,3 +51,14 @@
 }
 .dono-loja-corpo.fechado { display: none; }
 @media print { .dono-loja-corpo.fechado { display: block; } }
+.dono-sistemas { margin: 12px 0 18px; display: grid; gap: 10px; }
+.dono-sistemas h2 { margin: 0; font-size: 17px; }
+.dono-sistemas-lista { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.dono-sistema { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, #fff); color: var(--text); }
+.dono-sistema-ic { font-size: 22px; }
+.dono-sistema-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dono-sistema-txt b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dono-sistema-txt small { font-size: 12.5px; color: var(--muted); }
+.dono-sistema-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.dono-sistema-btns a { padding: 8px 14px; border-radius: 999px; background: var(--green, #16a34a); color: #fff !important; font-size: 13.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.dono-sistema-btns a + a { background: transparent; color: var(--green, #16a34a) !important; border: 1px solid var(--green, #16a34a); }

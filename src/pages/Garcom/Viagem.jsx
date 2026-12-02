@@ -19,6 +19,7 @@ import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
 import PedidoRapido from "../../components/PedidoRapido";
+import PesarItem, { linhaPesada } from "../../components/PesarItem";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { emojiCategoria, sugestoesBebida, abreEscolha } from "../../utils/montagem";
@@ -130,6 +131,8 @@ function Viagem({ modo = "balcao", topo = null }) {
   }
 
   function tocarItem(item) {
+    // Self-service (por quilo): pergunta o peso antes.
+    if (item.porKg) return setPesando(item);
     if (abreEscolha(item, montarLigado)) {
       if (linhasDoProduto(item.id).length) return setPerguntar(item);
       setEditando(null);
@@ -166,6 +169,13 @@ function Viagem({ modo = "balcao", topo = null }) {
       else novo[nome] = { ...it, qtd: it.qtd + delta };
       return novo;
     });
+  }
+
+  const [pesando, setPesando] = useState(null); // produto vendido por quilo esperando o peso
+  function adicionarPesado(item, kg) {
+    const linha = linhaPesada(item, kg);
+    setPedido((atual) => ({ ...atual, [linha.nome]: { ...linha, qtd: (atual[linha.nome]?.qtd || 0) + 1 } }));
+    setPesando(null);
   }
 
   function adicionarItem(item) {
@@ -235,7 +245,7 @@ function Viagem({ modo = "balcao", topo = null }) {
       if (!estoqueSnap.exists()) continue;
 
       const quantidadeAtual = Number(estoqueSnap.data().quantidade || 0);
-      const quantidadePedida = Number(item.qtd || 0);
+      const quantidadePedida = Number(item.qtd || 0) * (Number(item.pesoKg) > 0 ? Number(item.pesoKg) : 1);
       const novaQuantidade = Math.max(0, quantidadeAtual - quantidadePedida);
 
       await setDoc(
@@ -664,6 +674,7 @@ function Viagem({ modo = "balcao", topo = null }) {
           fotos={fotos}
         />
       )}
+      {pesando && <PesarItem item={pesando} onFechar={() => setPesando(null)} onConfirmar={(kg) => adicionarPesado(pesando, kg)} />}
 
       {totalItens > 0 && (
         <div className="barra-pedido">

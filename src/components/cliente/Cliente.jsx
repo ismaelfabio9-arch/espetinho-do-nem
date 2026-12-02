@@ -122,8 +122,11 @@ export function ClienteTopo({ nome, selos = [], linha, acoes = [], aviso, childr
 }
 
 /** Um produto da lista: nome, o que vem, preço (ou preços por tamanho), foto à direita e o +. */
-function Produto({ item, n, off, foto, emoji, montar, onTocar, posicao }) {
-  const precos = precosDoCardapio(item);
+function Produto({ item, n, off: esgotado, foto, emoji, montar, onTocar, posicao }) {
+  // Self-service (por quilo): o cliente vê o preço do quilo; quem pesa e lança é a equipe, no balcão.
+  const balcao = item.porKg === true;
+  const off = esgotado || balcao;
+  const precos = balcao ? null : precosDoCardapio(item);
   const escolhe = abreEscolha(item, montar);
   return (
     <button type="button" className={`cl-prod ${n ? "sel" : ""} ${off ? "off" : ""}`} onClick={() => onTocar(item)} disabled={off}>
@@ -140,10 +143,10 @@ function Produto({ item, n, off, foto, emoji, montar, onTocar, posicao }) {
             ))}
           </span>
         ) : (
-          <span className="cl-prod-preco">R$ {moeda(item.preco)}</span>
+          <span className="cl-prod-preco">R$ {moeda(item.preco)}{balcao ? " o kg" : ""}</span>
         )}
         {item.peso > 0 && <span className="cl-prod-peso">Prato com {item.peso >= 1 ? `${String(Math.round(item.peso * 100) / 100).replace(".", ",")} kg` : `${Math.round(item.peso * 1000)} g`}</span>}
-        {off ? <span className="cl-prod-esgotado">Esgotado</span> : escolhe && <span className="cl-prod-montar">{{ prato: "Montar o prato", lanche: "Montar o lanche", sabor: "Escolher o sabor", recheio: "Escolher" }[tipoDe(item)] || "Escolher"} ›</span>}
+        {esgotado ? <span className="cl-prod-esgotado">Esgotado</span> : balcao ? <span className="cl-prod-balcao">Self-service: monte e pese no balcão</span> : escolhe && <span className="cl-prod-montar">{{ prato: "Montar o prato", lanche: "Montar o lanche", sabor: "Escolher o sabor", recheio: "Escolher" }[tipoDe(item)] || "Escolher"} ›</span>}
       </span>
       <span className="cl-prod-foto">
         {foto ? <img src={foto} alt="" loading="lazy" /> : <span className="cl-prod-emoji" aria-hidden="true">{emoji}</span>}

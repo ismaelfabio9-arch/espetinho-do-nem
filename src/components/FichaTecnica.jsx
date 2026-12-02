@@ -764,7 +764,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
 
   return (
     <div className="ins-ficha">
-      <p className="ficha-titulo">O que vai em 1 <b>{produto.nome || "unidade"}</b>?</p>
+      <p className="ficha-titulo">O que vai em 1 {produto.porKg ? "kg de " : ""}<b>{produto.nome || "unidade"}</b>?</p>
       <LinhasFicha
         linhas={linhas}
         muda={muda}
@@ -929,7 +929,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
       <div className={`ficha-custo ${custo !== null && preco > 0 && preco - custo < 0 ? "ruim" : ""}`}>
         {custo !== null ? (
           <>
-            <span>Custo de 1 {produto.nome || "unidade"}</span>
+            <span>Custo de 1 {produto.porKg ? "kg de " : ""}{produto.nome || "unidade"}</span>
             <strong>{R(custo)}</strong>
             {(() => {
               const emb = itens.filter((it) => ehDescartavel(todos[it.insumoId])).reduce((t, it) => t + Number(it.qtd) * Number(custoPronto(todos[it.insumoId], it.preparo, todos) || 0), 0);

@@ -355,7 +355,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
             <div className="config-icon">🏪</div>
             <div>
               <h2>Painel do Dono</h2>
-              <p>Tem mais de uma loja? Veja cada uma e o total somado. Só com o login do dono, que não fica salvo.</p>
+              <p>Abra os seus outros sistemas (outra loja, o Delivery) daqui, e com 2 ou mais lojas veja cada uma e o total somado. Só com o login do dono, que não fica salvo.</p>
               <strong>Abrir o Painel do Dono</strong>
             </div>
           </div>
