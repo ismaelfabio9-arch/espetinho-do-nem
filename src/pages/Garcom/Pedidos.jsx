@@ -1,4 +1,4 @@
-import { liquidar } from "../../utils/itensMesa";
+import { chaveDoItem, liquidar } from "../../utils/itensMesa";
 import { L } from "../../loja";
 import { partesDoItem } from "../../utils/montagem";
 import { useEffect, useState } from "react";
@@ -37,6 +37,45 @@ const GRUPOS = [
 ];
 const grupoDe = (p) => (p.tipo === "mesa" ? "mesa" : p.tipo === "entrega" ? "entrega" : "balcao");
 const largo = () => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1000px)").matches;
+
+/**
+ * Só para mostrar: a mudança na comanda (ajuste: + o que acrescentou, − o que tirou) entra no cartão da mesa
+ * que a cozinha ainda não começou, em vez de virar outro cartão. Acrescentou 2 refri e tirou 1: o cartão mostra 1.
+ * O que não dá para juntar (a cozinha já começou) continua num cartão "alteração" / "tiraram".
+ */
+function juntarAjustes(lista) {
+  const qtd = (i) => Number(i.qtd ?? i.quantidade ?? 0) || 0;
+  const novo = (st) => !st || st === "aberto" || st === "aberta";
+  const hora = (p) => Date.parse(p.salvoEm || "") || 0;
+  const copia = lista.map((p) => ({ ...p, itens: (p.itens || []).map((i) => ({ ...i, qtd: qtd(i) })), mexido: false }));
+  const ajustes = copia.filter((p) => p.tipo === "mesa" && p.ajuste).sort((a, b) => hora(a) - hora(b));
+  for (const aj of ajustes) {
+    const alvo = copia
+      .filter((p) => p.tipo === "mesa" && !p.ajuste && Number(p.mesa) === Number(aj.mesa) && novo(p.status) && hora(p) <= hora(aj))
+      .sort((a, b) => hora(b) - hora(a))[0];
+    if (!alvo) continue;
+    const sobra = [];
+    for (const item of aj.itens) {
+      const la = alvo.itens.find((i) => chaveDoItem(i) === chaveDoItem(item));
+      if (item.qtd > 0) {
+        if (la) la.qtd += item.qtd;
+        else alvo.itens.push({ ...item });
+      } else if (item.qtd < 0) {
+        const tira = la ? Math.min(la.qtd, -item.qtd) : 0;
+        if (la) la.qtd -= tira;
+        if (-item.qtd - tira > 0) sobra.push({ ...item, qtd: item.qtd + tira });
+      }
+    }
+    alvo.itens = alvo.itens.filter((i) => i.qtd > 0);
+    alvo.mexido = true;
+    // Entrou inteiro no cartão: muda de passo junto com ele (senão voltaria a aparecer sozinho).
+    if (!sobra.length) alvo.juntos = [...(alvo.juntos || []), aj.id];
+    aj.itens = sobra;
+    aj.mexido = true;
+  }
+  const refaz = (p) => ({ ...p, total: Math.round(p.itens.reduce((t, i) => t + Number(i.preco || 0) * i.qtd, 0) * 100) / 100, totalItens: p.itens.reduce((t, i) => t + i.qtd, 0) });
+  return copia.filter((p) => p.tipo !== "mesa" || p.itens.length > 0).map((p) => (p.mexido ? refaz(p) : p));
+}
 
 function Pedidos() {
   const configImpressora = useConfigImpressora();
@@ -167,12 +206,13 @@ function Pedidos() {
     };
   }, []);
 
-  async function alterarStatus(id, novoStatus) {
+  async function alterarStatus(id, novoStatus, juntos = []) {
     const pedidoRef = doc(db, ...L(), "pedidos", id);
 
     await updateDoc(pedidoRef, {
       status: novoStatus,
     });
+    for (const outro of juntos) await updateDoc(doc(db, ...L(), "pedidos", outro), { status: novoStatus }).catch(() => {});
     const p = pedidos.find((x) => x.id === id);
     registrar({ area: "pedidos", acao: "Mudou o status", texto: p ? tituloPedido(p) : id, antes: p?.status || "", depois: novoStatus });
   }
@@ -287,9 +327,10 @@ function Pedidos() {
 
 
 
-  const contagem = pedidos.reduce((c, p) => ({ ...c, [grupoDe(p)]: (c[grupoDe(p)] || 0) + 1 }), {});
+  const exibidos = juntarAjustes(pedidos);
+  const contagem = exibidos.reduce((c, p) => ({ ...c, [grupoDe(p)]: (c[grupoDe(p)] || 0) + 1 }), {});
 
-  const pedidosFiltrados = pedidos.filter((pedido) => {
+  const pedidosFiltrados = exibidos.filter((pedido) => {
     if (filtro !== "todos" && grupoDe(pedido) !== filtro) return false;
     const termo = busca.toLowerCase().trim();
 
@@ -413,7 +454,7 @@ function Pedidos() {
 
       <div className="pc2-acoes">
         {prox ? (
-          <button type="button" className="pc2-prox" onClick={() => alterarStatus(pedido.id, prox[0])}>{prox[1]}</button>
+          <button type="button" className="pc2-prox" onClick={() => alterarStatus(pedido.id, prox[0], pedido.juntos)}>{prox[1]}</button>
         ) : (
           <span className="pc2-entregue">{soTirou ? "Visto" : "Entregue"}</span>
         )}
@@ -421,7 +462,7 @@ function Pedidos() {
       </div>
       <div className="pc2-mais">
         {pedido.tipo === "entrega" ? <button type="button" onClick={() => void imprimirEntrega(pedido)}>Imprimir</button> : <span />}
-        {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1])}>Voltar um passo</button>}
+        {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.juntos)}>Voltar um passo</button>}
       </div>
     </div>
     );
@@ -492,7 +533,7 @@ function Pedidos() {
             className={filtro === g.id ? "ativo" : ""}
             onClick={() => setFiltro(g.id)}
           >
-            {g.rotulo} <small>{g.id === "todos" ? pedidos.length : contagem[g.id] || 0}</small>
+            {g.rotulo} <small>{g.id === "todos" ? exibidos.length : contagem[g.id] || 0}</small>
           </button>
         ))}
       </div>
