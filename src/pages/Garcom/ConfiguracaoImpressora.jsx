@@ -9,6 +9,7 @@ import {
 } from "../../hooks/useConfigImpressora";
 import {
   definirEsteAparelhoImprime,
+  ehCelular,
   esteAparelhoImprime,
   gerarComandaHTML,
   imprimir,
@@ -40,6 +41,15 @@ function ConfiguracaoImpressora() {
 
   /** Liga/desliga "este computador imprime": vale na hora (não precisa tocar em Salvar). */
   async function mudarEstePc(ligado) {
+    // Celular: ligar aqui faz ele imprimir sozinho (abre a impressão do Android) em vez de mandar ao computador.
+    if (ligado && ehCelular() && !window.confirm("Isto é para o computador que está com a impressora. Ligando neste celular, ele para de mandar a impressão para o computador. Ligar mesmo assim?")) return;
+    // Desligar num celular vale só para ele: não desliga o computador da impressora da loja.
+    if (!ligado && ehCelular()) {
+      definirEsteAparelhoImprime(false);
+      setEstePc(false);
+      mostrarMensagem("Pronto. Este celular volta a mandar a impressão para o computador.");
+      return;
+    }
     definirEsteAparelhoImprime(ligado);
     setEstePc(ligado);
     try {
