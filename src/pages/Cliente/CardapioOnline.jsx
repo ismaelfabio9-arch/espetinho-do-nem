@@ -84,7 +84,7 @@ export default function CardapioOnline() {
             // Produto sem categoria ou sem nome não pode derrubar a página (tela preta).
             const cat = String(p.categoria || "").trim() || "Outros";
             if (!grupos[cat]) grupos[cat] = { categoria: cat, itens: [] };
-            grupos[cat].itens.push({ id: p.id, nome: String(p.nome || "Produto"), ...(p.mostrarPeso && p.peso > 0 ? { peso: p.peso } : {}), preco: Number(p.preco || 0) || 0, montagem: p.montagem || null, tipo: p.tipo || null, ordem: p.ordem });
+            grupos[cat].itens.push({ id: p.id, nome: String(p.nome || "Produto"), ...(p.mostrarPeso && p.peso > 0 ? { peso: p.peso } : {}), preco: Number(p.preco || 0) || 0, ...(p.porKg ? { porKg: true } : {}), montagem: p.montagem || null, tipo: p.tipo || null, ordem: p.ordem });
           });
         setProdutos(ordenarGruposPorCategoria(Object.values(grupos), categoriasDocs));
       }),

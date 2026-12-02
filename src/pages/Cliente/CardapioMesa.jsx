@@ -141,6 +141,7 @@ function CardapioMesa() {
           ...(produto.mostrarPeso && produto.peso > 0 ? { peso: produto.peso } : {}),
           preco: Number(produto.preco || 0),
           montagem: produto.montagem || null,
+          ...(produto.porKg ? { porKg: true } : {}),
           tipo: produto.tipo || null,
           ordem: produto.ordem,
         });
