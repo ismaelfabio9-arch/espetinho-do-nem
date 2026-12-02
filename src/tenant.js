@@ -29,7 +29,7 @@ const ADMINS_IFTECH = ["ismaelfabio9@gmail.com"];
 export const souAdminIftech = () => ADMINS_IFTECH.includes(String(state.user?.email || auth.currentUser?.email || "").toLowerCase());
 
 export function souDonoAgora() {
-  if (!MULTI) return true;
+  if (!MULTI) return localStorage.getItem("teste-equipe") !== "1";
   const eu = String(state.user?.email || auth.currentUser?.email || "").toLowerCase();
   const dono = String(state.loja?.ownerEmail || "").toLowerCase();
   // Cada aparelho do dono que entrou pelo link da IFTech (celular, PC…) também é dono.

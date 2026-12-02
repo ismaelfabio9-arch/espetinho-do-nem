@@ -130,7 +130,7 @@ function acompanhar() {
 
 export function temRecurso(nome) {
   const padrao = RECURSOS[nome] ?? false;
-  if (!MULTI) return padrao;
+  if (!MULTI) return localStorage.getItem("teste-" + nome) === "1" || padrao;
   acompanhar();
   acompanharPlanos();
   if (typeof atual[nome] === "boolean") return atual[nome];
