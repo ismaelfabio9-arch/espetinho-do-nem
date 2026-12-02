@@ -573,6 +573,12 @@ function Dashboard() {
             </Link>
 
             <span className="menu-secao">Áreas</span>
+{!dinheiroCompleto && equipeSemValores && (
+            <Link to="/vendas?aba=hoje" onClick={() => setMenuAberto(false)}>
+              🧾
+              <span>Mesas fechadas hoje <small>restaurar mesa fechada por engano</small></span>
+            </Link>
+            )}
 {!dinheiroCompleto && !equipeSemValores && (
             <Link to="/vendas" onClick={() => setMenuAberto(false)}>
               💵

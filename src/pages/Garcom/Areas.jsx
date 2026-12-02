@@ -28,6 +28,10 @@ const VENDAS_PARA_DINHEIRO = { caixa: "hoje", hoje: "relatorio&parte=pedidos", d
 
 export function Vendas() {
   const caixa = useRecurso("financas");
+  // Loja com "Equipe não vê valores": o funcionário só vê as mesas fechadas hoje (para restaurar), sem preço.
+  const valoresSoDono = useRecurso("valores-so-dono");
+  const souDono = useSouDono();
+  const equipeSemValores = valoresSoDono && !souDono;
   const completo = useRecurso("dinheiro-completo");
   const [params] = useSearchParams();
   if (completo) return <Navigate to={`/dinheiro?aba=${VENDAS_PARA_DINHEIRO[params.get("aba")] || "hoje"}`} replace />;
@@ -35,10 +39,10 @@ export function Vendas() {
     <Area
       titulo="Vendas"
       icone="💵"
-      padrao={caixa ? "caixa" : "hoje"}
+      padrao={caixa && !equipeSemValores ? "caixa" : "hoje"}
       abas={[
         { id: "caixa", nome: "Caixa", recurso: "financas", valores: true, senha: true, tela: () => <Caixa /> },
-        { id: "hoje", nome: "Pedidos de hoje", valores: true, tela: () => <HistoricoMesas /> },
+        { id: "hoje", nome: equipeSemValores ? "Mesas fechadas hoje" : "Pedidos de hoje", tela: () => <HistoricoMesas semValores={equipeSemValores} /> },
         { id: "dias", nome: "Dias anteriores", valores: true, tela: () => <Historico /> },
         { id: "relatorio", nome: "Relatório", recurso: "relatorios", valores: true, senha: true, tela: () => (completo ? <RelatorioCompleto /> : <RelatorioGerencial />) },
         { id: "mexido", nome: "O que foi mexido", recurso: "registro", soDono: true, senha: true, tela: () => <Registro /> },
