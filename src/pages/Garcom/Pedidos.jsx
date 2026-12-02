@@ -72,7 +72,7 @@ function agruparMesas(lista) {
       const menor = Math.min(...docs.map((d) => passoMesa(d.status)));
       const misto = docs.some((d) => passoMesa(d.status) > menor);
       // Itens que entraram depois que a cozinha começou (lançamentos ainda no passo do cartão).
-      const novos = misto ? new Set(liquidar(docs.filter((d) => passoMesa(d.status) === menor).flatMap((d) => d.itens || [])).map(chaveDoItem)) : null;
+      const novos = misto ? new Map(liquidar(docs.filter((d) => passoMesa(d.status) === menor).flatMap((d) => d.itens || [])).map((i) => [chaveDoItem(i), qtd(i)])) : null;
       const ultimo = docs[docs.length - 1];
       return {
         ...ultimo,
@@ -80,7 +80,7 @@ function agruparMesas(lista) {
         ids: docs.map((d) => d.id),
         ajuste: false,
         status: PASSOS_MESA[menor],
-        itens: novos ? itens.map((i) => (novos.has(chaveDoItem(i)) ? { ...i, acrescentado: true } : i)) : itens,
+        itens: novos ? itens.map((i) => (novos.has(chaveDoItem(i)) ? { ...i, acrescentado: Math.min(novos.get(chaveDoItem(i)), qtd(i)) } : i)) : itens,
         total: Math.round(itens.reduce((t, i) => t + Number(i.preco || 0) * qtd(i), 0) * 100) / 100,
         totalItens: itens.reduce((t, i) => t + qtd(i), 0),
         salvoEm: docs.map((d) => d.salvoEm).filter(Boolean).sort()[0] || ultimo.salvoEm,
@@ -411,7 +411,7 @@ function Pedidos() {
         {ordenarItensPorPreco(pedido.itens).map((item) => (
           <div className="pc2-item" key={item.nome}>
             <div className="pc2-l1">
-              <span>{Number(item.qtd || item.quantidade || 0) < 0 ? `Tirar ${-Number(item.qtd || item.quantidade || 0)}× ` : `${Number(item.qtd || item.quantidade || 0)}× `}{partesDoItem(item).nome}{item.acrescentado && <em className="pc2-novo">novo</em>}</span>
+              <span>{Number(item.qtd || item.quantidade || 0) < 0 ? `Tirar ${-Number(item.qtd || item.quantidade || 0)}× ` : `${Number(item.qtd || item.quantidade || 0)}× `}{partesDoItem(item).nome}{item.acrescentado > 0 && <em className="pc2-novo">+{item.acrescentado} novo</em>}</span>
               {!soTirou && <span>{Number(item.qtd || item.quantidade || 0) < 0 ? "− " : ""}R$ {formatarMoeda(Math.abs(Number(item.preco || 0) * Number(item.qtd || item.quantidade || 0)))}</span>}
             </div>
             {partesDoItem(item).detalhes.length > 0 && (
