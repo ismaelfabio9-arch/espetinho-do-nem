@@ -816,7 +816,7 @@ function EditarFicha({ produto, ficha, insumos, porId, onCusto, precoAtual, onNo
                 <div className="ficha-varia-qtds" style={{ gridTemplateColumns: `repeat(${Math.min(3, grupoVaria.opcoes.length)}, minmax(0, 1fr))` }}>
                   {grupoVaria.opcoes.map((op) => (
                     <div key={op} className="ficha-varia-celula">
-                      <span>{op}</span>
+                      <span>{op}{((produto.montagem?.escolhas || []).find((g) => g.nome === grupoVaria.nome)?.kg || []).includes(op) ? " (por 1 kg)" : ""}</span>
                       <span className="ficha-varia-campo">
                         <input
                           inputMode="decimal"
