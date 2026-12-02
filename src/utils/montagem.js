@@ -352,6 +352,9 @@ export function partesDoItem(item) {
   const detalhes = (det.length ? det : doNome.join(" — ").split(/,\s*(?![^()]*\))/)).filter(Boolean).map((d) => d.charAt(0).toUpperCase() + d.slice(1));
   // Self-service: o peso da balança e o preço do quilo aparecem embaixo do nome.
   const kg = Number(item?.pesoKg);
-  if (kg > 0) return { nome: item?.nomeBase || nomeLido, detalhes: [`${kg.toFixed(3).replace(".", ",")} kg${Number(item?.precoKg) > 0 ? ` × R$ ${Number(item.precoKg).toFixed(2).replace(".", ",")} o kg` : ""}`] };
+  if (kg > 0) {
+    const peso = `${kg.toFixed(3).replace(".", ",")} kg${Number(item?.precoKg) > 0 ? ` × R$ ${Number(item.precoKg).toFixed(2).replace(".", ",")} o kg` : ""}`;
+    return { nome: item?.nomeBase || nomeLido, detalhes: [peso, ...(det.length ? detalhes : [])] };
+  }
   return { nome: item?.nomeBase || nomeLido, detalhes };
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cobraEscolhas, ehEscolhaDeTamanho, escolhaPadrao, escolhidas, grupoCortado, limparEscolha, maxDoGrupo, maxNaEscolha, nomeMontado, precoMontado, precoOpcao, sortear, tipoDe, tipoInfo } from "../utils/montagem";
 import "./MontarPrato.css";
+import { lerPeso, textoKg } from "./PesarItem";
 
 const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
 
@@ -55,7 +56,17 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   const bebidas = tipo === "prato" ? sugeridas : [];
 
   const alternar = (lista, valor) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor]);
-  const precoPrato = precoMontado(produto, escolha);
+  // Self-service dentro do tamanho ("No quilo"): o preço é o do quilo × o peso da balança (+ os adicionais).
+  // O cliente (cardápio do QR ou de casa) não vê essa opção: quem pesa é a equipe.
+  const opcoesVisiveis = (g) => (claro ? (g.opcoes || []).filter((op) => !(g.kg || []).includes(op)) : g.opcoes || []);
+  const [pesoTxt, setPesoTxt] = useState(() => (inicial?.pesoKg ? String(inicial.pesoKg).replace(".", ",") : ""));
+  const grupoKg = (m.escolhas || []).find((g) => (g.kg || []).length && escolhidas(escolha.escolhas[g.nome]).some((op) => g.kg.includes(op)));
+  const opKg = grupoKg ? escolhidas(escolha.escolhas[grupoKg.nome]).find((op) => grupoKg.kg.includes(op)) : null;
+  const kg = opKg ? lerPeso(pesoTxt) : 0;
+  const precoKg = opKg ? Number(produto.preco || 0) + precoOpcao(grupoKg, opKg) : 0;
+  const precoSemKg = precoMontado(produto, escolha);
+  const precoPrato = opKg ? Math.round((precoKg * kg + (precoSemKg - precoKg)) * 100) / 100 : precoSemKg;
+  const faltaPeso = !!opKg && !(kg > 0 && kg <= 50);
   const total = precoPrato * (comQtd ? qtd : 1) + bebidas.filter((b) => bebidasEscolhidas.includes(b.id)).reduce((s, b) => s + Number(b.preco || 0), 0);
 
   // Tirar/voltar um item do prato: a escolha com o mesmo nome some junto (e volta com a 1ª opção).
@@ -82,15 +93,16 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   const faltaRecheio = (m.escolhas || []).find((g) => g.maxDe && !grupoCortado(g, escolha.tirar) && !escolhidas(escolha.escolhas[g.nome]).length);
 
   function adicionar() {
-    if (faltaRecheio) return;
+    if (faltaRecheio || faltaPeso) return;
     const final = limparEscolha(produto, escolha);
     onAdicionar({
       prato: {
         produtoId: produto.id,
-        nome: nomeMontado(produto, final),
+        nome: `${nomeMontado(produto, final)}${opKg ? ` · ${textoKg(kg)}` : ""}`,
         nomeBase: produto.nome,
         preco: precoPrato,
         montagem: final,
+        ...(opKg ? { pesoKg: kg, precoKg } : {}),
       },
       bebidas: bebidas.filter((b) => bebidasEscolhidas.includes(b.id)),
       qtd: comQtd ? qtd : 1,
@@ -140,10 +152,10 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
             </button>
           </div>
         )}
-        <div className={tiles ? "montar-tams" : "montar-opcoes"} style={tiles ? { gridTemplateColumns: `repeat(${g.opcoes.length}, 1fr)` } : undefined}>
-          {g.opcoes.map((op) => {
+        <div className={tiles ? "montar-tams" : "montar-opcoes"} style={tiles ? { gridTemplateColumns: `repeat(${opcoesVisiveis(g).length}, 1fr)` } : undefined}>
+          {opcoesVisiveis(g).map((op) => {
             const on = escolhidas(escolha.escolhas[g.nome]).includes(op);
-            const preco = cobraEscolhas(produto) && g === grupoPreco ? `R$ ${moeda(Number(produto.preco || 0) + precoOpcao(g, op))}` : cobraEscolhas(produto) && precoOpcao(g, op) ? `+ R$ ${moeda(precoOpcao(g, op))}` : "";
+            const preco = cobraEscolhas(produto) && g === grupoPreco ? `R$ ${moeda(Number(produto.preco || 0) + precoOpcao(g, op))}${(g.kg || []).includes(op) ? " o kg" : ""}` : cobraEscolhas(produto) && precoOpcao(g, op) ? `+ R$ ${moeda(precoOpcao(g, op))}` : "";
             return tiles ? (
               <button type="button" key={op} className={on ? "montar-tam on" : "montar-tam"} aria-pressed={on} onClick={() => escolher(g, op)}>
                 {op}
@@ -192,6 +204,20 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
           <div className="montar-corpo">
             {/* Tamanho (peixe pequeno, médio, grande; açaí 300 ml, 500 ml) vem primeiro: é o que define o produto e o preço. */}
             {doTopo.map(grupoNaTela)}
+            {opKg && (
+              <section className="montar-passo montar-peso">
+                <h3 className="montar-passo-titulo">
+                  <span className="montar-num">⚖</span>
+                  <span className="montar-passo-nome">Quanto pesou na balança?</span>
+                  <span className={`montar-status ${faltaPeso ? "falta" : "ok"}`}>{faltaPeso ? "falta" : "✓"}</span>
+                </h3>
+                <div className="montar-peso-linha">
+                  <input autoFocus inputMode="decimal" placeholder="0,000" value={pesoTxt} onChange={(e) => setPesoTxt(e.target.value)} aria-label="Peso em quilos" />
+                  <b>kg</b>
+                </div>
+                <small>{kg > 0 ? `${textoKg(kg)} × R$ ${moeda(precoKg)} o kg = R$ ${moeda(precoKg * kg)}` : "Ex.: 1,14 para 1 quilo e 140 gramas, ou 450 em gramas."}</small>
+              </section>
+            )}
 
             {(m.vem || []).length > 0 && (
               <section className="montar-passo">
@@ -285,9 +311,11 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
               <button type="button" onClick={() => setQtd((n) => Math.min(50, n + 1))} aria-label="Mais 1">+</button>
             </div>
           )}
-          <button type="button" className="montar-adicionar" onClick={adicionar} disabled={!!faltaRecheio}>
+          <button type="button" className="montar-adicionar" onClick={adicionar} disabled={!!faltaRecheio || faltaPeso}>
             {faltaRecheio ? (
               `Escolha: ${String(faltaRecheio.nome).toLowerCase()}`
+            ) : faltaPeso ? (
+              "Digite o peso"
             ) : (
               <>
                 <span>{textoBotao}</span>

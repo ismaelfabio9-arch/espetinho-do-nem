@@ -1077,7 +1077,7 @@ function Produtos() {
                 </label>
               )}
               {fotosLigado && <FotoProduto produto={produto} foto={fotos[produto.id] || null} />}
-              <EditorOpcoes precoBase={ficha.preco} semVem={financasLigado} ingredientes={nomesIngredientes || []} tipo={ficha.tipo} ed={ficha.ed} onTipo={(t) => setFicha({ ...ficha, tipo: t, tipoEscolhido: true, erro: "" })} onChange={(ed) => setFicha({ ...ficha, ed, erro: "" })} />
+              <EditorOpcoes porQuilo={porQuilo} precoBase={ficha.preco} semVem={financasLigado} ingredientes={nomesIngredientes || []} tipo={ficha.tipo} ed={ficha.ed} onTipo={(t) => setFicha({ ...ficha, tipo: t, tipoEscolhido: true, erro: "" })} onChange={(ed) => setFicha({ ...ficha, ed, erro: "" })} />
               {financasLigado && (
                 <div className="prod-ficha-ingred prod-ficha-custo">
                   <span className="eo-rotulo">🧮 Ingredientes</span>

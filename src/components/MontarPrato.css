@@ -107,3 +107,8 @@ body:not(.dark) .montar-status.falta, .montar-claro .montar-status.falta { backg
 .prato-no-pedido-op span { font-size: 13px; color: #9ca3af; overflow-wrap: anywhere; }
 /* O sistema pinta todo span/p/small de cinza (App.css); aqui o texto segue a cor da janela. */
 html body :is(.montar-fundo) :is(span, p, small, b, strong, h2, h3, li) { color: inherit; }
+.montar-peso-linha { display: flex; align-items: center; gap: 8px; }
+.montar-peso-linha input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--border, #e5e7eb); background: var(--card, #fff); color: inherit; font-size: 26px; font-weight: 800; text-align: right; }
+.montar-peso-linha input:focus { outline: none; border-color: var(--green, #16a34a); }
+.montar-peso-linha b { font-size: 20px; }
+.montar-peso small { display: block; margin-top: 6px; font-size: 13px; opacity: 0.75; }
