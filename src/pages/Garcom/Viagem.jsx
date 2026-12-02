@@ -1,6 +1,6 @@
 import { L } from "../../loja";
 import { partesDoItem } from "../../utils/montagem";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   collection,
@@ -45,6 +45,7 @@ const numeroDe = (v) => {
 function Viagem({ modo = "balcao", topo = null }) {
   const entregaCfg = useEntrega();
   const ehEntrega = modo === "entrega";
+  const salvandoViagemRef = useRef(false);
   const [dadosEntrega, setDadosEntrega] = useState(null);
   const [produtos, setProdutos] = useState([]);
   const [categoriasDocs, setCategoriasDocs] = useState([]);
@@ -406,6 +407,10 @@ function Viagem({ modo = "balcao", topo = null }) {
       mostrarNotificacao("Adicione pelo menos 1 item antes de salvar.");
       return;
     }
+    // Dois toques seguidos lançavam o pedido duas vezes.
+    if (salvandoViagemRef.current) return;
+    salvandoViagemRef.current = true;
+    setTimeout(() => { salvandoViagemRef.current = false; }, 2500);
 
     const idPedido = Date.now();
 
