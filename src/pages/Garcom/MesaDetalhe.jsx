@@ -58,6 +58,8 @@ function MesaDetalhe() {
   const navigate = useNavigate();
   const alterouTimer = useRef(null);
   // Tirar algo já salvo na comanda pede o motivo (vai para o registro da dona).
+  const salvandoRef = useRef(false);
+  const [salvandoPedido, setSalvandoPedido] = useState(false);
   const [pedirMotivo, setPedirMotivo] = useState(null); // { nome, preco, detalhes, fazer(motivo) }
   const [motivoOutro, setMotivoOutro] = useState("");
   const [motivoEscolhido, setMotivoEscolhido] = useState("");
@@ -631,6 +633,10 @@ if (pedidosDaMesa.length === 0) {
       mostrarNotificacao("Adicione pelo menos 1 item antes de salvar.");
       return;
     }
+    // Dois toques em "Salvar pedido" (ou F8 + clique) enquanto o primeiro ainda salva: lançava o pedido duas vezes.
+    if (salvandoRef.current) return;
+    salvandoRef.current = true;
+    setSalvandoPedido(true);
 
     try {
       const pedidosRef = collection(db, ...L(), "pedidos");
@@ -711,6 +717,9 @@ if (pedidosDaMesa.length === 0) {
     } catch (erro) {
       console.error("Erro ao salvar pedido da mesa:", erro);
       mostrarNotificacao("Erro ao salvar no Firebase.");
+    } finally {
+      salvandoRef.current = false;
+      setSalvandoPedido(false);
     }
   }
 
@@ -1589,9 +1598,9 @@ if (pedidosDaMesa.length === 0) {
         <button type="button" className="md-btn" onClick={abrirModalEncerrar} disabled={encerrando} data-atalho="F9">
           {encerrando ? <><span className="girando" aria-hidden="true" />Encerrando…</> : "Encerrar"}
         </button>
-        <button type="button" className="md-btn verde" onClick={salvarPedido} disabled={!totalItens} data-atalho="F8">
+        <button type="button" className="md-btn verde" onClick={salvarPedido} disabled={!totalItens || salvandoPedido} data-atalho="F8">
           {totalItens > 0 && <i>{totalItens}</i>}
-          <span>Salvar pedido</span>
+          <span>{salvandoPedido ? "Salvando…" : "Salvar pedido"}</span>
           {totalItens > 0 && <b>R$ {formatarMoeda(total)}</b>}
         </button>
       </div>
@@ -1654,9 +1663,9 @@ if (pedidosDaMesa.length === 0) {
           <p className="md-com-linha md-com-total"><span>Total</span><strong>R$ {formatarMoeda(totalGeralMesa)}</strong></p>
           <div className="md-com-botoes">
             <button type="button" className="md-btn" onClick={abrirModalEncerrar} disabled={encerrando}>{encerrando ? <><span className="girando" aria-hidden="true" />Encerrando…</> : "Encerrar mesa"}</button>
-            <button type="button" className="md-btn verde" onClick={salvarPedido} disabled={!totalItens}>
+            <button type="button" className="md-btn verde" onClick={salvarPedido} disabled={!totalItens || salvandoPedido}>
               {totalItens > 0 && <i>{totalItens}</i>}
-              <span>Salvar pedido</span>
+              <span>{salvandoPedido ? "Salvando…" : "Salvar pedido"}</span>
             </button>
           </div>
         </div>

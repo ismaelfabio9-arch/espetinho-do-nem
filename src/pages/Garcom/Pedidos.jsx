@@ -330,7 +330,10 @@ function Pedidos() {
     const passo = passoDe(pedido.status);
     const min = minutosDe(pedido);
     const atrasado = min !== null && min >= 20 && passo < 3;
-    const prox = PROXIMO[passo];
+    // Alteração que só tirou itens (o garçom diminuiu na comanda): aviso para a cozinha, sem valor negativo nem preparo.
+    const soTirou = Boolean(pedido.ajuste) && (pedido.itens || []).length > 0 && (pedido.itens || []).every((i) => Number(i.qtd || i.quantidade || 0) < 0);
+    const qtdCartao = (pedido.itens || []).reduce((t, i) => t + Math.abs(Number(i.qtd || i.quantidade || 0)), 0);
+    const prox = soTirou ? (passo < 3 ? ["Entregue", "Ok, visto"] : null) : PROXIMO[passo];
     return (
     <div key={pedido.id} className={`pedido-card pc2${atrasado ? " atrasado" : ""}`}>
       <div className="pc2-topo">
@@ -338,11 +341,11 @@ function Pedidos() {
           <span className="pc2-tipo">
             {pedido.tipo === "mesa" ? "Mesa" : pedido.tipo === "entrega" ? `${pedido.modo === "retirada" ? "Retirada" : "Entrega"} · ${pedido.origem === "manual" ? "telefone" : "site"}` : "Balcão · viagem"}
           </span>
-          <h3>{nomeCartao(pedido)}</h3>
-          <small>{pedido.totalItens} {Number(pedido.totalItens) === 1 ? "item" : "itens"}{pedido.salvoEm ? ` · feito às ${formatarHora(pedido.salvoEm)}` : ""}</small>
+          <h3>{soTirou ? `${tituloPedido(pedido)} · tiraram` : nomeCartao(pedido)}</h3>
+          <small>{soTirou ? `${qtdCartao} ${qtdCartao === 1 ? "item tirado" : "itens tirados"}` : `${pedido.totalItens} ${Number(pedido.totalItens) === 1 ? "item" : "itens"}`}{pedido.salvoEm ? ` · ${soTirou ? "às" : "feito às"} ${formatarHora(pedido.salvoEm)}` : ""}</small>
         </div>
         <div className="pc2-st">
-          <b className={`pc2-status p${passo}`}>{passo === 0 ? "Novo" : PASSOS[passo]}</b>
+          <b className={`pc2-status p${passo}`}>{soTirou ? (passo < 3 ? "Tirar" : "Visto") : passo === 0 ? "Novo" : PASSOS[passo]}</b>
           {min !== null && passo < 3 && <small className={atrasado ? "pc2-atraso" : ""}>{textoTempo(min)}</small>}
         </div>
       </div>
@@ -355,7 +358,7 @@ function Pedidos() {
           <div className="pc2-item" key={item.nome}>
             <div className="pc2-l1">
               <span>{Number(item.qtd || item.quantidade || 0) < 0 ? `Tirar ${-Number(item.qtd || item.quantidade || 0)}× ` : `${Number(item.qtd || item.quantidade || 0)}× `}{partesDoItem(item).nome}</span>
-              <span>R$ {formatarMoeda(Number(item.preco || 0) * Number(item.qtd || item.quantidade || 0))}</span>
+              {!soTirou && <span>{Number(item.qtd || item.quantidade || 0) < 0 ? "− " : ""}R$ {formatarMoeda(Math.abs(Number(item.preco || 0) * Number(item.qtd || item.quantidade || 0)))}</span>}
             </div>
             {partesDoItem(item).detalhes.length > 0 && (
               <div className="pc2-det">
@@ -401,22 +404,24 @@ function Pedidos() {
         </div>
       )}
 
+      {!soTirou && (
       <div className="pc2-total">
         <span>Total</span>
         <strong>R$ {formatarMoeda(pedido.total)}</strong>
       </div>
+      )}
 
       <div className="pc2-acoes">
         {prox ? (
           <button type="button" className="pc2-prox" onClick={() => alterarStatus(pedido.id, prox[0])}>{prox[1]}</button>
         ) : (
-          <span className="pc2-entregue">Entregue</span>
+          <span className="pc2-entregue">{soTirou ? "Visto" : "Entregue"}</span>
         )}
         <button type="button" className="pc2-fin" onClick={() => finalizar(pedido)}>Finalizar</button>
       </div>
       <div className="pc2-mais">
         {pedido.tipo === "entrega" ? <button type="button" onClick={() => void imprimirEntrega(pedido)}>Imprimir</button> : <span />}
-        {passo > 0 && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1])}>Voltar um passo</button>}
+        {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1])}>Voltar um passo</button>}
       </div>
     </div>
     );
