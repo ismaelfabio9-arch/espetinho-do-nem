@@ -264,7 +264,7 @@ export default function EditorOpcoes({ tipo, ed, onTipo, onChange, semVem = fals
                     </p>
                   ) : (
                     <p className="eo-aviso">
-                      ⚠️ Sem preço: {sem.map((o) => o.nome.trim()).join(", ")}. Sai pelo preço do produto (R$ {moeda(base) || "0"}). Ponha o preço de cada um.
+                      ⚠️ Sem preço: {sem.map((o) => `${o.nome.trim()}${o.kg ? " (o preço do quilo)" : ""}`).join(", ")}. {sem.every((o) => o.kg) ? "Ponha o preço do quilo ao lado." : `Sai pelo preço do produto (R$ ${moeda(base) || "0"}). Ponha o preço de cada um.`}
                     </p>
                   )
                 );

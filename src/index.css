@@ -11,3 +11,6 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* iPhone: não aumenta a letra sozinho ao girar a tela. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
