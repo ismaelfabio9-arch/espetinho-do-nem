@@ -12,7 +12,8 @@ const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "s�
 const rotuloDia = (s) => {
   if (s === hojeBR()) return `Hoje · ${s.slice(0, 5)}`;
   const [d, m, a] = s.split("/").map(Number);
-  return `${SEMANA[new Date(a, m - 1, d).getDay()]} · ${s.slice(0, 5)}`;
+  const w = SEMANA[new Date(a, m - 1, d).getDay()];
+  return `${w[0].toUpperCase()}${w.slice(1)} · ${s.slice(0, 5)}`;
 };
 
 /** { "dd/mm/aaaa": { lojaId: [vendas] } } — os dias fechados e o dia aberto (hoje). */
@@ -71,8 +72,8 @@ export default function PainelDonoFechamento({ lojas }) {
         <button type="button" role="tab" aria-selected={qual === "todas"} className={qual === "todas" ? "on" : ""} onClick={() => setQual("todas")}>{lojas.length === 2 ? "As duas juntas" : "Todas juntas"}</button>
       </div>
       <div className="pd-fech-resumo">
-        <div className="pd-fech-total"><span>Total vendido</span><b>R$ {moeda(r.total)}</b><small>{r.pedidos} pedidos · {r.itens} itens · ticket R$ {moeda(r.ticket)}</small></div>
-        {r.lojas && r.lojas.map((l) => <div key={l.nome} className="pd-linha"><span>{l.nome} · {l.pedidos} pedidos</span><b>R$ {moeda(l.total)}</b></div>)}
+        <div className="pd-fech-total"><span>Total vendido</span><b>R$ {moeda(r.total)}</b><small>{r.pedidos} {r.pedidos === 1 ? "pedido" : "pedidos"} · {r.itens} {r.itens === 1 ? "item" : "itens"} · ticket R$ {moeda(r.ticket)}</small></div>
+        {r.lojas && r.lojas.map((l) => <div key={l.nome} className="pd-linha"><span>{l.nome} · {l.pedidos} {l.pedidos === 1 ? "pedido" : "pedidos"}</span><b>R$ {moeda(l.total)}</b></div>)}
         {r.formas.length > 0 && <h3>Como pagaram</h3>}
         {r.formas.map((f) => <div key={f.forma} className="pd-linha"><span>{f.forma}</span><b>R$ {moeda(f.valor)}</b></div>)}
       </div>
