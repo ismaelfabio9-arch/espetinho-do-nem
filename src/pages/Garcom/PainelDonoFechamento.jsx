@@ -1,6 +1,8 @@
 // Painel do Dono: fechamento do dia para imprimir — de uma loja ou de todas juntas. Fica só aqui
 // (no celular do dono, com o login dele); a loja com "Equipe não vê valores" não mostra o resumo ao encerrar o dia.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { aconteceuNoDia } from "../../utils/aconteceu";
+import { dbDono } from "../../donoAuth";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
@@ -39,11 +41,27 @@ export default function PainelDonoFechamento({ lojas }) {
   const [data, setData] = useState("");
   const [qual, setQual] = useState("todas");
   const [relatorio, setRelatorio] = useState(false);
+  // O que aconteceu em cada loja no dia escolhido (o registro), para o relatório: { "lojaId|dd/mm/aaaa": [...] }.
+  const [eventos, setEventos] = useState({});
   const dia = data && porDia[data] ? data : datas[0] || hojeBR();
   const escolhidas = qual === "todas" ? lojas : lojas.filter((l) => l.id === qual);
 
+  const chaveEscolha = `${qual}|${dia}`;
+  useEffect(() => {
+    const [d, m, a] = dia.split("/");
+    const iso = `${a}-${m}-${d}`;
+    const juntas = escolhidas.length > 1;
+    escolhidas.forEach((l) => {
+      const k = `${l.id}|${dia}`;
+      if (eventos[k]) return;
+      aconteceuNoDia(dbDono, ["mesasLojas", l.id], iso, juntas ? l.nome : "").then((lista) => setEventos((x) => ({ ...x, [k]: lista })));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveEscolha]);
+
   const r = useMemo(() => {
-    const vendas = escolhidas.flatMap((l) => (porDia[dia] || {})[l.id] || []);
+    const juntas = escolhidas.length > 1;
+    const vendas = escolhidas.flatMap((l) => ((porDia[dia] || {})[l.id] || []).map((v) => (juntas ? { ...v, _loja: l.nome } : v)));
     const base = calcularResumoDia(vendas);
     const lojasR = escolhidas.length > 1
       ? escolhidas.map((l) => {
@@ -59,8 +77,9 @@ export default function PainelDonoFechamento({ lojas }) {
     const completo = ultimo
       ? { gaveta: ultimo.gaveta || null, donaTirou: ultimo.donaTirou || 0, ficaNoCaixa: ultimo.ficaNoCaixa ?? null, paraCaixaLoja: ultimo.paraCaixaLoja || 0, saidas: ultimo.saidas || [], saidasTotal: ultimo.saidasTotal || 0, acabou: ultimo.acabou || [], mexido: ultimo.mexido || null }
       : {};
-    return { ...base, ...completo, fechadasNoEncerramento, data: rotuloDia(dia), titulo: "FECHAMENTO DO DIA", lojas: lojasR };
-  }, [escolhidas, porDia, dia]);
+    const aconteceu = escolhidas.flatMap((l) => eventos[`${l.id}|${dia}`] || []).sort((a, b) => String(a.em).localeCompare(String(b.em)));
+    return { ...base, ...completo, fechadasNoEncerramento, aconteceu, data: rotuloDia(dia), titulo: "FECHAMENTO DO DIA", lojas: lojasR };
+  }, [escolhidas, porDia, dia, eventos]);
 
   const nome = escolhidas.length > 1 ? escolhidas.map((l) => l.nome).join(" + ") : escolhidas[0]?.nome || "";
 

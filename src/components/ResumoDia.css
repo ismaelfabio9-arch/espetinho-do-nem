@@ -48,3 +48,8 @@ html body .rd-bt a.w { background: #25d366 !important; border-color: #25d366 !im
 }
 .rd-aviso { margin: 10px 16px 0; padding: 10px 12px; border-radius: 12px; background: #3a2a07; color: #fde68a !important; font-size: 13.5px; }
 @media (min-width: 900px) { .rd-aviso { grid-column: 1 / -1; margin: 6px 0 0; } }
+/* Mesas e pedidos do dia / O que aconteceu: cada um com os itens embaixo. */
+.rd-mesas .rd-mesa { padding: 8px 0; border-top: 1px solid #2a2a2a; }
+.rd-mesas .rd-mesa:first-of-type { border-top: 0; }
+.rd-mesas .rd-fp span small { display: block; color: #a1a1aa; font-size: 12px; margin-top: 2px; }
+.rd-mesa-item { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0 1px 10px; color: #d4d4d8; font-size: 13px; }

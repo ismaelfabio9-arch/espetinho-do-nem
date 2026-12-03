@@ -29,6 +29,7 @@ import "../../styles/Garcom/AvisoCaixa.css";
 import WhatsLojaConfig from "../../components/WhatsLojaConfig";
 import SonsConfig from "../../components/SonsConfig";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
+import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
 import FechamentoDia from "../../components/FechamentoDia";
 import { SenhaDonaConfig, useComSenha } from "../../components/SenhaDona";
 import { isoDia } from "../../utils/financas";
@@ -303,7 +304,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
       registrar({ area: "dinheiro", acao: "Encerrou o dia", texto: `Total do dia R$ ${resumo.total.toFixed(2).replace(".", ",")} em ${resumo.pedidos} pedidos`, valor: resumo.total, detalhes: resumo.formas.map((f) => `${f.forma}: R$ ${f.valor.toFixed(2).replace(".", ",")}`) });
       mostrarMensagem(valoresSoDono ? "Dia encerrado. O fechamento fica no Painel do Dono." : "Dia encerrado.");
       setModalEncerrarDia(false);
-      if (resumoNoFechamento && !valoresSoDono) setResumoDia(resumo);
+      if (resumoNoFechamento && !valoresSoDono) setResumoDia({ ...resumo, aconteceu: await aconteceuNoDia(db, L(), isoDoDia()) });
     } catch (erro) {
       console.error("Erro ao encerrar dia:", erro);
       mostrarMensagem("Erro ao encerrar o dia.");
