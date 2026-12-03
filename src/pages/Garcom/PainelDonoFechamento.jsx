@@ -27,6 +27,11 @@ function vendasPorDia(lojas) {
   return dias;
 }
 
+/** Os fechamentos gravados no dia (o que o encerramento guardou além das vendas: mesas fechadas, gaveta…). */
+function fechamentosDoDia(loja, data) {
+  return (loja.dias || []).filter((f) => f.data === data);
+}
+
 export default function PainelDonoFechamento({ lojas }) {
   const config = useConfigImpressora();
   const porDia = useMemo(() => vendasPorDia(lojas), [lojas]);
@@ -46,7 +51,15 @@ export default function PainelDonoFechamento({ lojas }) {
           return { nome: l.nome, total: v.reduce((s, x) => s + Number(x.total || 0), 0), pedidos: v.length };
         })
       : null;
-    return { ...base, data: rotuloDia(dia), titulo: "FECHAMENTO DO DIA", lojas: lojasR };
+    const fechs = escolhidas.flatMap((l) => fechamentosDoDia(l, dia));
+    const fechadasNoEncerramento = fechs.reduce((t, f) => t + Number(f.fechadasNoEncerramento || 0), 0);
+    // Uma loja só, com o fechamento completo (Dinheiro completo): a gaveta, a saída de alimento, o que acabou
+    // e o que mexeram nas comandas, igual ao cupom do fechamento feito na loja.
+    const ultimo = escolhidas.length === 1 ? fechs.filter((f) => f.gaveta || f.mexido || (f.saidas || []).length || (f.acabou || []).length).pop() : null;
+    const completo = ultimo
+      ? { gaveta: ultimo.gaveta || null, donaTirou: ultimo.donaTirou || 0, ficaNoCaixa: ultimo.ficaNoCaixa ?? null, paraCaixaLoja: ultimo.paraCaixaLoja || 0, saidas: ultimo.saidas || [], saidasTotal: ultimo.saidasTotal || 0, acabou: ultimo.acabou || [], mexido: ultimo.mexido || null }
+      : {};
+    return { ...base, ...completo, fechadasNoEncerramento, data: rotuloDia(dia), titulo: "FECHAMENTO DO DIA", lojas: lojasR };
   }, [escolhidas, porDia, dia]);
 
   const nome = escolhidas.length > 1 ? escolhidas.map((l) => l.nome).join(" + ") : escolhidas[0]?.nome || "";
