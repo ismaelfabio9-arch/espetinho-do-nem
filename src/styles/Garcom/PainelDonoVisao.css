@@ -225,3 +225,6 @@ body.dark .pd-reg-pessoas em small { color: #fbbf24 !important; }
   .pd-fech h2, .pd-fech-resumo, .pd-fech-imprimir { grid-column: 1 / -1; }
 }
 .pdl-tr .pdl-sem { color: var(--muted) !important; font-weight: 600; font-size: 12.5px; }
+.pd-fech-ver { height: 46px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.pd-fech-ver:disabled { opacity: .5; cursor: default; }
+@media (min-width: 900px) { .pd-fech-ver { grid-column: 1; } .pd-fech-imprimir { grid-column: 2; } }
