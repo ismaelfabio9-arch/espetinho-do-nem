@@ -54,6 +54,7 @@ function textoResumo(r, loja) {
     `Total vendido: *${R(r.total)}*`,
     `${r.pedidos} pedidos · ${r.itens} itens · ticket médio ${R(r.ticket)}`,
     `Mesas: ${r.mesas} · Balcão/viagem: ${r.balcao}`,
+    ...(r.lojas && r.lojas.length ? ["", "*Por loja*", ...r.lojas.map((l) => `${l.nome}: ${R(l.total)} (${l.pedidos} pedidos)`)] : []),
     "",
     "*Mais vendidos*",
     ...r.produtos.slice(0, 10).map((p, k) => `${k + 1}. ${p.nome}: ${p.qtd}× · ${R(p.total)}`),
@@ -63,18 +64,22 @@ function textoResumo(r, loja) {
   ].join("\n");
 }
 
-export default function ResumoDia({ resumo: r, loja = "", onFechar }) {
+// rotulo: o texto de cima ("Dia encerrado"; no Painel do Dono, "Fechamento"). nomeImpressao: nome no topo do cupom
+// (no Painel do Dono, a loja escolhida ou "Loja 1 + Loja 2").
+export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Dia encerrado", nomeImpressao = "" }) {
   const configImpressora = useConfigImpressora();
   const maior = Math.max(1, ...r.produtos.map((p) => p.total));
   function imprimirResumo() {
-    imprimir(gerarResumoDiaHTML(r, configImpressora), configImpressora?.larguraPapel || "58mm");
+    const cfg = nomeImpressao ? { ...configImpressora, nomeEstabelecimento: nomeImpressao, endereco: "", telefone: "" } : configImpressora;
+    imprimir(gerarResumoDiaHTML(r, cfg), configImpressora?.larguraPapel || "58mm");
   }
   return (
     <div className="rd-fundo" role="dialog" aria-modal="true" aria-label="Resumo do dia">
       <div className="rd">
         <div className="rd-cab">
-          <small>Dia encerrado · {r.data}{r.de ? ` · das ${r.de} às ${r.ate}` : ""}</small>
+          <small>{rotulo} · {r.data}{r.de ? ` · das ${r.de} às ${r.ate}` : ""}</small>
           <h1>Resumo do dia</h1>
+          {loja && rotulo !== "Dia encerrado" && <small>{loja}</small>}
         </div>
         <div className="rd-card rd-big">
           <small>Total vendido</small>
@@ -86,6 +91,14 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar }) {
           <div><small>Balcão / viagem</small><b>{r.balcao}</b></div>
           <div><small>Ticket médio</small><b>{R(r.ticket)}</b></div>
         </div>
+        {r.lojas && r.lojas.length > 0 && (
+          <div className="rd-card rd-formas">
+            <h3>Por loja</h3>
+            {r.lojas.map((l) => (
+              <div key={l.nome} className="rd-fp"><span>{l.nome} · {l.pedidos} {l.pedidos === 1 ? "pedido" : "pedidos"}</span><b>{R(l.total)}</b></div>
+            ))}
+          </div>
+        )}
         {r.fechadasNoEncerramento > 0 && (
           <p className="rd-aviso">{r.fechadasNoEncerramento} {r.fechadasNoEncerramento === 1 ? "mesa aberta foi fechada" : "mesas abertas foram fechadas"} no encerramento.</p>
         )}

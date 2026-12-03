@@ -1,7 +1,7 @@
 // Painel do Dono: fechamento do dia para imprimir — de uma loja ou de todas juntas. Fica só aqui
 // (no celular do dono, com o login dele); a loja com "Equipe não vê valores" não mostra o resumo ao encerrar o dia.
 import { useMemo, useState } from "react";
-import { calcularResumoDia } from "../../components/ResumoDia";
+import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
 
@@ -33,6 +33,7 @@ export default function PainelDonoFechamento({ lojas }) {
   const datas = useMemo(() => Object.keys(porDia).sort((a, b) => chaveData(b).localeCompare(chaveData(a))).slice(0, 30), [porDia]);
   const [data, setData] = useState("");
   const [qual, setQual] = useState("todas");
+  const [relatorio, setRelatorio] = useState(false);
   const dia = data && porDia[data] ? data : datas[0] || hojeBR();
   const escolhidas = qual === "todas" ? lojas : lojas.filter((l) => l.id === qual);
 
@@ -77,9 +78,21 @@ export default function PainelDonoFechamento({ lojas }) {
         {r.formas.length > 0 && <h3>Como pagaram</h3>}
         {r.formas.map((f) => <div key={f.forma} className="pd-linha"><span>{f.forma}</span><b>R$ {moeda(f.valor)}</b></div>)}
       </div>
+      <button type="button" className="pd-fech-ver" onClick={() => setRelatorio(true)} disabled={!r.pedidos}>
+        Ver relatório do dia
+      </button>
       <button type="button" className="pd-fech-imprimir" onClick={imprimirFechamento} disabled={!r.pedidos}>
         {r.pedidos ? `Imprimir fechamento · ${qual === "todas" ? (lojas.length === 2 ? "as duas lojas" : "todas as lojas") : nome}` : "Sem vendas neste dia"}
       </button>
+      {relatorio && (
+        <ResumoDia
+          resumo={r}
+          loja={nome}
+          nomeImpressao={nome}
+          rotulo={dia === hojeBR() && lojas.some((l) => (l.hoje || []).length) ? "Dia em andamento" : "Fechamento"}
+          onFechar={() => setRelatorio(false)}
+        />
+      )}
     </section>
   );
 }
