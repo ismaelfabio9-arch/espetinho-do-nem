@@ -30,6 +30,26 @@ export function calcularResumoDia(vendas) {
       formas[f] = (formas[f] || 0) + Number(p.valor || 0);
     });
   });
+  // Cada mesa / pedido do dia, na ordem em que abriu: o que pediu, quanto deu e como pagou.
+  const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
+  const mesasDia = vendas
+    .map((v) => {
+      const inicio = v.abertaEm || v.criadoEm || v.finalizadoEm || v.fechadaEm || "";
+      const fim = v.fechadaEm || v.finalizadoEm || "";
+      const lista = Array.isArray(v.pagamentos) && v.pagamentos.length ? v.pagamentos.map((p) => p.forma).filter(Boolean) : [v.formaPagamento].filter(Boolean);
+      return {
+        ordem: Date.parse(inicio) || 0,
+        loja: v._loja || "",
+        titulo: v.titulo && !/^(pedido viagem|para viagem)$/i.test(v.titulo) ? v.titulo : v.mesa ? `Mesa ${v.mesa}` : v.origem === "entrega" ? "Entrega" : "Balcão",
+        cliente: v.cliente && !String(v.titulo || "").includes(v.cliente) ? v.cliente : "",
+        de: hora(inicio),
+        ate: hora(fim),
+        forma: [...new Set(lista)].join(" + "),
+        total: Math.round(Number(v.total || 0) * 100) / 100,
+        itens: (v.itens || []).map((i) => ({ qtd: qtd(i), nome: nomeProduto(i), valor: Math.round(Number(i.preco || 0) * qtd(i) * 100) / 100 })).filter((i) => i.qtd),
+      };
+    })
+    .sort((a, b) => a.ordem - b.ordem);
   const horas = vendas.flatMap((v) => [v.abertaEm, v.finalizadoEm, v.fechadaEm].filter(Boolean)).map((h) => Date.parse(h)).filter(Number.isFinite).sort((a, b) => a - b);
   return {
     data: new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }),
@@ -42,6 +62,7 @@ export function calcularResumoDia(vendas) {
     balcao: vendas.length - mesas,
     ticket: vendas.length ? Math.round((total / vendas.length) * 100) / 100 : 0,
     produtos: Object.values(produtos).sort((a, b) => b.total - a.total || b.qtd - a.qtd),
+    mesasDia,
     formas: Object.entries(formas).map(([forma, valor]) => ({ forma, valor: Math.round(valor * 100) / 100 })).sort((a, b) => b.valor - a.valor),
   };
 }
@@ -164,6 +185,42 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             {r.mexido.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
           </div>
         ) : null}
+        {(r.mesasDia || []).length > 0 && (
+          <div className="rd-card rd-formas rd-mesas">
+            <h3>Mesas e pedidos do dia ({r.mesasDia.length})</h3>
+            {r.mesasDia.map((m, k) => (
+              <div key={k} className="rd-mesa">
+                <div className="rd-fp">
+                  <span>
+                    <b>{m.loja ? `${m.loja} · ` : ""}{m.titulo}</b>
+                    {m.cliente ? ` · ${m.cliente}` : ""}
+                    <small>{m.de}{m.ate && m.ate !== m.de ? ` às ${m.ate}` : ""}{m.forma ? ` · ${m.forma}` : ""}</small>
+                  </span>
+                  <b>{R(m.total)}</b>
+                </div>
+                {m.itens.map((i, j) => (
+                  <div key={j} className="rd-mesa-item"><span>{i.qtd}× {i.nome}</span><span>{R(i.valor)}</span></div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {(r.aconteceu || []).length > 0 && (
+          <div className="rd-card rd-formas rd-mesas">
+            <h3>O que aconteceu na loja ({r.aconteceu.length})</h3>
+            {r.aconteceu.map((a, k) => (
+              <div key={k} className="rd-mesa">
+                <div className="rd-fp">
+                  <span>
+                    <b>{a.hora ? `${a.hora} · ` : ""}{a.loja ? `${a.loja} · ` : ""}{a.acao}</b>
+                    <small>{[a.texto, a.mesa ? `Mesa ${a.mesa}` : "", a.motivo, a.por ? `por ${a.por}` : ""].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  {a.valor ? <b>{R(Math.abs(a.valor))}</b> : <span />}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="rd-bt">
           <button type="button" onClick={imprimirResumo}>Imprimir</button>
           <a className="w" href={`https://wa.me/?text=${encodeURIComponent(textoResumo(r, loja))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
