@@ -233,6 +233,8 @@ function Config() {
   totalItens,
   produtos: Object.values(produtosVendidos),
   vendasDia,
+  // Mesas que estavam abertas e fecharam no encerramento (o Painel do Dono mostra no relatório do dia).
+  fechadasNoEncerramento: fechadas || 0,
   criadoEm: serverTimestamp(),
 };
 

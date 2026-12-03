@@ -125,6 +125,45 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             ))}
           </div>
         )}
+        {r.gaveta && (
+          <div className="rd-card rd-formas">
+            <h3>Gaveta</h3>
+            <div className="rd-fp"><span>Abriu com</span><b>{R(r.gaveta.inicial)}</b></div>
+            <div className="rd-fp"><span>Vendas em dinheiro</span><b>{R(r.gaveta.dinheiro)}</b></div>
+            {(r.gaveta.movimentos || []).map((m, k) => (
+              <div key={k} className="rd-fp"><span>{m.tipo === "sangria" ? "Sangria" : "Reforço"}{m.motivo ? ` (${m.motivo})` : ""}</span><b>{m.tipo === "sangria" ? "− " : "+ "}{R(m.valor)}</b></div>
+            ))}
+            <div className="rd-fp"><span>Tinha na gaveta</span><b>{R(r.gaveta.esperado)}</b></div>
+            {r.donaTirou > 0 && <div className="rd-fp"><span>Dona tirou</span><b>{R(r.donaTirou)}</b></div>}
+            {r.paraCaixaLoja > 0 && <div className="rd-fp"><span>Foi para o caixa do mês</span><b>{R(r.paraCaixaLoja)}</b></div>}
+            {typeof r.ficaNoCaixa === "number" && <div className="rd-fp"><span>Ficou na gaveta</span><b>{R(r.ficaNoCaixa)}</b></div>}
+          </div>
+        )}
+        {(r.saidas || []).length > 0 && (
+          <div className="rd-card rd-formas">
+            <h3>Saída de alimento</h3>
+            {r.saidas.map((x, k) => (
+              <div key={k} className="rd-fp"><span>{x.texto}{x.motivo ? ` · ${x.motivo.toLowerCase()}` : ""}</span><b>{x.qtd || R(x.valor)}</b></div>
+            ))}
+            <div className="rd-fp"><span>Perdido</span><b>{R(r.saidasTotal)}</b></div>
+          </div>
+        )}
+        {(r.acabou || []).length > 0 && (
+          <div className="rd-card rd-formas">
+            <h3>Acabou</h3>
+            {r.acabou.map((a, k) => (
+              <div key={k} className="rd-fp"><span>{a.nome}</span><b>{a.em ? new Date(a.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}</b></div>
+            ))}
+          </div>
+        )}
+        {r.mexido && (r.mexido.tirados || r.mexido.saiuDiferente || r.mexido.cortesias) ? (
+          <div className="rd-card rd-formas">
+            <h3>Nas comandas</h3>
+            {r.mexido.tirados > 0 && <div className="rd-fp"><span>Itens tirados ({r.mexido.tirados})</span><b>{R(r.mexido.tiradosValor)}</b></div>}
+            {r.mexido.saiuDiferente > 0 && <div className="rd-fp"><span>Saiu diferente</span><b>{r.mexido.saiuDiferente}</b></div>}
+            {r.mexido.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
+          </div>
+        ) : null}
         <div className="rd-bt">
           <button type="button" onClick={imprimirResumo}>Imprimir</button>
           <a className="w" href={`https://wa.me/?text=${encodeURIComponent(textoResumo(r, loja))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
