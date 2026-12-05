@@ -826,13 +826,16 @@ if (pedidosDaMesa.length === 0) {
     try {
       const pedidosRef = collection(db, ...L(), "pedidos");
 
-      const consultaMesa = query(
-        pedidosRef,
-        where("tipo", "==", "mesa"),
-        where("mesa", "==", Number(id))
-      );
-
-      const resultado = await getDocs(consultaMesa);
+      // Os pedidos da mesa do mesmo jeito que a tela mostra (número da mesa como número ou texto). Se mesmo
+      // assim não vier nada mas a tela mostra itens, busca pelos pedidos que a tela está mostrando: o
+      // comprovante nunca sai vazio de uma mesa com pedido.
+      const todosMesa = await getDocs(query(pedidosRef, where("tipo", "==", "mesa")));
+      let docsDaMesa = todosMesa.docs.filter((d) => Number(d.data().mesa) === Number(id));
+      if (!docsDaMesa.length && todosPedidosIds.length) {
+        const achados = await Promise.all(todosPedidosIds.map((pid) => getDoc(doc(db, ...L(), "pedidos", pid)).catch(() => null)));
+        docsDaMesa = achados.filter((d) => d?.exists());
+      }
+      const resultado = { docs: docsDaMesa, empty: !docsDaMesa.length };
 
       // Taxa da maquininha repassada ao cliente (só débito/crédito com "passar para o cliente").
       const totalTodos = resultado.docs.reduce((s, d) => s + (d.data().itens || []).reduce((t, i) => t + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0), 0);
@@ -859,9 +862,8 @@ if (pedidosDaMesa.length === 0) {
       // Emite o comprovante do cliente ANTES de apagar os pedidos abertos,
       // já que os documentos de "pedidos" são a fonte dos itens/total.
       if (emitirComprovante) {
-        const todosItens = resultado.docs.flatMap(
-          (documento) => documento.data().itens || []
-        );
+        // Conta líquida (o que foi tirado da comanda já descontado), igual à tela da mesa.
+        const todosItens = liquidar(resultado.docs.flatMap((documento) => documento.data().itens || []));
 
         const totalComprovante = todosItens.reduce(
           (soma, item) =>
@@ -880,7 +882,9 @@ if (pedidosDaMesa.length === 0) {
           taxaPct: pagamentosFinal ? 0 : cartao.taxaPct,
         });
 
-        if (configImpressora.habilitada) {
+        // Mesa sem nenhum item: não imprime um comprovante em branco (R$ 0,00).
+        if (!todosItens.length) mostrarNotificacao("A mesa estava sem itens: o comprovante não foi impresso.");
+        else if (configImpressora.habilitada) {
           await imprimir(html, configImpressora.larguraPapel);
         }
       }
