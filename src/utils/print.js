@@ -29,6 +29,7 @@ import { formatarMoeda } from "./texto";
 import { addDoc, collection, serverTimestamp } from "../firestore";
 import { db } from "../firebase";
 import { L, getLoja } from "../loja";
+import { getTenant } from "../tenant";
 
 const CHAVE_SESSAO = "espetinho_impressos";
 
@@ -296,7 +297,8 @@ function enviarParaPc(conteudoHTML, larguraPapel) {
     aviso("Não deu para mandar para o computador. Tente de novo.", "#b91c1c");
   });
   if (Date.now() - sinalPcMs < SEM_SINAL_PC_MS) {
-    aviso("🖨️ Enviado para a impressora do computador", "#15803d");
+    const nome = getTenant().loja?.name;
+    aviso(nome ? `🖨️ Enviado para a impressora da ${nome}` : "🖨️ Enviado para a impressora do computador", "#15803d");
   } else {
     aviso("⚠️ O computador da impressora está sem sinal. A comanda sai quando o sistema estiver aberto nele.", "#b45309");
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, doc, onSnapshot, query, runTransaction, setDoc, where } from "../firestore";
+import { collection, doc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { useConfigImpressora } from "../hooks/useConfigImpressora";
@@ -12,6 +12,9 @@ import {
 
 // Comanda mandada pelo celular que ficou esperando mais que isso (computador fechado) não sai mais.
 const VALIDADE_MS = 30 * 60 * 1000;
+// Diferença entre o relógio deste computador e o do servidor. A validade da comanda é contada pela hora
+// do servidor: com o relógio do computador adiantado, a comanda do celular parecia velha e era descartada.
+let diferencaRelogio = null;
 
 /**
  * Fica ligado em todas as telas da equipe.
@@ -50,9 +53,14 @@ export default function EstacaoImpressao() {
   useEffect(() => {
     if (!imprimeAqui) return undefined;
 
-    const darSinal = () =>
-      setDoc(doc(db, ...L(), "estacaoImpressao", "pc"), { vistoMs: Date.now() }).catch(() => {});
+    const refSinal = doc(db, ...L(), "estacaoImpressao", "pc");
+    const darSinal = () => setDoc(refSinal, { vistoMs: Date.now(), vistoEm: serverTimestamp() }).catch(() => {});
     darSinal();
+    // Acerta a diferença de relógio com a hora que o servidor gravou no sinal.
+    const cancelarRelogio = onSnapshot(refSinal, (snap) => {
+      const d = snap.data();
+      if (!snap.metadata?.hasPendingWrites && d?.vistoEm?.toMillis && d.vistoMs) diferencaRelogio = d.vistoEm.toMillis() - d.vistoMs;
+    }, () => {});
     const relogio = setInterval(darSinal, 60 * 1000);
 
     let fila = Promise.resolve();
@@ -72,6 +80,7 @@ export default function EstacaoImpressao() {
     return () => {
       clearInterval(relogio);
       cancelar();
+      cancelarRelogio();
     };
   }, [imprimeAqui]);
 
@@ -115,7 +124,10 @@ async function pegarEImprimir(ref) {
     return;
   }
   if (!dados || !dados.html) return;
-  if (Date.now() - Number(dados.criadoMs || 0) > VALIDADE_MS) return;
+  // Hora do servidor de quando o celular mandou (sem depender do relógio do celular nem deste computador).
+  const criado = dados.criadoEm?.toMillis ? dados.criadoEm.toMillis() : 0;
+  // Enquanto não sabe a diferença de relógio, imprime (melhor sair do que sumir).
+  if (criado && diferencaRelogio !== null && Date.now() + diferencaRelogio - criado > VALIDADE_MS) return;
   await imprimirAqui(dados.html, dados.larguraPapel || "58mm", true);
   // Um respiro entre uma comanda e outra.
   await new Promise((resolve) => setTimeout(resolve, 1500));
