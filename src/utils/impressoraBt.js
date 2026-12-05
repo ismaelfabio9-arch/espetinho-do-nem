@@ -4,10 +4,36 @@
 // Funciona no Chrome do Android e do computador com impressoras Bluetooth BLE (as "POS-58/80"
 // comuns têm). No iPhone o navegador não deixa usar Bluetooth.
 import { SERVICOS_CANDIDATOS } from "./bluetoothPrinter";
+import { getLoja, MULTI } from "../loja";
+import { getTenant } from "../tenant";
 
 const SERVICOS = [...new Set([...SERVICOS_CANDIDATOS, "e7810a71-73ae-499d-8c15-faa9aef0c3f2", "000018f0-0000-1000-8000-00805f9b34fb"])];
 const PADRAO = new Set(["00001800-0000-1000-8000-00805f9b34fb", "00001801-0000-1000-8000-00805f9b34fb", "0000180a-0000-1000-8000-00805f9b34fb", "0000180f-0000-1000-8000-00805f9b34fb"]);
-const CHAVE_NOME = "impressora_bt_nome";
+// A impressora Bluetooth fica salva por loja: o aparelho do dono que abre a loja 2 pelo Painel do Dono
+// não herda a Bluetooth da loja 1 (senão o papel sairia na loja 1, e a loja 2 nunca receberia).
+const CHAVE_BASE = "impressora_bt_nome";
+// Loja única (instalação própria): a chave é a de sempre. Em várias lojas (iftechpe.com.br/mesas) a
+// impressora é salva por loja, para o aparelho do dono não levar a Bluetooth da loja 1 para a loja 2.
+const chaveNome = () => (MULTI ? `${CHAVE_BASE}_${getLoja() || "loja"}` : CHAVE_BASE);
+// Migra a impressora antiga (que era do aparelho todo) para esta loja só quando o aparelho tem uma
+// loja só: num aparelho que entrou em várias não dá para saber de qual loja era a Bluetooth, então
+// nessas o dono reconecta uma vez na loja onde usa a impressora.
+let migrou = false;
+function migrarSeNecessario() {
+  if (migrou || !MULTI) return;
+  try {
+    const antiga = localStorage.getItem(CHAVE_BASE);
+    if (!antiga || !getLoja()) return;
+    migrou = true;
+    const qtdLojas = (getTenant().lojas || []).length || 1;
+    if (qtdLojas <= 1) {
+      if (!localStorage.getItem(chaveNome())) localStorage.setItem(chaveNome(), antiga);
+      localStorage.removeItem(CHAVE_BASE);
+    }
+  } catch {
+    /* sem localStorage */
+  }
+}
 
 let dispositivo = null;
 let canal = null; // característica onde a impressora recebe os dados
@@ -18,7 +44,8 @@ export const btSuportado = () => typeof navigator !== "undefined" && Boolean(nav
 export const btConectada = () => Boolean(canal && dispositivo?.gatt?.connected);
 export function btNomeSalvo() {
   try {
-    return localStorage.getItem(CHAVE_NOME) || "";
+    migrarSeNecessario();
+    return localStorage.getItem(chaveNome()) || "";
   } catch {
     return "";
   }
@@ -52,7 +79,7 @@ async function abrir(d) {
     avisar();
   });
   try {
-    localStorage.setItem(CHAVE_NOME, d.name || "Impressora");
+    localStorage.setItem(chaveNome(), d.name || "Impressora");
   } catch {
     /* sem localStorage */
   }
@@ -96,7 +123,7 @@ export function btDesconectar() {
   dispositivo = null;
   canal = null;
   try {
-    localStorage.removeItem(CHAVE_NOME);
+    localStorage.removeItem(chaveNome());
   } catch {
     /* sem localStorage */
   }
