@@ -1,4 +1,5 @@
 import { AvisoImpressoraBt } from "../../components/ImpressoraBt";
+import { SeletorLoja } from "../../components/TrocaLoja";
 import { liquidar } from "../../utils/itensMesa";
 import { useRecurso } from "../../recursos";
 import { L } from "../../loja";
@@ -636,6 +637,7 @@ function Dashboard() {
 
       <AvisoCaixa />
       <AvisoImpressoraBt />
+      <SeletorLoja />
 
       {!semValores && (
       <section className="summary-ref">

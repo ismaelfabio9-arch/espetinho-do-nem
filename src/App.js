@@ -26,6 +26,7 @@ import NovoPedido from "./pages/Garcom/NovoPedido";
 import PainelDono from "./pages/Garcom/PainelDono";
 import SeLigado from "./components/SeLigado";
 import EstacaoImpressao from "./components/EstacaoImpressao";
+import { FaixaOutraLoja } from "./components/TrocaLoja";
 import AvisosSom from "./components/AvisosSom";
 import { Vendas, CardapioArea, Dinheiro } from "./pages/Garcom/Areas";
 import { Navigate, useLocation } from "react-router-dom";
@@ -104,6 +105,7 @@ function TelasEquipe() {
   return (
     <>
     <BloqueioSenha />
+    <FaixaOutraLoja />
     <Atalhos />
     <EstacaoImpressao />
     <AvisosSom />
