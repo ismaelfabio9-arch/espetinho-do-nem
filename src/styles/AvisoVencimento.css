@@ -1,0 +1,6 @@
+.aviso-vence { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; text-decoration: none; font-size: 14px; line-height: 1.35; background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; }
+.aviso-vence b { white-space: nowrap; border-radius: 10px; padding: 8px 12px; font-size: 14px; background: #1d4ed8; color: #fff; }
+.aviso-vence.atraso { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+.aviso-vence.atraso b { background: #b91c1c; }
+body.dark .aviso-vence { background: #172554; color: #dbeafe; border-color: #1e40af; }
+body.dark .aviso-vence.atraso { background: #450a0a; color: #fecaca; border-color: #7f1d1d; }

@@ -27,6 +27,7 @@ import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import { useSouDono } from "../../tenant";
 import AvisoCaixa from "../../components/AvisoCaixa";
+import AvisoVencimento from "../../components/AvisoVencimento";
 
 function MesaIcon({ size = 24, strokeWidth = 2 }) {
   return (
@@ -634,6 +635,7 @@ function Dashboard() {
         </Link>
       </header>
 
+      <AvisoVencimento />
       <AvisoCaixa />
       <AvisoImpressoraBt />
 
