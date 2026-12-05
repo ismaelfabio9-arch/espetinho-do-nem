@@ -101,11 +101,8 @@ export default function PainelDonoFechamento({ lojas }) {
   }, [idsLojas]);
   const comPc = lojas.filter((l) => imp[l.id]?.config && imp[l.id].config.habilitada !== false && imp[l.id].config.imprimirNoPc);
   // Onde sai: a loja escolhida, se ela imprime pelo computador; juntas, a loja deste celular (ou a primeira com computador).
-  const destinoPadrao = (() => {
-    if (qual !== "todas") return comPc.some((l) => l.id === qual) ? qual : "aqui";
-    const daqui = comPc.find((l) => l.id === getLoja());
-    return (daqui || comPc[0])?.id || "aqui";
-  })();
+  // Sai na impressora da loja em que o celular está aberto (seja o fechamento de qual loja for).
+  const destinoPadrao = comPc.some((l) => l.id === getLoja()) ? getLoja() : "aqui";
   const [destinoEscolhido, setDestino] = useState("");
   const destino = destinoEscolhido && (destinoEscolhido === "aqui" || comPc.some((l) => l.id === destinoEscolhido)) ? destinoEscolhido : destinoPadrao;
   useEffect(() => setDestino(""), [qual]);
