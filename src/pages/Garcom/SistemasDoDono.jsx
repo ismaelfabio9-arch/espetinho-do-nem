@@ -15,7 +15,7 @@ function sistemaDe(c) {
   // Sistema de Mesas: no cadastro da IFTech o tipo dele é "espetinho" (o nome antigo); o link abre a loja certa.
   const ehMesas = c.comercio?.lojaId && (["espetinho", "mesas"].includes(c.comercio.kind) || String(c.accessUrl || "").includes("/mesas"));
   if (ehMesas) {
-    return { id: c.id, tipo: "mesas", titulo: nome, sub: [sistema, status].filter(Boolean).join(" · "), links: [{ rotulo: "Abrir", url: `/mesas/?loja=${encodeURIComponent(c.comercio.lojaId)}` }] };
+    return { id: c.id, tipo: "mesas", titulo: nome, sub: [sistema, status].filter(Boolean).join(" · "), lojaId: c.comercio.lojaId, links: [{ rotulo: "Abrir", url: `/mesas/?loja=${encodeURIComponent(c.comercio.lojaId)}` }] };
   }
   if (c.delivery) {
     const painel = c.panelUrl || c.delivery.panelUrl;
@@ -32,7 +32,7 @@ function sistemaDe(c) {
   return null;
 }
 
-export default function SistemasDoDono({ uid, lojaAtual }) {
+export default function SistemasDoDono({ uid, lojaAtual, onEntrarLoja }) {
   const [lista, setLista] = useState(null);
   useEffect(() => {
     let vivo = true;
@@ -76,7 +76,9 @@ export default function SistemasDoDono({ uid, lojaAtual }) {
                 <small>{x.sub}{aqui ? " · aberta agora" : ""}</small>
               </span>
               <span className="dono-sistema-btns">
-                {x.links.map((l) => (
+                {x.tipo === "mesas" && onEntrarLoja && !aqui ? (
+                  <button type="button" onClick={() => onEntrarLoja(x.lojaId)}>Abrir</button>
+                ) : x.links.map((l) => (
                   <a key={l.rotulo} href={l.url} {...(l.novaAba ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                     {l.rotulo}
                   </a>

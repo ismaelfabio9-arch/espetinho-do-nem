@@ -9,6 +9,8 @@ import { authDono, dbDono, entrarDono, sairDono } from "../../donoAuth";
 import PainelDonoVisao from "./PainelDonoVisao";
 import SistemasDoDono from "./SistemasDoDono";
 import { getLoja } from "../../loja";
+import { auth } from "../../firebase";
+import { escolherLoja, getTenant } from "../../tenant";
 import { useRecurso } from "../../recursos";
 import "../../styles/Garcom/PainelDono.css";
 
@@ -23,6 +25,33 @@ export default function PainelDono() {
   const [periodo, setPeriodo] = useState("hoje");
   const [atualizadoEm, setAtualizadoEm] = useState("");
   const sistemasLigado = useRecurso("sistemas-dono");
+  const [indo, setIndo] = useState("");
+  const [erroTroca, setErroTroca] = useState("");
+
+  // Entra na outra loja com este celular. Se o login deste celular ainda não é daquela loja, o dono
+  // libera (o celular passa a abrir as duas lojas, como um celular de cada uma).
+  async function entrarNaLoja(id) {
+    setIndo(id);
+    setErroTroca("");
+    try {
+      const eu = auth.currentUser;
+      if (eu && !(getTenant().lojas || []).some((l) => l.id === id)) {
+        const res = await fetch("/mesas/api/_levar-aparelho", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${(await authDono.currentUser?.getIdToken()) || ""}` },
+          body: JSON.stringify({ lojaId: id, origem: getLoja(), aparelho: await eu.getIdToken() }),
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          throw new Error(d.error || "Não deu para abrir a loja agora. Tente de novo.");
+        }
+      }
+      escolherLoja(id);
+    } catch (e) {
+      setErroTroca(e.message || "Não deu para abrir a loja agora. Confira a internet e tente de novo.");
+      setIndo("");
+    }
+  }
 
   // Sai do painel: encerra o login do dono (não fica salvo) e volta.
   const fechar = useCallback(() => {
@@ -96,7 +125,7 @@ export default function PainelDono() {
         <button type="button" className="voltar" onClick={() => { fechar(); navigate("/config"); }}>← Voltar</button>
       </div>
       {/* Os sistemas do dono (esta e as outras lojas, o Delivery…): abre direto, sem passar pelo site. */}
-      {user && sistemasLigado && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} />}
+      {user && sistemasLigado && <SistemasDoDono uid={user.uid} lojaAtual={getLoja()} onEntrarLoja={entrarNaLoja} />}
       {/* Dono com 2 ou mais lojas: entra em qualquer uma daqui (o aparelho passa a abrir a loja escolhida). */}
       {user && !sistemasLigado && acessos.length > 1 && (
         <section className="dono-sistemas no-print" aria-label="Trocar de loja">
@@ -112,12 +141,13 @@ export default function PainelDono() {
                     <small>{aqui ? "você está nesta loja" : "Sistema de Mesas"}</small>
                   </span>
                   <span className="dono-sistema-btns">
-                    {aqui ? <span className="dono-aqui">Aberta</span> : <a href={`/mesas/?loja=${encodeURIComponent(l.id)}`}>Entrar</a>}
+                    {aqui ? <span className="dono-aqui">Aberta</span> : <button type="button" onClick={() => entrarNaLoja(l.id)} disabled={!!indo}>{indo === l.id ? "Abrindo…" : "Entrar"}</button>}
                   </span>
                 </div>
               );
             })}
           </div>
+          {erroTroca && <p className="dono-erro">{erroTroca}</p>}
         </section>
       )}
 
