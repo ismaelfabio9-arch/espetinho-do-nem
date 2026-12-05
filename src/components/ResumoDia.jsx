@@ -87,10 +87,11 @@ function textoResumo(r, loja) {
 
 // rotulo: o texto de cima ("Dia encerrado"; no Painel do Dono, "Fechamento"). nomeImpressao: nome no topo do cupom
 // (no Painel do Dono, a loja escolhida ou "Loja 1 + Loja 2").
-export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Dia encerrado", nomeImpressao = "" }) {
+export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Dia encerrado", nomeImpressao = "", onImprimir = null }) {
   const configImpressora = useConfigImpressora();
   const maior = Math.max(1, ...r.produtos.map((p) => p.total));
   function imprimirResumo() {
+    if (onImprimir) return onImprimir();
     const cfg = nomeImpressao ? { ...configImpressora, nomeEstabelecimento: nomeImpressao, endereco: "", telefone: "" } : configImpressora;
     imprimir(gerarResumoDiaHTML(r, cfg), configImpressora?.larguraPapel || "58mm");
   }

@@ -304,10 +304,31 @@ function enviarParaPc(conteudoHTML, larguraPapel) {
 }
 
 /**
+ * Painel do Dono: manda o cupom para o computador da impressora de uma loja escolhida (pode ser outra
+ * loja, não a que este celular abriu). banco: o do Painel do Dono; vistoMs: último sinal do computador.
+ */
+export function mandarParaPcDaLoja(banco, lojaId, nomeLoja, conteudoHTML, larguraPapel = "58mm", vistoMs = 0) {
+  addDoc(collection(banco, "mesasLojas", lojaId, "impressoes"), {
+    status: "pendente",
+    html: conteudoHTML,
+    larguraPapel,
+    criadoMs: Date.now(),
+    criadoEm: serverTimestamp(),
+  }).catch((erro) => {
+    console.error("Erro ao mandar para o computador da loja:", erro);
+    aviso(`Não deu para mandar para o computador da ${nomeLoja}. Tente de novo.`, "#b91c1c");
+  });
+  if (Date.now() - Number(vistoMs || 0) < SEM_SINAL_PC_MS) aviso(`Enviado para a impressora da ${nomeLoja}`, "#15803d");
+  else aviso(`O computador da ${nomeLoja} está sem sinal. Sai quando o sistema estiver aberto nele.`, "#b45309");
+  return true;
+}
+
+/**
  * Imprime: manda para o computador da impressora quando essa função está ligada
  * (e este aparelho não é ele); senão abre a impressão aqui mesmo.
+ * soAqui: imprime neste aparelho (Bluetooth ou a impressão do aparelho), sem mandar para o computador.
  */
-export async function imprimir(conteudoHTML, larguraPapel = "58mm") {
+export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = false } = {}) {
   // Impressora Bluetooth ligada neste aparelho: imprime direto nela (não precisa de internet nem de computador).
   if (btConectada() || btNomeSalvo()) {
     try {
@@ -320,6 +341,7 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm") {
     }
   }
   // Sem internet a comanda não chega ao computador: imprime aqui mesmo (impressora do aparelho).
+  if (soAqui) return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
   if (mandarParaPc && !esteAparelhoImprime() && typeof navigator !== "undefined" && navigator.onLine === false) {
     aviso("Sem internet: imprimindo neste aparelho", "#b45309");
     return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
