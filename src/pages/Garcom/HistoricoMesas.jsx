@@ -18,7 +18,8 @@ import AbasTipo from "../../components/AbasTipo";
 import { TIPOS_VENDA, contarPorTipo, moeda, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 import { partesDoItem } from "../../utils/montagem";
 
-// semValores: funcionário da loja com "Equipe não vê valores": vê as mesas fechadas hoje (para restaurar), sem preço nenhum.
+// semValores: funcionário da loja com "Equipe não vê valores": vê as mesas fechadas hoje (para restaurar) com o
+// valor de cada mesa (para achar a mesa sem nome), mas sem o total do dia nem o preço de cada item.
 function HistoricoMesas({ emRelatorio = false, semValores = false }) {
   const [historico, setHistorico] = useState([]);
   const [mensagem, setMensagem] = useState("");
@@ -135,7 +136,8 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
                       : formatarData(mesa.finalizadoEm)}
                   </small>
                 </div>
-                {!semValores && <strong>R$ {moeda(mesa.total)}</strong>}
+                {/* O valor de cada mesa aparece também para a equipe: é como acham a mesa sem nome para restaurar. */}
+                <strong>R$ {moeda(mesa.total)}</strong>
               </div>
 
               <div className="hist-itens">
