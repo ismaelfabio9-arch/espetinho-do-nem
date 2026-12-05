@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { aconteceuNoDia } from "../../utils/aconteceu";
 import { dbDono } from "../../donoAuth";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
-import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
-import { useConfigImpressora } from "../../hooks/useConfigImpressora";
+import { doc, onSnapshot } from "../../firestore";
+import { gerarResumoDiaHTML, imprimir, mandarParaPcDaLoja } from "../../utils/print";
+import { CONFIG_IMPRESSORA_PADRAO, useConfigImpressora } from "../../hooks/useConfigImpressora";
+import { getLoja } from "../../loja";
 
 const moeda = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const hojeBR = () => new Date().toLocaleDateString("pt-BR");
@@ -83,8 +85,38 @@ export default function PainelDonoFechamento({ lojas }) {
 
   const nome = escolhidas.length > 1 ? escolhidas.map((l) => l.nome).join(" + ") : escolhidas[0]?.nome || "";
 
+  // Impressora de cada loja (lida com o login do dono): se imprime pelo computador e o último sinal dele.
+  // O fechamento da loja 2 sai no computador da loja 2, mesmo com este celular aberto na loja 1.
+  const [imp, setImp] = useState({});
+  const idsLojas = lojas.map((l) => l.id).join(",");
+  useEffect(() => {
+    const parar = [];
+    lojas.forEach((l) => {
+      const marca = (patch) => setImp((x) => ({ ...x, [l.id]: { ...(x[l.id] || {}), ...patch } }));
+      parar.push(onSnapshot(doc(dbDono, "mesasLojas", l.id, "configuracoes", "impressora"), (s) => marca({ config: { ...CONFIG_IMPRESSORA_PADRAO, ...(s.exists() ? s.data() : {}) } }), () => {}));
+      parar.push(onSnapshot(doc(dbDono, "mesasLojas", l.id, "estacaoImpressao", "pc"), (s) => marca({ vistoMs: s.exists() ? Number(s.data().vistoMs || 0) : 0 }), () => {}));
+    });
+    return () => parar.forEach((p) => p());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsLojas]);
+  const comPc = lojas.filter((l) => imp[l.id]?.config && imp[l.id].config.habilitada !== false && imp[l.id].config.imprimirNoPc);
+  // Onde sai: a loja escolhida, se ela imprime pelo computador; juntas, a loja deste celular (ou a primeira com computador).
+  const destinoPadrao = (() => {
+    if (qual !== "todas") return comPc.some((l) => l.id === qual) ? qual : "aqui";
+    const daqui = comPc.find((l) => l.id === getLoja());
+    return (daqui || comPc[0])?.id || "aqui";
+  })();
+  const [destinoEscolhido, setDestino] = useState("");
+  const destino = destinoEscolhido && (destinoEscolhido === "aqui" || comPc.some((l) => l.id === destinoEscolhido)) ? destinoEscolhido : destinoPadrao;
+  useEffect(() => setDestino(""), [qual]);
+
   function imprimirFechamento() {
-    imprimir(gerarResumoDiaHTML(r, { ...config, nomeEstabelecimento: nome, endereco: "", telefone: "" }), config?.larguraPapel || "58mm");
+    const lojaDestino = lojas.find((l) => l.id === destino);
+    const cfgDestino = (lojaDestino && imp[destino]?.config) || config;
+    const largura = cfgDestino?.larguraPapel || "58mm";
+    const html = gerarResumoDiaHTML(r, { ...cfgDestino, nomeEstabelecimento: nome, endereco: "", telefone: "" });
+    if (lojaDestino) return mandarParaPcDaLoja(dbDono, lojaDestino.id, lojaDestino.nome, html, largura, imp[destino]?.vistoMs);
+    return imprimir(html, largura, { soAqui: true });
   }
 
   return (
@@ -110,6 +142,17 @@ export default function PainelDonoFechamento({ lojas }) {
         {r.formas.length > 0 && <h3>Como pagaram</h3>}
         {r.formas.map((f) => <div key={f.forma} className="pd-linha"><span>{f.forma}</span><b>R$ {moeda(f.valor)}</b></div>)}
       </div>
+      {comPc.length > 0 && (
+        <div className="pd-fech-linha">
+          <label>
+            Imprimir em
+            <select value={destino} onChange={(e) => setDestino(e.target.value)}>
+              {comPc.map((l) => <option key={l.id} value={l.id}>Impressora da {l.nome}{Date.now() - Number(imp[l.id]?.vistoMs || 0) < 3 * 60 * 1000 ? "" : " (computador desligado)"}</option>)}
+              <option value="aqui">Neste celular</option>
+            </select>
+          </label>
+        </div>
+      )}
       <button type="button" className="pd-fech-ver" onClick={() => setRelatorio(true)} disabled={!r.pedidos}>
         Ver relatório do dia
       </button>
@@ -121,6 +164,7 @@ export default function PainelDonoFechamento({ lojas }) {
           resumo={r}
           loja={nome}
           nomeImpressao={nome}
+          onImprimir={imprimirFechamento}
           rotulo={dia === hojeBR() && lojas.some((l) => (l.hoje || []).length) ? "Dia em andamento" : "Fechamento"}
           onFechar={() => setRelatorio(false)}
         />
