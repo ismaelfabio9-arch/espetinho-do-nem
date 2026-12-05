@@ -1,0 +1,9 @@
+.troca-faixa { position: sticky; top: 0; z-index: 900; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: #fef3c7; color: #78350f; border-bottom: 1px solid #fcd34d; font-size: 14.5px; }
+.troca-faixa b { font-weight: 800; }
+.troca-faixa button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: #78350f; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.troca-seletor { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 16px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); font-size: 14.5px; }
+.troca-seletor b { font-weight: 800; }
+.troca-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.troca-botoes button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+body.dark .troca-faixa { background: #3a2a08; color: #fde68a; border-color: #5b4210; }
+body.dark .troca-faixa button { background: #fde68a; color: #3a2a08; }
