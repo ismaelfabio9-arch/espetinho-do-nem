@@ -100,11 +100,24 @@ body:not(.dark) .montar-status.falta, .montar-claro .montar-status.falta { backg
   .montar-passo:first-child { margin-top: 0; }
 }
 
-/* Prato que já está no pedido: editar ou acrescentar mais um */
-.prato-no-pedido-dica { margin: 4px 0 12px; color: #9ca3af; font-size: 14px; }
-.prato-no-pedido-op { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; margin-bottom: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid #2f2f2f; background: transparent; color: #f3f4f6; text-align: left; font: inherit; cursor: pointer; }
+/* Prato que já está no pedido: editar ou acrescentar mais um.
+   É uma janela simples; não herda o layout de duas colunas da janela de montar o prato
+   (senão no computador/notebook abre uma folha enorme e vazia — a "tela branca"). */
+.montar-folha.prato-no-pedido { padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overflow-x: hidden; }
+.prato-no-pedido .montar-topo { position: relative; padding-right: 48px; margin-bottom: 6px; }
+.prato-no-pedido .montar-topo h2 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; }
+.prato-no-pedido .montar-adicionar { flex: none; width: 100%; justify-content: center; margin-top: 4px; }
+.prato-no-pedido-dica { margin: 4px 0 12px; padding-right: 44px; color: var(--m-mute); font-size: 14px; }
+.prato-no-pedido-op { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; margin-bottom: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--m-linha); background: transparent; color: var(--m-txt); text-align: left; font: inherit; cursor: pointer; }
 .prato-no-pedido-op strong { font-size: 15px; }
-.prato-no-pedido-op span { font-size: 13px; color: #9ca3af; overflow-wrap: anywhere; }
+.prato-no-pedido-op span { font-size: 13px; color: var(--m-mute); overflow-wrap: anywhere; }
+/* No computador: caixinha centralizada, não a folha de duas colunas da janela de montar. */
+@media (min-width: 900px) {
+  .montar-folha.prato-no-pedido {
+    display: flex; flex-direction: column; grid-template-columns: none; grid-template-rows: none; grid-template-areas: none;
+    width: min(460px, calc(100vw - 56px)); height: auto; max-height: calc(100dvh - 56px); border-radius: 22px;
+  }
+}
 /* O sistema pinta todo span/p/small de cinza (App.css); aqui o texto segue a cor da janela. */
 html body :is(.montar-fundo) :is(span, p, small, b, strong, h2, h3, li) { color: inherit; }
 .montar-peso-linha { display: flex; align-items: center; gap: 8px; }
