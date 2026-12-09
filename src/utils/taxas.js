@@ -13,6 +13,9 @@ const pct = (v) => {
   return Number.isFinite(n) && n > 0 && n < 30 ? Math.round(n * 100) / 100 : 0;
 };
 
+// Taxa do Pix no QR Code (paggpix): fixa em 0,85%, não dá para alterar. Só dá para ligar ou não o repasse.
+export const TAXA_PIX_QR = 0.85;
+
 export function lerTaxas(cfg) {
   const t = cfg?.taxasCartao || {};
   return {
@@ -20,8 +23,8 @@ export function lerTaxas(cfg) {
     credito: pct(t.credito),
     passarDebito: t.passarDebito === true,
     passarCredito: t.passarCredito === true,
-    // Taxa do Pix no QR Code (paggpix). Repassada só quando passarPix está ligado.
-    pix: pct(t.pix),
+    // Taxa fixa do Pix no QR Code. Repassada só quando passarPix está ligado.
+    pix: TAXA_PIX_QR,
     passarPix: t.passarPix === true,
   };
 }
@@ -72,7 +75,7 @@ export function useTaxas(base = L()) {
 export function salvarTaxas(t) {
   return setDoc(
     doc(db, ...L(), "configuracoes", "loja"),
-    { taxasCartao: { debito: pct(t.debito), credito: pct(t.credito), passarDebito: !!t.passarDebito, passarCredito: !!t.passarCredito, pix: pct(t.pix), passarPix: !!t.passarPix } },
+    { taxasCartao: { debito: pct(t.debito), credito: pct(t.credito), passarDebito: !!t.passarDebito, passarCredito: !!t.passarCredito, passarPix: !!t.passarPix } },
     { merge: true }
   );
 }

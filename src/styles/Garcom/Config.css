@@ -92,3 +92,12 @@ body.dark .sons-lista li { border-top-color: rgba(255, 255, 255, 0.12); }
 .sons-card > div { min-width: 0; }
 .sons-lista li span { flex: 1; min-width: 0; }
 .sons-lista .config-btn { min-width: 0 !important; width: auto !important; padding: 8px 12px !important; white-space: nowrap; }
+
+.taxas-pix-fixa {
+  font-size: 0.9rem;
+  color: #374151;
+  align-self: center;
+}
+body.dark .taxas-pix-fixa {
+  color: #d1d5db;
+}
