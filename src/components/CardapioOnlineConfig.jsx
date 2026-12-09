@@ -16,6 +16,7 @@ export default function CardapioOnlineConfig() {
   const [qr, setQr] = useState("");
   const url = cardapioOnlineUrl();
   const [geo, setGeo] = useState("");
+  const [manual, setManual] = useState("");
   useEffect(() => {
     if (!aberto)
       setForm({
@@ -30,16 +31,48 @@ export default function CardapioOnlineConfig() {
       });
   }, [entrega, aberto]);
   function pegarLocalLoja() {
-    if (!navigator.geolocation) return setGeo("Este aparelho não tem localização.");
+    if (!navigator.geolocation) return setGeo("Este aparelho não tem GPS. Use a opção de colar as coordenadas do Google Maps abaixo.");
     setGeo("Pegando a localização…");
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setForm((f) => ({ ...f, loja: { lat: p.coords.latitude, lng: p.coords.longitude } }));
         setGeo("Localização da loja salva. Agora toque em Salvar.");
       },
-      () => setGeo("Não deu pra pegar. Permita a localização no navegador e tente de novo, estando na loja."),
-      { enableHighAccuracy: true, timeout: 12000 }
+      (err) => {
+        const m =
+          err && err.code === 1
+            ? "A localização está bloqueada para o app. Libere a localização nas permissões do aparelho/app e tente de novo — ou cole as coordenadas do Google Maps abaixo."
+            : err && err.code === 3
+              ? "Demorou demais para achar o GPS. Tente de novo em local aberto, ou cole as coordenadas do Google Maps abaixo."
+              : "Não deu pra pegar o GPS. Tente de novo estando na loja, ou cole as coordenadas do Google Maps abaixo.";
+        setGeo(m);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
+  }
+  // Aceita "lat, lng" (ex.: -8.05, -34.88) ou um link do Google Maps que tenha as coordenadas (@lat,lng ou !3d!4d).
+  function parseCoord(texto) {
+    const s = String(texto || "").trim();
+    if (!s) return null;
+    let lat, lng;
+    const g = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    const c = s.match(/(-?\d{1,3}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/);
+    if (g) {
+      lat = Number(g[1]);
+      lng = Number(g[2]);
+    } else if (c) {
+      lat = Number(c[1]);
+      lng = Number(c[2]);
+    } else return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+    return { lat, lng };
+  }
+  function usarManual() {
+    const c = parseCoord(manual);
+    if (!c) return setGeo("Não achei as coordenadas. Cole os dois números do Google Maps, assim: -8.05, -34.88");
+    setForm((f) => ({ ...f, loja: c }));
+    setManual("");
+    setGeo("Localização da loja salva pelas coordenadas. Agora toque em Salvar.");
   }
   const mudaFaixa = (i, campo, v) => setForm((f) => ({ ...f, faixas: f.faixas.map((x, k) => (k === i ? { ...x, [campo]: v } : x)) }));
   const addFaixa = () => setForm((f) => ({ ...f, faixas: [...f.faixas, { ateKm: "", valor: "" }].slice(0, 8) }));
@@ -116,6 +149,14 @@ export default function CardapioOnlineConfig() {
                   </button>
                 </div>
                 {geo && <p className="taxas-ajuda">{geo}</p>}
+                <div className="taxas-linha" style={{ alignItems: "flex-end", gap: 8 }}>
+                  <label style={{ flex: 1 }}>
+                    Ou cole as coordenadas do Google Maps
+                    <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Ex.: -8.05, -34.88" />
+                  </label>
+                  <button type="button" onClick={usarManual} style={{ padding: "0 14px" }}>Usar</button>
+                </div>
+                <p className="taxas-ajuda">No Google Maps, segure o dedo em cima da loja até cair o alfinete. Aparecem dois números (ex.: -8.05, -34.88) — toque pra copiar e cole aqui.</p>
                 <p className="taxas-ajuda">Faixas de entrega — o cliente paga a taxa da primeira faixa que alcançar a distância dele. Acima da última faixa, a loja fica fora da área (o cliente não consegue pedir entrega).</p>
                 {form.faixas.map((f, i) => (
                   <div className="taxas-linha" key={i} style={{ alignItems: "flex-end", gap: 8 }}>
