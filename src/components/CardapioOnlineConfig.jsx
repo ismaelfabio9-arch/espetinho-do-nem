@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { cardapioOnlineUrl } from "../loja";
 import { useRecurso } from "../recursos";
 import { moeda, salvarEntrega, useEntrega } from "../utils/entrega";
+import { mesasApi } from "../tenant";
 
 export default function CardapioOnlineConfig() {
   const ligadoNoPlano = useRecurso("pedido-online");
@@ -43,6 +44,7 @@ export default function CardapioOnlineConfig() {
     setTimeout(() => setMsg(""), 3000);
   }
   return (
+    <>
     <div className="config-card taxas-card">
       <div className="config-icon">🛵</div>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -87,6 +89,125 @@ export default function CardapioOnlineConfig() {
           </div>
           {qr && <img src={qr} alt="QR Code do cardápio online" className="online-qr" />}
         </div>
+        {msg && <strong className="taxas-msg">{msg}</strong>}
+      </div>
+    </div>
+    <PagamentoOnlineConfig />
+    </>
+  );
+}
+
+// Pagamento online por Pix: a cobrança é feita na conta Asaas do próprio restaurante e, quando o
+// cliente paga, o pedido cai no painel sozinho (aprovação automática). Só o dono vê e configura.
+function PagamentoOnlineConfig() {
+  const [status, setStatus] = useState(null); // null = carregando; false = sem permissão (não é dono)
+  const [aberto, setAberto] = useState(false);
+  const [chave, setChave] = useState("");
+  const [ambiente, setAmbiente] = useState("producao");
+  const [documento, setDocumento] = useState("");
+  const [msg, setMsg] = useState("");
+  const [erroCampo, setErroCampo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    mesasApi("_pagamento", { acao: "status" })
+      .then((r) => vivo && setStatus(r))
+      .catch(() => vivo && setStatus(false));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  if (status === null || status === false) return null;
+
+  async function salvar() {
+    setMsg("");
+    setErroCampo("");
+    setSalvando(true);
+    try {
+      const r = await mesasApi("_pagamento", { acao: "salvar", chave: chave.trim(), ambiente, documento });
+      setStatus({ ...status, ligado: true, ambiente: r.ambiente, temChave: true });
+      setChave("");
+      setAberto(false);
+      setMsg("Pagamento online ligado!");
+    } catch (e) {
+      setErroCampo(e.field || "");
+      setMsg(e.message || "Não foi possível salvar agora.");
+    }
+    setSalvando(false);
+    setTimeout(() => setMsg(""), 4000);
+  }
+  async function desligar() {
+    setMsg("");
+    try {
+      await mesasApi("_pagamento", { acao: "desligar" });
+      setStatus({ ...status, ligado: false });
+      setMsg("Pagamento online desligado.");
+    } catch (e) {
+      setMsg(e.message || "Não foi possível agora.");
+    }
+    setTimeout(() => setMsg(""), 3000);
+  }
+
+  const ligado = status.ligado === true;
+  return (
+    <div className="config-card taxas-card">
+      <div className="config-icon">💳</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h2>Pagamento online (Pix)</h2>
+        <p>
+          {!status.disponivel
+            ? "Ainda não liberado pela IFTech. Fale com o suporte para ativar o Pix online nesta loja."
+            : ligado
+              ? `Ligado · o cliente paga o Pix na sua conta Asaas (${status.ambiente === "producao" ? "produção" : "testes"}) e o pedido cai no painel sozinho quando o pagamento cai.`
+              : "Desligado: no cardápio, o Pix é pago na entrega. Ligue para o cliente pagar na hora e o pedido ser aprovado automaticamente."}
+        </p>
+
+        {status.disponivel && !aberto ? (
+          <div className="taxas-botoes">
+            <button type="button" className="taxas-editar" onClick={() => setAberto(true)}>
+              {ligado ? "Trocar a chave" : "Ligar pagamento online"}
+            </button>
+            {ligado && (
+              <button type="button" onClick={desligar}>
+                Desligar
+              </button>
+            )}
+          </div>
+        ) : null}
+
+        {status.disponivel && aberto ? (
+          <div className="taxas-form">
+            <p className="taxas-ajuda">
+              Crie a chave no seu Asaas em <strong>Integrações → Chave de API</strong> e cole aqui. A chave fica guardada só no servidor da IFTech, cifrada; ninguém mais vê.
+            </p>
+            <div className="taxas-linha">
+              <label>
+                Chave de API do Asaas
+                <input type="password" autoComplete="off" placeholder="$aact_..." value={chave} onChange={(e) => setChave(e.target.value)} style={erroCampo === "chave" ? { borderColor: "#dc2626" } : undefined} />
+              </label>
+            </div>
+            <div className="taxas-linha">
+              <label>
+                CNPJ ou CPF do restaurante
+                <input inputMode="numeric" placeholder="Só números" value={documento} onChange={(e) => setDocumento(e.target.value)} style={erroCampo === "documento" ? { borderColor: "#dc2626" } : undefined} />
+              </label>
+            </div>
+            <label className="taxas-passar">
+              <input type="checkbox" checked={ambiente === "producao"} onChange={(e) => setAmbiente(e.target.checked ? "producao" : "sandbox")} />
+              Receber de verdade (produção). Desmarque para testar no sandbox do Asaas.
+            </label>
+            <div className="taxas-botoes">
+              <button type="button" onClick={() => { setAberto(false); setChave(""); setErroCampo(""); }}>
+                Cancelar
+              </button>
+              <button type="button" className="btn-verde" disabled={salvando} onClick={salvar}>
+                {salvando ? "Conferindo…" : "Salvar e conferir"}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {msg && <strong className="taxas-msg">{msg}</strong>}
       </div>
     </div>

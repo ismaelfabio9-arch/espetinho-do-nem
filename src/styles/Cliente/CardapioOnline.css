@@ -48,3 +48,11 @@ body.dark .online { --o-bg: #0b0b0b; --o-card: #151515; --o-txt: #f3f4f6; --o-mu
 /* O sistema pinta label, span e h2 com as cores dele: aqui seguem as do cardápio (claro ou escuro). */
 html body .online :is(.online-dados h2, .online-dados label, .online-rotulo, .online-totais span, .online-totais strong, .online-opcoes button, .online-itens li, .online-qtd b) { color: var(--o-txt); }
 html body .online .online-dados .erro, html body .online .online-rotulo.erro { color: #dc2626; }
+
+/* Pagamento online por Pix (cobrança na conta Asaas do restaurante). */
+.online.cl-pagina .online-pix { text-align: center; }
+.online .online-pix-total { font-size: 16px; margin: 2px 0 10px; }
+.online .online-pix-qr { display: block; width: 220px; height: 220px; margin: 6px auto 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px; }
+.online .online-pix-ajuda { font-size: 13px; color: var(--o-mut, #6b7280); margin: 2px 14px 8px; }
+.online .online-pix-codigo { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; word-break: break-all; user-select: all; background: #f3f4f6; color: #111827; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; margin: 0 2px 10px; max-height: 120px; overflow: auto; }
+.online .online-pix-status { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--o-mut, #6b7280); margin: 12px 8px; }

@@ -63,6 +63,9 @@ export default function CardapioOnline() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState({ texto: "", campo: "" });
   const [feito, setFeito] = useState(null);
+  // Pagamento online (Pix na conta do restaurante): espera a confirmação para o pedido cair no painel.
+  const [pagoPix, setPagoPix] = useState(false);
+  const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
     const a = onSnapshot(collection(db, ...L(), "categorias"), (s) => setCategoriasDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
@@ -179,6 +182,7 @@ export default function CardapioOnline() {
       } catch {
         /* sem armazenamento */
       }
+      setPagoPix(false);
       setFeito({ ...r, modo, pagamento: form.pagamento });
       setCarrinho({});
       setEtapa("feito");
@@ -186,6 +190,36 @@ export default function CardapioOnline() {
       setErro({ texto: e.message || "Não foi possível enviar o pedido. Tente de novo.", campo: e.field || "" });
     }
     setEnviando(false);
+  }
+
+  // Pix online: pergunta ao servidor, de tempos em tempos, se o pagamento já caiu.
+  useEffect(() => {
+    if (!feito?.pix || !feito?.pedidoId || pagoPix) return;
+    let vivo = true;
+    const checar = async () => {
+      try {
+        const r = await mesasApi("entrega-status", { loja: getLoja(), pedidoId: feito.pedidoId }, false);
+        if (vivo && r?.pago) setPagoPix(true);
+      } catch {
+        /* tenta de novo na próxima */
+      }
+    };
+    const id = setInterval(checar, 4000);
+    checar();
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [feito, pagoPix]);
+
+  async function copiarPix() {
+    try {
+      await navigator.clipboard.writeText(feito.pix.payload);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      /* sem área de transferência */
+    }
   }
 
   const noPedido = new Set(Object.values(carrinho).map((l) => l.produtoId));
@@ -218,16 +252,51 @@ export default function CardapioOnline() {
         </header>
       )}
 
-      {etapa === "feito" && feito ? (
+      {etapa === "feito" && feito && feito.pix && !pagoPix ? (
+        <section className="online-feito online-pix">
+          <h2>Pague o Pix para enviar o pedido</h2>
+          <p className="online-pix-total">
+            Pedido #{feito.numero} · <strong>R$ {moeda(feito.total)}</strong>
+          </p>
+          {feito.pix.encodedImage ? (
+            <img className="online-pix-qr" src={`data:image/png;base64,${feito.pix.encodedImage}`} alt="QR Code do Pix" width={220} height={220} />
+          ) : null}
+          <p className="online-pix-ajuda">Abra o app do seu banco, escolha pagar com Pix e escaneie o QR Code, ou use o Pix copia e cola:</p>
+          <div className="online-pix-codigo">{feito.pix.payload}</div>
+          <button type="button" className="online-btn" onClick={copiarPix}>
+            {copiado ? "Código copiado" : "Copiar código Pix"}
+          </button>
+          <p className="online-pix-status">
+            <span className="if-carrega" aria-hidden="true"><i /></span>
+            Esperando o pagamento… assim que cair, a loja recebe o pedido na hora. Pode deixar esta tela aberta.
+          </p>
+          {whatsLoja && (
+            <a className="whats-btn online-whats-pedido" href={linkWhats(whatsLoja, `Olá! Fiz o pedido #${feito.numero} pelo cardápio online (${form.cliente}) e vou pagar no Pix. `)} target="_blank" rel="noopener noreferrer">
+              Falar com a loja
+            </a>
+          )}
+          <button type="button" className="online-voltar" onClick={() => { setFeito(null); setPagoPix(false); setOfereceu(false); setEtapa("cardapio"); }}>
+            Cancelar e voltar ao cardápio
+          </button>
+        </section>
+      ) : etapa === "feito" && feito ? (
         <section className="online-feito">
           <div className="online-feito-icone">✅</div>
-          <h2>Pedido #{feito.numero} recebido!</h2>
-          <p>{feito.modo === "entrega" ? "A loja já está com o seu pedido e vai preparar para entregar." : "A loja já está com o seu pedido. Quando estiver pronto, é só buscar no balcão."}</p>
+          <h2>{feito.pix ? `Pagamento confirmado! Pedido #${feito.numero}` : `Pedido #${feito.numero} recebido!`}</h2>
+          <p>
+            {feito.pix
+              ? feito.modo === "entrega"
+                ? "Pagamento recebido. A loja já está com o seu pedido e vai preparar para entregar."
+                : "Pagamento recebido. A loja já está com o seu pedido. Quando estiver pronto, é só buscar no balcão."
+              : feito.modo === "entrega"
+                ? "A loja já está com o seu pedido e vai preparar para entregar."
+                : "A loja já está com o seu pedido. Quando estiver pronto, é só buscar no balcão."}
+          </p>
           <p className="online-feito-total">
             Total: <strong>R$ {moeda(feito.total)}</strong>
             {feito.taxaEntrega ? ` (com R$ ${moeda(feito.taxaEntrega)} de entrega)` : ""}
             <br />
-            Pagamento na {feito.modo === "entrega" ? "entrega" : "retirada"}: {feito.pagamento}
+            {feito.pix ? "Pago no Pix." : `Pagamento na ${feito.modo === "entrega" ? "entrega" : "retirada"}: ${feito.pagamento}`}
             {feito.troco ? ` · troco para R$ ${moeda(feito.troco)}` : ""}
           </p>
           {whatsLoja && (
@@ -235,7 +304,7 @@ export default function CardapioOnline() {
               Falar com a loja sobre o pedido #{feito.numero}
             </a>
           )}
-          <button type="button" className="online-btn" onClick={() => { setFeito(null); setOfereceu(false); setEtapa("cardapio"); }}>
+          <button type="button" className="online-btn" onClick={() => { setFeito(null); setPagoPix(false); setOfereceu(false); setEtapa("cardapio"); }}>
             Fazer outro pedido
           </button>
         </section>
