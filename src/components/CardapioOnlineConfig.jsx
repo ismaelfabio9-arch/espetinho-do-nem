@@ -97,28 +97,9 @@ export default function CardapioOnlineConfig() {
   );
 }
 
-// Cadastro de pagamento online (Pix) pela paggpix. O dono preenche o formulário da paggpix aqui
-// mesmo (aprovação em minutos). O recebimento no pedido entra quando a integração com a API ficar
-// pronta; por enquanto, este card é o passo do cadastro.
+// Cadastro de pagamento online (Pix) pela paggpix. O dono abre o formulário da paggpix (aprovação em
+// minutos). Abrir em outra aba é mais confiável no celular do que embutir o formulário no card.
 const PAGGPIX_FORM_URL = "https://webforms.pipedrive.com/f/6W8B7oh6DFBHzl8tCeNOA20aX9VXjLmoYqAexmiq8Fc9GcTezvomRqNBQyCezA7SuL";
-
-// Formulário da paggpix (Pipedrive Web Forms): carrega o script e embute o formulário no card.
-function PaggpixForm() {
-  useEffect(() => {
-    const s = document.createElement("script");
-    s.src = "https://webforms.pipedrive.com/f/loader";
-    s.async = true;
-    document.body.appendChild(s);
-    return () => {
-      try {
-        document.body.removeChild(s);
-      } catch {
-        /* já removido */
-      }
-    };
-  }, []);
-  return <div className="pipedriveWebForms" data-pd-webforms={PAGGPIX_FORM_URL} style={{ marginTop: 10 }} />;
-}
 
 // Mostra o documento (CPF/CNPJ) com pontuação, só pra leitura.
 function formatDoc(d) {
@@ -129,7 +110,6 @@ function formatDoc(d) {
 }
 
 function PagamentoOnlineConfig() {
-  const [aberto, setAberto] = useState(false);
   const [status, setStatus] = useState(null); // { disponivel, temDocumento, aprovado, desligadoManual, ligado, documento }
   const [msg, setMsg] = useState("");
   const [doc, setDoc] = useState("");
@@ -199,16 +179,10 @@ function PagamentoOnlineConfig() {
 
   const cadastro = (
     <>
-      {!aberto ? (
-        <button type="button" className="taxas-editar" onClick={() => setAberto(true)}>
-          {status && status.temDocumento ? "Ver cadastro na paggpix" : "Fazer cadastro na paggpix"}
-        </button>
-      ) : (
-        <>
-          <p className="taxas-ajuda">Preencha os dados do seu restaurante. A aprovação sai em minutos. Qualquer dúvida, fale com a IFTech.</p>
-          <PaggpixForm />
-        </>
-      )}
+      <a href={PAGGPIX_FORM_URL} target="_blank" rel="noreferrer" className="taxas-editar" style={{ display: "inline-block", textDecoration: "none" }}>
+        {status && status.temDocumento ? "Abrir o cadastro na paggpix" : "Fazer o cadastro na paggpix"}
+      </a>
+      <p className="taxas-ajuda">Abre o formulário da paggpix em outra aba. A aprovação sai em minutos; depois o recebimento liga sozinho. Qualquer dúvida, fale com a IFTech.</p>
     </>
   );
 
