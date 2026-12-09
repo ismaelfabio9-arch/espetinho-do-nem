@@ -181,10 +181,19 @@ function PagamentoOnlineConfig() {
         </button>
       </>
     );
+  } else if (status && !status.disponivel) {
+    corpo = <p>O pagamento online ainda está sendo ligado pela IFTech. Em breve você poderá receber Pix pelo cardápio.</p>;
+  } else if (status && status.disponivel && !status.temDocumento) {
+    corpo = (
+      <>
+        <p>Falta o CPF ou CNPJ da sua loja no cadastro pra ligar o Pix online. Fale com a IFTech para incluir o documento da loja.</p>
+        {cadastro}
+      </>
+    );
   } else if (status && status.disponivel && status.temDocumento && !status.aprovado) {
     corpo = (
       <>
-        <p>Cadastro enviado. Assim que a paggpix aprovar (sai em minutos), o pagamento online liga sozinho — você não precisa fazer mais nada.</p>
+        <p>Cadastro enviado. Assim que a paggpix aprovar o seu documento (sai em minutos), o pagamento online liga sozinho — você não precisa fazer mais nada.</p>
         {cadastro}
       </>
     );
@@ -203,6 +212,11 @@ function PagamentoOnlineConfig() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <h2>Pagamento online (Pix)</h2>
         {corpo}
+        {status && !status.ligado && (
+          <p className="taxas-ajuda" style={{ marginTop: 6, opacity: 0.8 }}>
+            Situação: sistema {status.disponivel ? "pronto" : "não ligado"} · documento da loja {status.temDocumento ? "ok" : "faltando"} · aprovação {status.aprovado ? "ok" : "pendente"}
+          </p>
+        )}
         {msg && <strong className="taxas-msg">{msg}</strong>}
       </div>
     </div>
