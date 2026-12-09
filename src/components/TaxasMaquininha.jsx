@@ -9,12 +9,18 @@ export default function TaxasMaquininha() {
   const [aberto, setAberto] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
-    if (!aberto) setForm({ debito: taxas.debito ? String(taxas.debito).replace(".", ",") : "", credito: taxas.credito ? String(taxas.credito).replace(".", ",") : "", passarDebito: taxas.passarDebito, passarCredito: taxas.passarCredito });
+    if (!aberto) setForm({ debito: taxas.debito ? String(taxas.debito).replace(".", ",") : "", credito: taxas.credito ? String(taxas.credito).replace(".", ",") : "", passarDebito: taxas.passarDebito, passarCredito: taxas.passarCredito, pix: taxas.pix ? String(taxas.pix).replace(".", ",") : "", passarPix: taxas.passarPix });
   }, [taxas, aberto]);
   if (!form) return null;
   const resumo =
-    taxas.debito || taxas.credito
-      ? `Débito ${String(taxas.debito).replace(".", ",")}%${taxas.passarDebito ? " (cliente paga)" : ""} · Crédito ${String(taxas.credito).replace(".", ",")}%${taxas.passarCredito ? " (cliente paga)" : ""}`
+    taxas.debito || taxas.credito || taxas.pix
+      ? [
+          taxas.debito ? `Débito ${String(taxas.debito).replace(".", ",")}%${taxas.passarDebito ? " (cliente paga)" : ""}` : "",
+          taxas.credito ? `Crédito ${String(taxas.credito).replace(".", ",")}%${taxas.passarCredito ? " (cliente paga)" : ""}` : "",
+          taxas.pix ? `Pix QR ${String(taxas.pix).replace(".", ",")}%${taxas.passarPix ? " (cliente paga)" : ""}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : "Nenhuma taxa cadastrada.";
   async function salvar() {
     try {
@@ -55,6 +61,19 @@ export default function TaxasMaquininha() {
             ))}
             <p className="taxas-ajuda">
               Marcado: no fechamento da mesa o total no cartão já sobe o necessário para você receber o valor da conta inteiro. Desmarcado: a loja paga a taxa. O cliente vê o aviso no cardápio do QR Code e a taxa separada no comprovante.
+            </p>
+            <div className="taxas-linha">
+              <label>
+                Pix no QR Code (%)
+                <input inputMode="decimal" placeholder="Ex.: 1,00" value={form.pix} onChange={(e) => setForm({ ...form, pix: e.target.value })} />
+              </label>
+              <label className="taxas-passar">
+                <input type="checkbox" checked={form.passarPix} onChange={(e) => setForm({ ...form, passarPix: e.target.checked })} />
+                Passar para o cliente
+              </label>
+            </div>
+            <p className="taxas-ajuda">
+              Vale só para o <b>Pix pelo QR Code</b> (paggpix). Marcado: quando o cliente paga a conta lendo o QR Code, o valor sobe o necessário para você receber a conta inteira — a taxa fica por conta de quem paga. Desmarcado: a loja paga a taxa do Pix.
             </p>
             <div className="taxas-botoes">
               <button type="button" onClick={() => setAberto(false)}>Cancelar</button>

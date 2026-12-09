@@ -15,7 +15,24 @@ const pct = (v) => {
 
 export function lerTaxas(cfg) {
   const t = cfg?.taxasCartao || {};
-  return { debito: pct(t.debito), credito: pct(t.credito), passarDebito: t.passarDebito === true, passarCredito: t.passarCredito === true };
+  return {
+    debito: pct(t.debito),
+    credito: pct(t.credito),
+    passarDebito: t.passarDebito === true,
+    passarCredito: t.passarCredito === true,
+    // Taxa do Pix no QR Code (paggpix). Repassada só quando passarPix está ligado.
+    pix: pct(t.pix),
+    passarPix: t.passarPix === true,
+  };
+}
+
+/** Total no Pix do QR Code com a taxa repassada: { taxaPct, taxa, total }. Igual ao totalNoCartao. */
+export function totalNoPix(valor, taxas) {
+  const taxaPct = taxas && taxas.passarPix ? taxas.pix : 0;
+  const base = Math.round(Number(valor || 0) * 100) / 100;
+  if (!taxaPct) return { taxaPct: 0, taxa: 0, total: base };
+  const total = Math.ceil((base / (1 - taxaPct / 100)) * 100 - 1e-6) / 100;
+  return { taxaPct, taxa: Math.round((total - base) * 100) / 100, total };
 }
 
 /** Taxa que entra na conta para a forma de pagamento ("Débito" ou "Crédito"); 0 se a loja absorve. */
@@ -55,7 +72,7 @@ export function useTaxas(base = L()) {
 export function salvarTaxas(t) {
   return setDoc(
     doc(db, ...L(), "configuracoes", "loja"),
-    { taxasCartao: { debito: pct(t.debito), credito: pct(t.credito), passarDebito: !!t.passarDebito, passarCredito: !!t.passarCredito } },
+    { taxasCartao: { debito: pct(t.debito), credito: pct(t.credito), passarDebito: !!t.passarDebito, passarCredito: !!t.passarCredito, pix: pct(t.pix), passarPix: !!t.passarPix } },
     { merge: true }
   );
 }

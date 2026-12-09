@@ -1036,3 +1036,68 @@ body.dark .pm-info .pm-saiu, body.dark .md-comanda .md-com-saiu { color: #fbbf24
 .md-com-links { display: flex; gap: 10px; }
 html body .motivo-card .motivo-nota { margin: 10px 0 0; font-size: 13px; color: var(--m-mute); }
 .motivo-card .motivo-salvar { background: #16a34a; }
+
+/* Pix pelo QR Code (fechar a conta da mesa) */
+.modal-btn.pixqr-abrir {
+  background: #0a7d55;
+  color: #fff;
+  border: none;
+  font-weight: 700;
+}
+.modal-btn.pixqr-abrir:hover {
+  background: #0b6e4c;
+}
+.pixqr-ou {
+  margin: 2px 0 6px;
+  font-size: 0.82rem;
+  color: #6b7280;
+  text-align: center;
+}
+.pixqr-img {
+  display: block;
+  margin: 10px auto;
+  width: 220px;
+  height: 220px;
+  border-radius: 10px;
+  background: #fff;
+}
+.pixqr-copia {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  margin: 6px 0;
+}
+.pixqr-copia code {
+  display: block;
+  font-size: 0.7rem;
+  word-break: break-all;
+  background: #f3f4f6;
+  color: #111827;
+  border-radius: 8px;
+  padding: 8px;
+  max-height: 72px;
+  overflow: auto;
+}
+.pixqr-taxa {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+.pixqr-espera {
+  font-size: 0.86rem;
+  color: #0a7d55;
+  font-weight: 600;
+  text-align: center;
+  margin: 8px 0 2px;
+}
+body.dark .pixqr-ou,
+body.dark .pixqr-taxa {
+  color: #9aa4b2;
+}
+body.dark .pixqr-copia code {
+  background: #1f2937;
+  color: #e5e7eb;
+}
+body.dark .pixqr-espera {
+  color: #34d399;
+}
