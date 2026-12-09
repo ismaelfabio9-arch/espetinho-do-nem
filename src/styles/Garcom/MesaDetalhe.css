@@ -1101,3 +1101,119 @@ body.dark .pixqr-copia code {
 body.dark .pixqr-espera {
   color: #34d399;
 }
+
+/* Pix dividido (fechar a conta) */
+.pixqr-split {
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pixqr-contador {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.pixqr-contador button {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #111827;
+  cursor: pointer;
+}
+.pixqr-n {
+  min-width: 108px;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.pixqr-n small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+.pixqr-previa {
+  text-align: center;
+  font-size: 0.88rem;
+  color: #374151;
+}
+.pixqr-livre-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pixqr-livre-linha span {
+  flex: 1;
+  font-size: 0.9rem;
+}
+.pixqr-livre-linha label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.pixqr-livre-linha input {
+  width: 92px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  text-align: right;
+}
+.pixqr-x {
+  border: none;
+  background: transparent;
+  color: #b91c1c;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.pixqr-progresso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+.pixqr-bolha {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: #e5e7eb;
+  color: #6b7280;
+}
+.pixqr-bolha.ativo {
+  background: #1d4ed8;
+  color: #fff;
+}
+.pixqr-bolha.pago {
+  background: #0a7d55;
+  color: #fff;
+}
+body.dark .pixqr-contador button {
+  background: #1f2937;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+body.dark .pixqr-n small,
+body.dark .pixqr-previa {
+  color: #9aa4b2;
+}
+body.dark .pixqr-livre-linha input {
+  background: #1f2937;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+body.dark .pixqr-bolha {
+  background: #374151;
+  color: #9aa4b2;
+}

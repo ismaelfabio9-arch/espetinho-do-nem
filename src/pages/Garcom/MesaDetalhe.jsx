@@ -91,7 +91,8 @@ function MesaDetalhe() {
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
   const [etapaEncerrar, setEtapaEncerrar] = useState("opcoes"); // opcoes | pagamento | pixqr
-  // Pix pelo QR Code (paggpix): o garçom gera o código e o cliente lê. { carregando, erro, pixId, payload, img, valor, cobrar, taxa, pago }
+  // Pix pelo QR Code (paggpix), com divisão da conta.
+  // { etapa: "escolher"|"cobrando", modo, n, livres:[], shares:[{valor,pixId,payload,img,cobrar,taxa,pago,carregando,erro}], atual }
   const [pixQr, setPixQr] = useState(null);
   // Formas de pagamento ao encerrar (pode ser mais de uma): { Pix: "30,00", Dinheiro: "50,00" }
   const [partesEncerrar, setPartesEncerrar] = useState({});
@@ -802,20 +803,14 @@ if (pedidosDaMesa.length === 0) {
   // O que ainda vai ser pago ao encerrar (sem as partes já recebidas na conta parcial).
   const valorAPagarEncerrar = pagamentosMesa.length ? faltaDaConta(totalMesa, pagamentosMesa) : totalGeralMesa;
 
-  // Pix pelo QR Code (paggpix): o garçom gera o código, o cliente lê e o sistema avisa quando cai.
-  async function abrirPixQr() {
+  // Pix pelo QR Code (paggpix): abre a tela de escolha (conta inteira ou dividida).
+  function abrirPixQr() {
     if (!(valorAPagarEncerrar > 0)) {
       mostrarNotificacao("Esta conta já está paga.");
       return;
     }
     setEtapaEncerrar("pixqr");
-    setPixQr({ carregando: true, erro: "", pago: false });
-    try {
-      const r = await mesasApi("mesa-pix", { mesa: String(id), valor: valorAPagarEncerrar });
-      setPixQr({ carregando: false, erro: "", pago: false, pixId: r.pixId, payload: r.pix?.payload || "", img: r.pix?.encodedImage || "", valor: r.valor, cobrar: r.cobrar, taxa: r.taxa || 0 });
-    } catch (e) {
-      setPixQr({ carregando: false, erro: e.message || "Não foi possível gerar o Pix agora.", pago: false });
-    }
+    setPixQr({ etapa: "escolher", modo: "inteira", n: 2, livres: ["", ""], shares: [], atual: 0 });
   }
 
   function fecharPixQr() {
@@ -823,14 +818,53 @@ if (pedidosDaMesa.length === 0) {
     setEtapaEncerrar("opcoes");
   }
 
-  // Enquanto o QR Code está na tela e não foi pago, pergunta ao servidor se o Pix já caiu.
+  // Divide um total em n partes iguais, certinho no centavo (as primeiras pagam 1 centavo a mais quando não é exato).
+  function dividirIgual(total, n) {
+    const q = Math.max(1, Math.round(Number(n) || 1));
+    const cent = Math.round(Number(total) * 100);
+    const base = Math.floor(cent / q);
+    const resto = cent - base * q;
+    return Array.from({ length: q }, (_, i) => (base + (i < resto ? 1 : 0)) / 100);
+  }
+
+  // Gera a cobrança Pix de uma parte (pessoa) e guarda o QR Code/copia e cola.
+  async function gerarParte(i, valor) {
+    setPixQr((s) => (s ? { ...s, atual: i, shares: s.shares.map((sh, k) => (k === i ? { ...sh, carregando: true, erro: "" } : sh)) } : s));
+    try {
+      const r = await mesasApi("mesa-pix", { mesa: String(id), valor });
+      setPixQr((s) => (s ? { ...s, shares: s.shares.map((sh, k) => (k === i ? { ...sh, carregando: false, pixId: r.pixId, payload: r.pix?.payload || "", img: r.pix?.encodedImage || "", valor: r.valor, cobrar: r.cobrar, taxa: r.taxa || 0 } : sh)) } : s));
+    } catch (e) {
+      setPixQr((s) => (s ? { ...s, shares: s.shares.map((sh, k) => (k === i ? { ...sh, carregando: false, erro: e.message || "Não deu para gerar o Pix." } : sh)) } : s));
+    }
+  }
+
+  // Começa a cobrar: valida a soma das partes e gera o Pix da primeira pessoa.
+  function iniciarCobranca(valores) {
+    const limpos = valores.map((v) => Math.round(Number(v) * 100) / 100).filter((v) => v > 0);
+    if (!limpos.length) {
+      mostrarNotificacao("Defina os valores de cada pessoa.");
+      return;
+    }
+    const soma = Math.round(limpos.reduce((s, v) => s + v, 0) * 100) / 100;
+    if (Math.abs(soma - valorAPagarEncerrar) > 0.01) {
+      mostrarNotificacao(`A soma precisa dar R$ ${formatarMoeda(valorAPagarEncerrar)} (está em R$ ${formatarMoeda(soma)}).`);
+      return;
+    }
+    const shares = limpos.map((v) => ({ valor: v, pago: false }));
+    setPixQr((s) => (s ? { ...s, etapa: "cobrando", shares, atual: 0 } : s));
+    gerarParte(0, shares[0].valor);
+  }
+
+  // Enquanto a parte atual não foi paga, pergunta ao servidor se o Pix já caiu.
   useEffect(() => {
-    if (etapaEncerrar !== "pixqr" || !pixQr?.pixId || pixQr.pago) return;
+    if (etapaEncerrar !== "pixqr" || !pixQr || pixQr.etapa !== "cobrando") return;
+    const atual = pixQr.shares[pixQr.atual];
+    if (!atual?.pixId || atual.pago) return;
     let vivo = true;
     const checar = async () => {
       try {
-        const r = await mesasApi("mesa-pix-status", { pixId: pixQr.pixId });
-        if (vivo && r.pago) setPixQr((p) => (p ? { ...p, pago: true } : p));
+        const r = await mesasApi("mesa-pix-status", { pixId: atual.pixId });
+        if (vivo && r.pago) setPixQr((s) => (s ? { ...s, shares: s.shares.map((sh) => (sh.pixId === atual.pixId ? { ...sh, pago: true } : sh)) } : s));
       } catch {
         /* tenta de novo no próximo ciclo */
       }
@@ -842,17 +876,23 @@ if (pedidosDaMesa.length === 0) {
       clearInterval(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [etapaEncerrar, pixQr?.pixId, pixQr?.pago]);
+  }, [etapaEncerrar, pixQr]);
 
-  // Pix caiu: encerra a mesa registrando o pagamento em Pix (imprime o comprovante se a impressora estiver ligada).
+  // Parte atual paga: passa para a próxima pessoa ou, se foi a última, encerra a mesa como Pix.
   useEffect(() => {
-    if (etapaEncerrar === "pixqr" && pixQr?.pago) {
-      const valor = pixQr.valor || valorAPagarEncerrar;
+    if (etapaEncerrar !== "pixqr" || !pixQr || pixQr.etapa !== "cobrando") return;
+    const atual = pixQr.shares[pixQr.atual];
+    if (!atual?.pago) return;
+    const prox = pixQr.atual + 1;
+    if (prox < pixQr.shares.length) {
+      gerarParte(prox, pixQr.shares[prox].valor);
+    } else {
+      const total = Math.round(pixQr.shares.reduce((s, sh) => s + (sh.valor || 0), 0) * 100) / 100;
       setPixQr(null);
-      encerrarMesa({ emitirComprovante: configImpressora?.habilitada === true, partes: [{ forma: "Pix", valor }], troco: 0 });
+      encerrarMesa({ emitirComprovante: configImpressora?.habilitada === true, partes: [{ forma: "Pix", valor: total }], troco: 0 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pixQr?.pago]);
+  }, [etapaEncerrar, pixQr]);
 
   async function confirmarEncerrarComComprovante() {
     let partes = [];
@@ -1189,61 +1229,134 @@ if (pedidosDaMesa.length === 0) {
         </div>
       )}
 
-      {mostrarModalEncerrarMesa && etapaEncerrar === "pixqr" && (
+      {mostrarModalEncerrarMesa && etapaEncerrar === "pixqr" && pixQr && (
         <div className="modal-overlay">
           <div className="modal-card">
             <div className="modal-icon">📲</div>
-            <h2>Pix pelo QR Code</h2>
 
-            {pixQr?.carregando && <p className="modal-total-encerrar">Gerando o código do Pix…</p>}
-
-            {pixQr?.erro && (
+            {pixQr.etapa === "escolher" && (
               <>
-                <p className="modal-cartao">{pixQr.erro}</p>
-                <div className="modal-acoes">
-                  <button type="button" className="modal-btn cancelar" onClick={fecharPixQr}>Voltar</button>
-                  <button type="button" className="modal-btn confirmar" onClick={abrirPixQr}>Tentar de novo</button>
-                </div>
-              </>
-            )}
+                <h2>Pix pelo QR Code</h2>
+                <p className="modal-total-encerrar">Conta: <strong>R$ {formatarMoeda(valorAPagarEncerrar)}</strong></p>
 
-            {pixQr && !pixQr.carregando && !pixQr.erro && (
-              <>
-                <p className="modal-total-encerrar">
-                  O cliente paga <strong>R$ {formatarMoeda(pixQr.cobrar)}</strong>
-                  {pixQr.taxa > 0 && (
-                    <>
-                      <br />
-                      <span className="pixqr-taxa">Você recebe R$ {formatarMoeda(pixQr.valor)} — a taxa do Pix (R$ {formatarMoeda(pixQr.taxa)}) fica por conta de quem paga.</span>
-                    </>
-                  )}
-                </p>
-
-                {pixQr.img && <img className="pixqr-img" src={`data:image/png;base64,${pixQr.img}`} alt="QR Code do Pix" width={220} height={220} />}
-
-                {pixQr.payload && (
-                  <div className="pixqr-copia">
-                    <code>{pixQr.payload}</code>
-                    <button
-                      type="button"
-                      className="modal-btn secundario"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(pixQr.payload);
-                        mostrarNotificacao("Código Pix copiado.");
-                      }}
-                    >
-                      Copiar código Pix
+                <div className="online-opcoes" role="radiogroup" aria-label="Como dividir a conta">
+                  {[["inteira", "Conta inteira"], ["igual", "Dividir igual"], ["livre", "Valores diferentes"]].map(([v, t]) => (
+                    <button type="button" key={v} className={pixQr.modo === v ? "ativo" : ""} aria-pressed={pixQr.modo === v} onClick={() => setPixQr((s) => ({ ...s, modo: v }))}>
+                      {t}
                     </button>
+                  ))}
+                </div>
+
+                {pixQr.modo === "igual" && (
+                  <div className="pixqr-split">
+                    <div className="pixqr-contador">
+                      <button type="button" onClick={() => setPixQr((s) => ({ ...s, n: Math.max(2, (s.n || 2) - 1) }))} aria-label="Menos pessoas">−</button>
+                      <span className="pixqr-n">{pixQr.n} <small>pessoas</small></span>
+                      <button type="button" onClick={() => setPixQr((s) => ({ ...s, n: Math.min(50, (s.n || 2) + 1) }))} aria-label="Mais pessoas">+</button>
+                    </div>
+                    <p className="pixqr-previa">Cada pessoa paga mais ou menos <strong>R$ {formatarMoeda(valorAPagarEncerrar / Math.max(1, pixQr.n))}</strong>. A taxa do Pix entra em cada parte, por igual.</p>
                   </div>
                 )}
 
-                <p className="pixqr-espera">Mostre o QR Code ao cliente. Assim que ele pagar, a mesa fecha sozinha.</p>
+                {pixQr.modo === "livre" && (
+                  <div className="pixqr-split">
+                    {pixQr.livres.map((v, i) => (
+                      <div className="pixqr-livre-linha" key={i}>
+                        <span>Pessoa {i + 1}</span>
+                        <label>R$ <input inputMode="decimal" value={v} onChange={(e) => setPixQr((s) => ({ ...s, livres: s.livres.map((x, k) => (k === i ? e.target.value : x)) }))} placeholder="0,00" /></label>
+                        {pixQr.livres.length > 1 && <button type="button" className="pixqr-x" onClick={() => setPixQr((s) => ({ ...s, livres: s.livres.filter((_, k) => k !== i) }))} aria-label="Tirar pessoa">✕</button>}
+                      </div>
+                    ))}
+                    <button type="button" className="modal-btn secundario" onClick={() => setPixQr((s) => ({ ...s, livres: [...s.livres, ""] }))}>+ Adicionar pessoa</button>
+                    {(() => {
+                      const soma = pixQr.livres.reduce((a, x) => a + (Math.round((Number(String(x).replace(",", ".")) || 0) * 100) / 100), 0);
+                      const falta = Math.round((valorAPagarEncerrar - soma) * 100) / 100;
+                      return (
+                        <p className="pixqr-previa">
+                          Somado: <strong>R$ {formatarMoeda(soma)}</strong>
+                          {Math.abs(falta) >= 0.01 ? (falta > 0 ? ` · falta R$ ${formatarMoeda(falta)}` : ` · passou R$ ${formatarMoeda(-falta)}`) : " · bate certo ✓"}
+                        </p>
+                      );
+                    })()}
+                  </div>
+                )}
 
                 <div className="modal-acoes">
-                  <button type="button" className="modal-btn cancelar" onClick={fecharPixQr} disabled={encerrando}>Cancelar</button>
+                  <button type="button" className="modal-btn cancelar" onClick={fecharPixQr}>Voltar</button>
+                  <button
+                    type="button"
+                    className="modal-btn confirmar"
+                    onClick={() => {
+                      if (pixQr.modo === "inteira") iniciarCobranca([valorAPagarEncerrar]);
+                      else if (pixQr.modo === "igual") iniciarCobranca(dividirIgual(valorAPagarEncerrar, pixQr.n));
+                      else iniciarCobranca(pixQr.livres.map((x) => Number(String(x).replace(",", ".")) || 0));
+                    }}
+                  >
+                    Gerar Pix
+                  </button>
                 </div>
               </>
             )}
+
+            {pixQr.etapa === "cobrando" && (() => {
+              const sh = pixQr.shares[pixQr.atual] || {};
+              const n = pixQr.shares.length;
+              return (
+                <>
+                  <h2>{n > 1 ? `Pix · pessoa ${pixQr.atual + 1} de ${n}` : "Pix pelo QR Code"}</h2>
+                  {n > 1 && (
+                    <div className="pixqr-progresso">
+                      {pixQr.shares.map((s2, i) => (
+                        <span key={i} className={`pixqr-bolha ${s2.pago ? "pago" : i === pixQr.atual ? "ativo" : ""}`}>{s2.pago ? "✓" : i + 1}</span>
+                      ))}
+                    </div>
+                  )}
+
+                  {sh.carregando && <p className="modal-total-encerrar">Gerando o código do Pix…</p>}
+
+                  {sh.erro && (
+                    <>
+                      <p className="modal-cartao">{sh.erro}</p>
+                      <div className="modal-acoes">
+                        <button type="button" className="modal-btn cancelar" onClick={fecharPixQr}>Cancelar</button>
+                        <button type="button" className="modal-btn confirmar" onClick={() => gerarParte(pixQr.atual, sh.valor)}>Tentar de novo</button>
+                      </div>
+                    </>
+                  )}
+
+                  {!sh.carregando && !sh.erro && sh.pixId && (
+                    <>
+                      <p className="modal-total-encerrar">
+                        {n > 1 ? "Esta pessoa paga " : "O cliente paga "}<strong>R$ {formatarMoeda(sh.cobrar)}</strong>
+                        {sh.taxa > 0 && (
+                          <>
+                            <br />
+                            <span className="pixqr-taxa">Você recebe R$ {formatarMoeda(sh.valor)} — a taxa do Pix (R$ {formatarMoeda(sh.taxa)}) fica por conta de quem paga.</span>
+                          </>
+                        )}
+                      </p>
+
+                      {sh.img && <img className="pixqr-img" src={`data:image/png;base64,${sh.img}`} alt="QR Code do Pix" width={220} height={220} />}
+
+                      {sh.payload && (
+                        <div className="pixqr-copia">
+                          <code>{sh.payload}</code>
+                          <button type="button" className="modal-btn secundario" onClick={() => { navigator.clipboard?.writeText(sh.payload); mostrarNotificacao("Código Pix copiado."); }}>
+                            Copiar código Pix
+                          </button>
+                        </div>
+                      )}
+
+                      <p className="pixqr-espera">{n > 1 ? "Assim que esta pessoa pagar, passa para a próxima sozinho." : "Assim que o cliente pagar, a mesa fecha sozinha."}</p>
+
+                      <div className="modal-acoes">
+                        <button type="button" className="modal-btn cancelar" onClick={fecharPixQr} disabled={encerrando}>Cancelar</button>
+                      </div>
+                    </>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

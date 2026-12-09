@@ -26,7 +26,20 @@ export function lerTaxas(cfg) {
     // Taxa fixa do Pix no QR Code. Repassada só quando passarPix está ligado.
     pix: TAXA_PIX_QR,
     passarPix: t.passarPix === true,
+    // Crédito parcelado: taxa por quantidade de parcelas. [{ n: 2, taxa: 5.5 }, ...].
+    parcelas: lerParcelas(t.parcelas),
+    passarParcelado: t.passarParcelado === true,
   };
+}
+
+/** Normaliza a lista de parcelas: só n >= 2 com taxa > 0, sem repetir, em ordem. */
+function lerParcelas(lista) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  return lista
+    .map((p) => ({ n: Math.round(Number(p?.n) || 0), taxa: pct(p?.taxa) }))
+    .filter((p) => p.n >= 2 && p.n <= 24 && p.taxa > 0 && !vistos.has(p.n) && vistos.add(p.n))
+    .sort((a, b) => a.n - b.n);
 }
 
 /** Total no Pix do QR Code com a taxa repassada: { taxaPct, taxa, total }. Igual ao totalNoCartao. */
@@ -38,16 +51,29 @@ export function totalNoPix(valor, taxas) {
   return { taxaPct, taxa: Math.round((total - base) * 100) / 100, total };
 }
 
-/** Taxa que entra na conta para a forma de pagamento ("Débito" ou "Crédito"); 0 se a loja absorve. */
-export function taxaRepassada(taxas, forma) {
-  if (forma === "Débito" && taxas.passarDebito) return taxas.debito;
-  if (forma === "Crédito" && taxas.passarCredito) return taxas.credito;
+/**
+ * Taxa que entra na conta para a forma de pagamento; 0 se a loja absorve.
+ * No crédito, `parcelas` escolhe a taxa: 1 (à vista) usa `credito`; 2+ usa a taxa cadastrada para
+ * aquela quantidade de parcelas (só quando "passar parcelado" está ligado).
+ */
+export function taxaRepassada(taxas, forma, parcelas = 1) {
+  if (!taxas) return 0;
+  if (forma === "Débito") return taxas.passarDebito ? taxas.debito : 0;
+  if (forma === "Crédito") {
+    const n = Math.round(Number(parcelas) || 1);
+    if (n >= 2) {
+      if (!taxas.passarParcelado) return 0;
+      const f = (taxas.parcelas || []).find((p) => p.n === n);
+      return f ? f.taxa : 0;
+    }
+    return taxas.passarCredito ? taxas.credito : 0;
+  }
   return 0;
 }
 
-/** Total no cartão com a taxa repassada: { taxaPct, taxa, total }. */
-export function totalNoCartao(valor, taxas, forma) {
-  const taxaPct = taxaRepassada(taxas, forma);
+/** Total no cartão com a taxa repassada: { taxaPct, taxa, total }. parcelas: nº de vezes no crédito. */
+export function totalNoCartao(valor, taxas, forma, parcelas = 1) {
+  const taxaPct = taxaRepassada(taxas, forma, parcelas);
   const base = Math.round(Number(valor || 0) * 100) / 100;
   if (!taxaPct) return { taxaPct: 0, taxa: 0, total: base };
   const total = Math.ceil((base / (1 - taxaPct / 100)) * 100 - 1e-6) / 100;
