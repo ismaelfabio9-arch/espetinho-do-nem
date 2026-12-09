@@ -120,15 +120,28 @@ function PaggpixForm() {
   return <div className="pipedriveWebForms" data-pd-webforms={PAGGPIX_FORM_URL} style={{ marginTop: 10 }} />;
 }
 
+// Mostra o documento (CPF/CNPJ) com pontuação, só pra leitura.
+function formatDoc(d) {
+  const s = String(d || "").replace(/\D/g, "");
+  if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+  return s;
+}
+
 function PagamentoOnlineConfig() {
   const [aberto, setAberto] = useState(false);
-  const [status, setStatus] = useState(null); // { disponivel, temDocumento, aprovado, desligadoManual, ligado }
+  const [status, setStatus] = useState(null); // { disponivel, temDocumento, aprovado, desligadoManual, ligado, documento }
   const [msg, setMsg] = useState("");
+  const [doc, setDoc] = useState("");
+  const [salvandoDoc, setSalvandoDoc] = useState(false);
 
   async function carregar() {
     try {
       const r = await mesasApi("_pagamento", { acao: "status" });
-      if (r && r.ok) setStatus(r);
+      if (r && r.ok) {
+        setStatus(r);
+        setDoc(formatDoc(r.documento || ""));
+      }
     } catch {
       /* sem status: mostra o cadastro normal */
     }
@@ -146,6 +159,43 @@ function PagamentoOnlineConfig() {
       setMsg("Não foi possível agora. Tente de novo.");
     }
   }
+
+  async function salvarDoc() {
+    setMsg("");
+    setSalvandoDoc(true);
+    try {
+      const r = await mesasApi("_pagamento", { acao: "documento", documento: doc });
+      if (r && r.ok) {
+        setStatus(r);
+        setDoc(formatDoc(r.documento || ""));
+        setMsg(r.aprovado ? "Documento salvo e aprovado! Pagamento online liberado." : "Documento salvo!");
+      }
+    } catch (e) {
+      setMsg((e && e.message) || "Não foi possível salvar agora. Tente de novo.");
+    }
+    setSalvandoDoc(false);
+    setTimeout(() => setMsg(""), 4000);
+  }
+
+  const editorDocumento = (
+    <div className="taxas-form" style={{ marginTop: 8 }}>
+      <label>
+        CNPJ ou CPF que recebe o Pix (o mesmo aprovado na paggpix)
+        <input
+          inputMode="numeric"
+          placeholder="Ex.: 00.000.000/0000-00"
+          value={doc}
+          onChange={(e) => setDoc(e.target.value)}
+        />
+      </label>
+      <p className="taxas-ajuda">Tem que ser exatamente o documento aprovado pela paggpix. Se a aprovação foi no CNPJ, use o CNPJ (não o CPF).</p>
+      <div className="taxas-botoes">
+        <button type="button" className="btn-verde" onClick={salvarDoc} disabled={salvandoDoc}>
+          {salvandoDoc ? "Salvando..." : "Salvar documento"}
+        </button>
+      </div>
+    </div>
+  );
 
   const cadastro = (
     <>
@@ -186,14 +236,19 @@ function PagamentoOnlineConfig() {
   } else if (status && status.disponivel && !status.temDocumento) {
     corpo = (
       <>
-        <p>Falta o CPF ou CNPJ da sua loja no cadastro pra ligar o Pix online. Fale com a IFTech para incluir o documento da loja.</p>
+        <p>Pra ligar o Pix online, informe o CPF ou CNPJ da sua loja — o mesmo que você usou (ou vai usar) no cadastro da paggpix.</p>
+        {editorDocumento}
         {cadastro}
       </>
     );
   } else if (status && status.disponivel && status.temDocumento && !status.aprovado) {
     corpo = (
       <>
-        <p>Cadastro enviado. Assim que a paggpix aprovar o seu documento (sai em minutos), o pagamento online liga sozinho — você não precisa fazer mais nada.</p>
+        <p>
+          Documento atual da loja: <strong>{formatDoc(status.documento)}</strong>. A paggpix ainda não aprovou esse documento.
+          Se a sua aprovação saiu em outro documento (por exemplo no CNPJ, e a loja está com o CPF), corrija aqui que o Pix liga sozinho.
+        </p>
+        {editorDocumento}
         {cadastro}
       </>
     );
