@@ -1,5 +1,6 @@
 import { chaveDoItem, liquidar } from "../../utils/itensMesa";
 import { L } from "../../loja";
+import { mesasApi } from "../../tenant";
 import { partesDoItem } from "../../utils/montagem";
 import { useEffect, useState } from "react";
 
@@ -228,6 +229,12 @@ function Pedidos() {
     for (const outro of juntos || []) if (outro !== id) await updateDoc(doc(db, ...L(), "pedidos", outro), { status: novoStatus }).catch(() => {});
     const p = pedidos.find((x) => x.id === id);
     registrar({ area: "pedidos", acao: "Mudou o status", texto: p ? tituloPedido(p) : id, antes: p?.status || "", depois: novoStatus });
+    // Pedido de casa: avisa o cliente no WhatsApp (Em preparo/Pronto/Entregue). O servidor confere a
+    // situação atual, monta o texto e evita mandar duas vezes. Nunca trava o painel se falhar.
+    if (p?.tipo === "entrega") {
+      const lojaId = L()[1];
+      if (lojaId) mesasApi("aviso-pedido", { loja: lojaId, pedidoId: id }, false).catch(() => {});
+    }
   }
 
   /** Comanda do pedido de casa com endereço, pagamento e troco (Bluetooth ou impressora do navegador). */
