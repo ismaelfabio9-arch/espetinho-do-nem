@@ -15,7 +15,7 @@ import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaC
 import { useFotos } from "../../utils/fotos";
 import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
-import { repassaAlguma, useTaxas } from "../../utils/taxas";
+import { repassaAlguma, useTaxas, totalNoPix } from "../../utils/taxas";
 import { moeda, useEntrega, distanciaKm, taxaPorDistancia } from "../../utils/entrega";
 import "../../styles/Cliente/CardapioOnline.css";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
@@ -127,6 +127,16 @@ export default function CardapioOnline() {
   const foraDeArea = modo === "entrega" && ehKm && distancia !== null && taxaKm === null; // além da última faixa
   const taxaEntrega = modo !== "entrega" ? 0 : ehKm ? (taxaKm ?? 0) : entrega.taxa;
   const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
+  // Pix pelo QR Code: quando a loja repassa a taxa, o cliente paga o total mais a taxa do Pix.
+  const ehPix = form.pagamento === "Pix";
+  const pixInfo = totalNoPix(total, taxas);
+  const totalPagar = ehPix ? pixInfo.total : total;
+  const avisoCartao = repassaAlguma(taxas);
+  const avisoPix = taxas.passarPix && taxas.pix > 0;
+  const avisoTaxas =
+    avisoCartao || avisoPix
+      ? `${avisoCartao ? "No cartão tem o acréscimo da taxa da maquininha. " : ""}${avisoPix ? "No Pix tem o acréscimo da taxa do Pix. " : ""}Dinheiro sem acréscimo.`.trim()
+      : null;
   const bloqueiaEnvio = precisaLocal || foraDeArea;
   const porProduto = useMemo(() => {
     const m = {};
@@ -271,7 +281,7 @@ export default function CardapioOnline() {
             aberta ? { texto: `Entrega R$ ${moeda(entrega.taxa)}` } : null,
             aberta && temRetirada ? { texto: "Retirada grátis" } : null,
           ]}
-          aviso={aberta && repassaAlguma(taxas) ? "No cartão tem o acréscimo da taxa da maquininha. Pix e dinheiro sem acréscimo." : null}
+          aviso={aberta ? avisoTaxas : null}
           acoes={[whatsLoja && { icone: "💬", texto: "WhatsApp", sub: "falar com a loja", href: linkWhats(whatsLoja, `Olá! Vim pelo cardápio online da ${nomeLoja || "loja"}.`) }]}
         />
       ) : (
@@ -284,8 +294,11 @@ export default function CardapioOnline() {
         <section className="online-feito online-pix">
           <h2>Pague o Pix para enviar o pedido</h2>
           <p className="online-pix-total">
-            Pedido #{feito.numero} · <strong>R$ {moeda(feito.total)}</strong>
+            Pedido #{feito.numero} · <strong>R$ {moeda(feito.cobrar ?? feito.total)}</strong>
           </p>
+          {feito.taxaPix > 0 && (
+            <p className="online-pix-taxa">Inclui R$ {moeda(feito.taxaPix)} de taxa do Pix · pedido R$ {moeda(feito.total)}</p>
+          )}
           {feito.pix.encodedImage ? (
             <img className="online-pix-qr" src={`data:image/png;base64,${feito.pix.encodedImage}`} alt="QR Code do Pix" width={220} height={220} />
           ) : null}
@@ -434,8 +447,14 @@ export default function CardapioOnline() {
                 <span>{precisaLocal ? "a calcular" : foraDeArea ? "fora de área" : `R$ ${moeda(taxaEntrega)}`}</span>
               </>
             )}
+            {ehPix && pixInfo.taxa > 0 && !bloqueiaEnvio && (
+              <>
+                <span>Taxa do Pix</span>
+                <span>R$ {moeda(pixInfo.taxa)}</span>
+              </>
+            )}
             <strong>Total</strong>
-            <strong>{bloqueiaEnvio ? `R$ ${moeda(subtotal)} + entrega` : `R$ ${moeda(total)}`}</strong>
+            <strong>{bloqueiaEnvio ? `R$ ${moeda(subtotal)} + entrega` : `R$ ${moeda(totalPagar)}`}</strong>
           </div>
           {erro.texto && <p className="online-erro">{erro.texto}</p>}
           <button type="button" className="online-btn" disabled={enviando || !linhas.length || bloqueiaEnvio} onClick={enviar}>
@@ -446,7 +465,7 @@ export default function CardapioOnline() {
             ) : foraDeArea ? (
               "Fora da área de entrega"
             ) : (
-              `Enviar pedido · R$ ${moeda(total)}`
+              `Enviar pedido · R$ ${moeda(totalPagar)}`
             )}
           </button>
         </section>
