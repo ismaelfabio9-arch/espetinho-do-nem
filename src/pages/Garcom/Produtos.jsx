@@ -95,6 +95,8 @@ function Produtos() {
   const [prontasAbertas, setProntasAbertas] = useState(false);
   const [pondoPronta, setPondoPronta] = useState(false);
   const [produtoParaExcluir, setProdutoParaExcluir] = useState(null);
+  // Combo (preço fixo): junta itens do cardápio num só produto com um preço só. { nome, preco, categoria, itens:[{nome,qtd}], escolha, qtd, erro, salvando }
+  const [combo, setCombo] = useState(null);
 
   // ── Estado da gestão de categorias ──
   const [gerenciandoCategorias, setGerenciandoCategorias] = useState(false);
@@ -262,12 +264,12 @@ function Produtos() {
   }
 
   /** Cria o produto novo (e a categoria, se for nova). Devolve o produto salvo. */
-  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false }) {
+  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null }) {
     const produtoId = id || criarIdProduto(`${categoria}-${nome}`);
     const agora = new Date().toISOString();
     await setDoc(
       doc(db, ...L(), "produtos", produtoId),
-      { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
+      { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), ...(combo && combo.length ? { combo } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
       { merge: true }
     );
     await setDoc(doc(db, ...L(), "estoque", produtoId), { nome, categoria, quantidade: 0, atualizadoEm: agora }, { merge: true });
@@ -282,6 +284,39 @@ function Produtos() {
     }
     registrar({ area: "cardapio", acao: "Produto novo", texto: `${nome} em ${categoria}`, depois: brl(preco) });
     return { id: produtoId, nome, categoria, preco, tipo, ...(montagem ? { montagem } : {}) };
+  }
+
+  // ── Combo (preço fixo) ──
+  function abrirCombo() {
+    setCombo({ nome: "", preco: "", categoria: "Combos", itens: [], escolha: "", qtd: "1", erro: "", salvando: false });
+  }
+  function addItemCombo() {
+    const nome = (combo.escolha || "").trim();
+    const q = Math.max(1, Math.round(Number(combo.qtd) || 1));
+    if (!nome) return setCombo({ ...combo, erro: "Escolha um item para incluir." });
+    const i = combo.itens.findIndex((x) => x.nome === nome);
+    const itens = i >= 0 ? combo.itens.map((x, k) => (k === i ? { ...x, qtd: x.qtd + q } : x)) : [...combo.itens, { nome, qtd: q }];
+    setCombo({ ...combo, itens, escolha: "", qtd: "1", erro: "" });
+  }
+  function tiraItemCombo(idx) {
+    setCombo((c) => c && { ...c, itens: c.itens.filter((_, k) => k !== idx) });
+  }
+  async function salvarCombo() {
+    const nome = combo.nome.trim();
+    const preco = Number(String(combo.preco).replace(",", "."));
+    const categoria = (combo.categoria || "Combos").trim() || "Combos";
+    if (!nome) return setCombo({ ...combo, erro: "Escreva o nome do combo." });
+    if (!Number.isFinite(preco) || preco <= 0) return setCombo({ ...combo, erro: "Confira o preço do combo." });
+    if (!combo.itens.length) return setCombo({ ...combo, erro: "Inclua pelo menos um item no combo." });
+    if (produtos.some((p) => (p.categoria || "").toLowerCase() === categoria.toLowerCase() && (p.nome || "").trim().toLowerCase() === nome.toLowerCase()))
+      return setCombo({ ...combo, erro: "Já existe um produto com esse nome nessa categoria." });
+    setCombo({ ...combo, erro: "", salvando: true });
+    try {
+      await criarProduto({ nome, categoria, preco, tipo: "simples", combo: combo.itens.map((x) => ({ nome: x.nome, qtd: x.qtd })) });
+      setCombo(null);
+    } catch {
+      setCombo((c) => c && { ...c, salvando: false, erro: "Não foi possível salvar. Tente de novo." });
+    }
   }
 
   // ?editar=<id> (link do Preço certo): abre o produto direto.
@@ -552,6 +587,9 @@ function Produtos() {
           aria-label="Buscar produto"
         />
         <div className="prod-acoes">
+          <button className="prod-acao" onClick={abrirCombo}>
+            🍔 Criar combo
+          </button>
           <button className={gerenciandoCategorias ? "prod-acao ativo" : "prod-acao"} onClick={() => setGerenciandoCategorias((v) => !v)}>
             {gerenciandoCategorias ? "✕ Fechar categorias" : "🗂️ Categorias"}
           </button>
@@ -755,6 +793,53 @@ function Produtos() {
           </ul>
         </div>
       )}
+
+      {combo && (() => {
+        const opcoes = Array.from(new Set(produtos.filter((p) => !Array.isArray(p.combo)).map((p) => (p.nome || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+        return (
+          <div className="modal-fechar-dia" onClick={() => !combo.salvando && setCombo(null)}>
+            <div className="modal-fechar-dia-card produto-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-fechar-dia-icone">🍔</div>
+              <h2>Criar combo</h2>
+              <p>Junta itens num só produto com um preço só. Aparece no cardápio como um item; o cliente toca e pede o combo inteiro.</p>
+              {combo.erro && <strong>{combo.erro}</strong>}
+              <div className="produto-modal-form">
+                <input placeholder="Nome do combo (ex.: Combo 2 Duplo Cheddar + Batata)" value={combo.nome} onChange={(e) => setCombo({ ...combo, nome: e.target.value, erro: "" })} maxLength={80} autoFocus />
+                <input placeholder="Preço do combo (ex.: 79,99)" inputMode="decimal" value={combo.preco} onChange={(e) => setCombo({ ...combo, preco: e.target.value, erro: "" })} />
+                <input placeholder="Categoria (ex.: Combos)" value={combo.categoria} onChange={(e) => setCombo({ ...combo, categoria: e.target.value, erro: "" })} maxLength={40} />
+
+                <p className="combo-rotulo">Itens do combo</p>
+                {combo.itens.length > 0 && (
+                  <ul className="combo-itens">
+                    {combo.itens.map((it, i) => (
+                      <li key={i}>
+                        <span>{it.qtd > 1 ? `${it.qtd}x ` : ""}{it.nome}</span>
+                        <button type="button" onClick={() => tiraItemCombo(i)} aria-label={`Tirar ${it.nome}`}>✕</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="combo-add">
+                  <input type="number" min="1" max="20" value={combo.qtd} onChange={(e) => setCombo({ ...combo, qtd: e.target.value })} aria-label="Quantidade" className="combo-qtd" />
+                  {opcoes.length ? (
+                    <select value={combo.escolha} onChange={(e) => setCombo({ ...combo, escolha: e.target.value, erro: "" })} aria-label="Item do combo">
+                      <option value="">Escolha um item…</option>
+                      {opcoes.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  ) : (
+                    <input value={combo.escolha} onChange={(e) => setCombo({ ...combo, escolha: e.target.value, erro: "" })} placeholder="Nome do item" maxLength={60} />
+                  )}
+                  <button type="button" className="combo-add-btn" onClick={addItemCombo}>Adicionar</button>
+                </div>
+              </div>
+              <div className="modal-fechar-dia-botoes">
+                <button className="modal-btn-cancelar" disabled={combo.salvando} onClick={() => setCombo(null)}>Cancelar</button>
+                <button className="modal-btn-confirmar" disabled={combo.salvando} onClick={salvarCombo}>{combo.salvando ? "Salvando…" : "Criar combo"}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {criandoCategoria && (
         <div className="modal-fechar-dia">
@@ -1001,7 +1086,11 @@ function Produtos() {
                       {fotos[produto.id] && <img className="prod-item-foto" src={fotos[produto.id]} alt="" loading="lazy" />}
                       <span className="prod-item-nome">
                         {produto.nome}
-                        {(produto.montagem?.vem || []).length > 0 && <small className="prod-item-vem">{produto.montagem.vem.join(", ")}</small>}
+                        {Array.isArray(produto.combo) && produto.combo.length > 0 ? (
+                          <small className="prod-item-vem">🍔 {produto.combo.map((c) => `${c.qtd > 1 ? `${c.qtd}x ` : ""}${c.nome}`).join(" + ")}</small>
+                        ) : (
+                          (produto.montagem?.vem || []).length > 0 && <small className="prod-item-vem">{produto.montagem.vem.join(", ")}</small>
+                        )}
                         {comOpcoes && !ok && <small className="prod-tag falta">{info.emoji} falta pôr as opções</small>}
                       </span>
                       <strong className="prod-item-preco">

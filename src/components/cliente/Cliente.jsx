@@ -133,7 +133,11 @@ function Produto({ item, n, off: esgotado, foto, emoji, montar, onTocar, posicao
       <span className="cl-prod-txt">
         {posicao && <span className="cl-prod-top">{posicao}º mais vendido</span>}
         <strong>{item.nome}</strong>
-        {(item.montagem?.vem || []).length > 0 && <span className="cl-prod-vem">{item.montagem.vem.join(", ")}</span>}
+        {Array.isArray(item.combo) && item.combo.length > 0 ? (
+          <span className="cl-prod-vem">{item.combo.map((c) => `${c.qtd > 1 ? `${c.qtd}x ` : ""}${c.nome}`).join(" + ")}</span>
+        ) : (
+          (item.montagem?.vem || []).length > 0 && <span className="cl-prod-vem">{item.montagem.vem.join(", ")}</span>
+        )}
         {precos ? (
           <span className="cl-prod-precos">
             {precos.map((x) => (
