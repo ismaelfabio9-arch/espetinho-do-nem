@@ -16,7 +16,7 @@ import { useFotos } from "../../utils/fotos";
 import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas } from "../../utils/taxas";
-import { moeda, useEntrega } from "../../utils/entrega";
+import { moeda, useEntrega, distanciaKm, taxaPorDistancia } from "../../utils/entrega";
 import "../../styles/Cliente/CardapioOnline.css";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
@@ -66,6 +66,27 @@ export default function CardapioOnline() {
   // Pagamento online (Pix na conta do restaurante): espera a confirmação para o pedido cair no painel.
   const [pagoPix, setPagoPix] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  // Taxa por distância (GPS): o cliente compartilha a localização; o servidor é quem confirma a taxa.
+  const [local, setLocal] = useState(null);
+  const [geoMsg, setGeoMsg] = useState("");
+  const [pegandoLocal, setPegandoLocal] = useState(false);
+  function pegarMinhaLocal() {
+    if (!navigator.geolocation) return setGeoMsg("Seu aparelho não tem localização. Escolha retirar no balcão, se tiver.");
+    setPegandoLocal(true);
+    setGeoMsg("Pegando sua localização…");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocal({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setGeoMsg("");
+        setPegandoLocal(false);
+      },
+      () => {
+        setGeoMsg("Não deu pra pegar sua localização. Permita no navegador e tente de novo.");
+        setPegandoLocal(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  }
 
   useEffect(() => {
     const a = onSnapshot(collection(db, ...L(), "categorias"), (s) => setCategoriasDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))));
@@ -99,8 +120,14 @@ export default function CardapioOnline() {
   const qtdItens = linhas.reduce((s, l) => s + l.quantidade, 0);
   const temRetirada = entrega.retirada;
   const modo = temRetirada ? form.modo : "entrega";
-  const taxaEntrega = modo === "entrega" ? entrega.taxa : 0;
+  const ehKm = entrega.modoTaxa === "km";
+  const distancia = ehKm && entrega.loja && local ? distanciaKm(entrega.loja, local) : null;
+  const taxaKm = distancia === null ? null : taxaPorDistancia(entrega.faixas, distancia);
+  const precisaLocal = modo === "entrega" && ehKm && !local; // ainda não compartilhou a localização
+  const foraDeArea = modo === "entrega" && ehKm && distancia !== null && taxaKm === null; // além da última faixa
+  const taxaEntrega = modo !== "entrega" ? 0 : ehKm ? (taxaKm ?? 0) : entrega.taxa;
   const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
+  const bloqueiaEnvio = precisaLocal || foraDeArea;
   const porProduto = useMemo(() => {
     const m = {};
     linhas.forEach((l) => (m[l.produtoId] = (m[l.produtoId] || 0) + l.quantidade));
@@ -170,6 +197,7 @@ export default function CardapioOnline() {
           telefone: form.telefone,
           endereco: form.endereco,
           referencia: form.referencia,
+          ...(modo === "entrega" && ehKm && local ? { lat: local.lat, lng: local.lng } : {}),
           pagamento: form.pagamento,
           troco: form.pagamento === "Dinheiro" ? form.troco : "",
           obs: form.obs,
@@ -335,7 +363,7 @@ export default function CardapioOnline() {
 
           {temRetirada && (
             <div className="online-opcoes" role="radiogroup" aria-label="Entrega ou retirada">
-              {[["entrega", `Entrega (R$ ${moeda(entrega.taxa)})`], ["retirada", "Retirar no balcão"]].map(([v, t]) => (
+              {[["entrega", ehKm ? "Entrega (calcular pela distância)" : `Entrega (R$ ${moeda(entrega.taxa)})`], ["retirada", "Retirar no balcão"]].map(([v, t]) => (
                 <button type="button" key={v} className={modo === v ? "ativo" : ""} aria-pressed={modo === v} onClick={() => setForm({ ...form, modo: v })}>
                   {t}
                 </button>
@@ -361,6 +389,21 @@ export default function CardapioOnline() {
                 Ponto de referência (opcional)
                 <input value={form.referencia} onChange={muda("referencia")} maxLength={120} />
               </label>
+              {ehKm && (
+                <div className="online-geo">
+                  <button type="button" className={local ? "online-abrir" : "online-btn"} onClick={pegarMinhaLocal} disabled={pegandoLocal}>
+                    {pegandoLocal ? "Pegando sua localização…" : local ? "Localização confirmada ✓ (tocar pra refazer)" : "Usar minha localização para calcular a entrega"}
+                  </button>
+                  {geoMsg && <p className="online-geo-msg">{geoMsg}</p>}
+                  {local && !foraDeArea && distancia !== null && (
+                    <p className="online-geo-ok">Cerca de {moeda(distancia)} km · entrega R$ {moeda(taxaEntrega)}</p>
+                  )}
+                  {foraDeArea && (
+                    <p className="online-erro">Você está a cerca de {moeda(distancia)} km — fora da área de entrega desta loja. {temRetirada ? "Você pode escolher retirar no balcão." : ""}</p>
+                  )}
+                  {precisaLocal && <p className="online-geo-msg">Precisamos da sua localização para calcular a taxa de entrega por distância.</p>}
+                </div>
+              )}
             </>
           )}
           <p className={`online-rotulo ${erro.campo === "pagamento" ? "erro" : ""}`}>Pagamento na {modo === "entrega" ? "entrega" : "retirada"}</p>
@@ -388,15 +431,23 @@ export default function CardapioOnline() {
             {modo === "entrega" && (
               <>
                 <span>Entrega</span>
-                <span>R$ {moeda(taxaEntrega)}</span>
+                <span>{precisaLocal ? "a calcular" : foraDeArea ? "fora de área" : `R$ ${moeda(taxaEntrega)}`}</span>
               </>
             )}
             <strong>Total</strong>
-            <strong>R$ {moeda(total)}</strong>
+            <strong>{bloqueiaEnvio ? `R$ ${moeda(subtotal)} + entrega` : `R$ ${moeda(total)}`}</strong>
           </div>
           {erro.texto && <p className="online-erro">{erro.texto}</p>}
-          <button type="button" className="online-btn" disabled={enviando || !linhas.length} onClick={enviar}>
-            {enviando ? <><span className="girando" aria-hidden="true" />Enviando…</> : `Enviar pedido · R$ ${moeda(total)}`}
+          <button type="button" className="online-btn" disabled={enviando || !linhas.length || bloqueiaEnvio} onClick={enviar}>
+            {enviando ? (
+              <><span className="girando" aria-hidden="true" />Enviando…</>
+            ) : precisaLocal ? (
+              "Compartilhe sua localização para continuar"
+            ) : foraDeArea ? (
+              "Fora da área de entrega"
+            ) : (
+              `Enviar pedido · R$ ${moeda(total)}`
+            )}
           </button>
         </section>
       ) : (

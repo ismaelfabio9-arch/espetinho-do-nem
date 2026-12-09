@@ -30,6 +30,9 @@ body.dark .online { --o-bg: #0b0b0b; --o-card: #151515; --o-txt: #f3f4f6; --o-mu
 .online-totais { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding-top: 10px; border-top: 1px solid var(--o-borda); font-size: 14px; }
 .online-totais strong { font-size: 17px; }
 .online-erro { margin: 0; color: #dc2626; font-weight: 700; font-size: 14px; }
+.online-geo { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
+.online-geo-msg { margin: 0; font-size: 13px; color: var(--o-mut, #6b7280); }
+.online-geo-ok { margin: 0; font-size: 14px; font-weight: 700; color: #15803d; }
 .online-feito { text-align: center; align-items: center; }
 .online-feito-icone { font-size: 44px; }
 .online-feito p { margin: 0; color: var(--o-mut); }

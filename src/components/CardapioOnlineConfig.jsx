@@ -15,9 +15,35 @@ export default function CardapioOnlineConfig() {
   const [msg, setMsg] = useState("");
   const [qr, setQr] = useState("");
   const url = cardapioOnlineUrl();
+  const [geo, setGeo] = useState("");
   useEffect(() => {
-    if (!aberto) setForm({ ligado: entrega.ligado, taxa: entrega.taxa ? moeda(entrega.taxa) : "", retirada: entrega.retirada });
+    if (!aberto)
+      setForm({
+        ligado: entrega.ligado,
+        retirada: entrega.retirada,
+        modoTaxa: entrega.modoTaxa,
+        taxa: entrega.taxa ? moeda(entrega.taxa) : "",
+        loja: entrega.loja,
+        faixas: entrega.faixas.length
+          ? entrega.faixas.map((f) => ({ ateKm: String(f.ateKm), valor: moeda(f.valor) }))
+          : [{ ateKm: "", valor: "" }],
+      });
   }, [entrega, aberto]);
+  function pegarLocalLoja() {
+    if (!navigator.geolocation) return setGeo("Este aparelho não tem localização.");
+    setGeo("Pegando a localização…");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setForm((f) => ({ ...f, loja: { lat: p.coords.latitude, lng: p.coords.longitude } }));
+        setGeo("Localização da loja salva. Agora toque em Salvar.");
+      },
+      () => setGeo("Não deu pra pegar. Permita a localização no navegador e tente de novo, estando na loja."),
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  }
+  const mudaFaixa = (i, campo, v) => setForm((f) => ({ ...f, faixas: f.faixas.map((x, k) => (k === i ? { ...x, [campo]: v } : x)) }));
+  const addFaixa = () => setForm((f) => ({ ...f, faixas: [...f.faixas, { ateKm: "", valor: "" }].slice(0, 8) }));
+  const tiraFaixa = (i) => setForm((f) => ({ ...f, faixas: f.faixas.filter((_, k) => k !== i) }));
   useEffect(() => {
     if (url && ligadoNoPlano) QRCode.toDataURL(url, { margin: 1, width: 360 }).then(setQr, () => setQr(""));
   }, [url, ligadoNoPlano]);
@@ -25,6 +51,17 @@ export default function CardapioOnlineConfig() {
   // Fora do plano da loja: nem aparece.
   if (!ligadoNoPlano) return null;
   async function salvar() {
+    if (form.modoTaxa === "km" && form.ligado) {
+      if (!form.loja) {
+        setMsg("Toque em “Usar a localização da loja agora” antes de salvar (estando na loja).");
+        return setTimeout(() => setMsg(""), 3500);
+      }
+      const temFaixa = form.faixas.some((f) => Number(String(f.ateKm).replace(",", ".")) > 0 && Number(String(f.valor).replace(",", ".")) > 0);
+      if (!temFaixa) {
+        setMsg("Preencha pelo menos uma faixa: até quantos km e quanto custa.");
+        return setTimeout(() => setMsg(""), 3500);
+      }
+    }
     try {
       await salvarEntrega(form);
       setMsg("Cardápio online salvo!");
@@ -51,7 +88,7 @@ export default function CardapioOnlineConfig() {
         <h2>Cardápio online</h2>
         <p>
           {entrega.ligado
-            ? `Recebendo pedidos de casa · entrega R$ ${moeda(entrega.taxa)}${entrega.retirada ? " · retirada no balcão" : ""}`
+            ? `Recebendo pedidos de casa · entrega ${entrega.modoTaxa === "km" ? "por distância (km)" : `R$ ${moeda(entrega.taxa)}`}${entrega.retirada ? " · retirada no balcão" : ""}`
             : "Desligado: o link mostra que a loja não está recebendo pedidos agora."}
         </p>
         {!aberto ? (
@@ -64,12 +101,49 @@ export default function CardapioOnlineConfig() {
               <input type="checkbox" checked={form.ligado} onChange={(e) => setForm({ ...form, ligado: e.target.checked })} />
               Receber pedidos de casa agora
             </label>
-            <div className="taxas-linha">
-              <label>
-                Taxa de entrega (R$)
-                <input inputMode="decimal" placeholder="Ex.: 5,00" value={form.taxa} onChange={(e) => setForm({ ...form, taxa: e.target.value })} />
-              </label>
+            <div className="online-opcoes" role="radiogroup" aria-label="Como cobrar a entrega">
+              {[["fixa", "Taxa fixa"], ["km", "Por distância (km)"]].map(([v, t]) => (
+                <button type="button" key={v} className={form.modoTaxa === v ? "ativo" : ""} aria-pressed={form.modoTaxa === v} onClick={() => setForm({ ...form, modoTaxa: v })}>
+                  {t}
+                </button>
+              ))}
             </div>
+            {form.modoTaxa === "km" ? (
+              <>
+                <div className="taxas-linha">
+                  <button type="button" className={form.loja ? "online-abrir" : "btn-verde"} onClick={pegarLocalLoja} style={{ width: "100%" }}>
+                    {form.loja ? "Localização da loja salva ✓ (tocar pra atualizar)" : "Usar a localização da loja agora"}
+                  </button>
+                </div>
+                {geo && <p className="taxas-ajuda">{geo}</p>}
+                <p className="taxas-ajuda">Faixas de entrega — o cliente paga a taxa da primeira faixa que alcançar a distância dele. Acima da última faixa, a loja fica fora da área (o cliente não consegue pedir entrega).</p>
+                {form.faixas.map((f, i) => (
+                  <div className="taxas-linha" key={i} style={{ alignItems: "flex-end", gap: 8 }}>
+                    <label style={{ flex: 1 }}>
+                      Até (km)
+                      <input inputMode="decimal" placeholder="Ex.: 3" value={f.ateKm} onChange={(e) => mudaFaixa(i, "ateKm", e.target.value)} />
+                    </label>
+                    <label style={{ flex: 1 }}>
+                      Taxa (R$)
+                      <input inputMode="decimal" placeholder="Ex.: 5,00" value={f.valor} onChange={(e) => mudaFaixa(i, "valor", e.target.value)} />
+                    </label>
+                    {form.faixas.length > 1 && (
+                      <button type="button" onClick={() => tiraFaixa(i)} aria-label="Tirar faixa" style={{ padding: "0 12px" }}>✕</button>
+                    )}
+                  </div>
+                ))}
+                {form.faixas.length < 8 && (
+                  <button type="button" onClick={addFaixa} style={{ alignSelf: "flex-start" }}>+ Adicionar faixa</button>
+                )}
+              </>
+            ) : (
+              <div className="taxas-linha">
+                <label>
+                  Taxa de entrega (R$)
+                  <input inputMode="decimal" placeholder="Ex.: 5,00" value={form.taxa} onChange={(e) => setForm({ ...form, taxa: e.target.value })} />
+                </label>
+              </div>
+            )}
             <label className="taxas-passar">
               <input type="checkbox" checked={form.retirada} onChange={(e) => setForm({ ...form, retirada: e.target.checked })} />
               Aceitar retirada no balcão (sem taxa)
