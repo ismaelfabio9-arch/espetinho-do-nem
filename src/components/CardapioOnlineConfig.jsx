@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { cardapioOnlineUrl } from "../loja";
 import { useRecurso } from "../recursos";
+import { mesasApi } from "../tenant";
 import { moeda, salvarEntrega, useEntrega } from "../utils/entrega";
 
 export default function CardapioOnlineConfig() {
@@ -121,22 +122,88 @@ function PaggpixForm() {
 
 function PagamentoOnlineConfig() {
   const [aberto, setAberto] = useState(false);
+  const [status, setStatus] = useState(null); // { disponivel, temDocumento, aprovado, desligadoManual, ligado }
+  const [msg, setMsg] = useState("");
+
+  async function carregar() {
+    try {
+      const r = await mesasApi("_pagamento", { acao: "status" });
+      if (r && r.ok) setStatus(r);
+    } catch {
+      /* sem status: mostra o cadastro normal */
+    }
+  }
+  useEffect(() => {
+    carregar();
+  }, []);
+
+  async function alternar(ligar) {
+    setMsg("");
+    try {
+      await mesasApi("_pagamento", { acao: ligar ? "ligar" : "desligar" });
+      await carregar();
+    } catch {
+      setMsg("Não foi possível agora. Tente de novo.");
+    }
+  }
+
+  const cadastro = (
+    <>
+      {!aberto ? (
+        <button type="button" className="taxas-editar" onClick={() => setAberto(true)}>
+          {status && status.temDocumento ? "Ver cadastro na paggpix" : "Fazer cadastro na paggpix"}
+        </button>
+      ) : (
+        <>
+          <p className="taxas-ajuda">Preencha os dados do seu restaurante. A aprovação sai em minutos. Qualquer dúvida, fale com a IFTech.</p>
+          <PaggpixForm />
+        </>
+      )}
+    </>
+  );
+
+  let corpo;
+  if (status && status.ligado) {
+    corpo = (
+      <>
+        <p>Ligado: o cliente paga no Pix pelo cardápio e o pedido cai no painel sozinho, com o dinheiro direto na sua conta.</p>
+        <button type="button" className="taxas-editar" onClick={() => alternar(false)}>
+          Desligar pagamento online
+        </button>
+      </>
+    );
+  } else if (status && status.aprovado && status.desligadoManual) {
+    corpo = (
+      <>
+        <p>Pagamento online desligado por você. Pode religar quando quiser.</p>
+        <button type="button" className="taxas-editar" onClick={() => alternar(true)}>
+          Ligar pagamento online
+        </button>
+      </>
+    );
+  } else if (status && status.disponivel && status.temDocumento && !status.aprovado) {
+    corpo = (
+      <>
+        <p>Cadastro enviado. Assim que a paggpix aprovar (sai em minutos), o pagamento online liga sozinho — você não precisa fazer mais nada.</p>
+        {cadastro}
+      </>
+    );
+  } else {
+    corpo = (
+      <>
+        <p>Receba o Pix do cliente direto na sua conta, com o pedido caindo no painel sozinho quando o pagamento cai. O primeiro passo é o cadastro na paggpix — a aprovação sai em minutos, e o recebimento liga sozinho depois.</p>
+        {cadastro}
+      </>
+    );
+  }
+
   return (
     <div className="config-card taxas-card">
       <div className="config-icon">💳</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <h2>Pagamento online (Pix)</h2>
-        <p>Receba o Pix do cliente direto na sua conta, com o pedido caindo no painel sozinho quando o pagamento cai. O primeiro passo é o cadastro na paggpix — a aprovação sai em minutos. Depois a IFTech liga o recebimento na sua loja.</p>
-        {!aberto ? (
-          <button type="button" className="taxas-editar" onClick={() => setAberto(true)}>
-            Fazer cadastro na paggpix
-          </button>
-        ) : (
-          <>
-            <p className="taxas-ajuda">Preencha os dados do seu restaurante. A aprovação sai em minutos. Qualquer dúvida, fale com a IFTech.</p>
-            <PaggpixForm />
-          </>
-        )}
+        {corpo}
+        {msg && <strong className="taxas-msg">{msg}</strong>}
       </div>
     </div>
   );
