@@ -1,0 +1,13 @@
+.acompanhar .acomp-card { text-align: left; }
+.acomp-msg { color: var(--o-mut); margin: 0; }
+.acomp-linha { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.acomp-linha li { display: flex; align-items: center; gap: 12px; color: var(--o-mut); font-weight: 600; }
+.acomp-linha li.feito { color: var(--o-txt); }
+.acomp-bola { width: 34px; height: 34px; min-width: 34px; border-radius: 50%; border: 2px solid var(--o-borda); display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.acomp-linha li.feito .acomp-bola { border-color: var(--o-verde); background: var(--o-verde); }
+.acomp-situacao { font-weight: 800; font-size: 17px; margin: 0; }
+.acomp-itens { list-style: none; margin: 0; padding: 0; color: var(--o-mut); font-size: 14px; display: flex; flex-direction: column; gap: 3px; }
+.acomp-total { margin: 0; }
+.acomp-endereco { margin: 0; color: var(--o-mut); font-size: 14px; }
+.acomp-erro { margin: 0; color: #b45309; font-size: 13px; }
+.acomp-mapa { text-decoration: none; text-align: center; }

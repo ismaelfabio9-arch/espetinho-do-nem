@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "../../firestore";
 import { db } from "../../firebase";
-import { L, getLoja } from "../../loja";
+import { L, getLoja, pedidoUrl } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { mesasApi } from "../../tenant";
 import { ordenarGruposPorCategoria } from "../../utils/categorias";
@@ -360,6 +360,11 @@ export default function CardapioOnline() {
             {feito.pix ? "Pago no Pix." : `Pagamento na ${feito.modo === "entrega" ? "entrega" : "retirada"}: ${feito.pagamento}`}
             {feito.troco ? ` · troco para R$ ${moeda(feito.troco)}` : ""}
           </p>
+          {pedidoUrl(feito.pedidoId) && (
+            <a className="online-btn online-acompanhar" href={pedidoUrl(feito.pedidoId)}>
+              Acompanhar o pedido
+            </a>
+          )}
           {whatsLoja && (
             <a className="whats-btn online-whats-pedido" href={linkWhats(whatsLoja, `Olá! Fiz o pedido #${feito.numero} pelo cardápio online (${form.cliente}). `)} target="_blank" rel="noopener noreferrer">
               Falar com a loja sobre o pedido #{feito.numero}

@@ -23,6 +23,11 @@ export function cardapioOnlineUrl() {
   return MULTI ? `${window.location.origin}/mesas/c/${lojaId}/cardapio` : null;
 }
 
+/** Link para o cliente acompanhar o pedido (tipo a tela de acompanhamento do iFood). */
+export function pedidoUrl(pedidoId) {
+  return MULTI && pedidoId ? `${window.location.origin}/mesas/c/${lojaId}/pedido/${pedidoId}` : null;
+}
+
 /** Link do cardápio de uma mesa (é o que vai no QR Code). */
 export function mesaUrl(numero) {
   const origem = window.location.origin;

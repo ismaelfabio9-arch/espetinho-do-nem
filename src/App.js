@@ -1,5 +1,6 @@
 import EntrarPorLink from "./components/EntrarPorLink";
 import CardapioOnline from "./pages/Cliente/CardapioOnline";
+import AcompanharPedido from "./pages/Cliente/AcompanharPedido";
 import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
 import { MULTI } from "./loja";
 import LojaGate, { LojaDoEndereco } from "./components/LojaGate";
@@ -38,7 +39,7 @@ function App() {
   const tema = localStorage.getItem("tema");
 
   // Telas do cliente (QR da mesa e cardápio online) são sempre claras.
-  const telaCliente = /mesa-cliente\/|\/c\/[^/]+\/(cardapio|mesa-cliente)/.test(window.location.pathname + window.location.hash);
+  const telaCliente = /mesa-cliente\/|\/c\/[^/]+\/(cardapio|mesa-cliente|pedido)/.test(window.location.pathname + window.location.hash);
   if (tema === "dark" && !telaCliente) {
     document.body.classList.add("dark");
   }
@@ -63,6 +64,7 @@ function App() {
       <Routes>
         {MULTI && <Route path="/c/:loja/mesa-cliente/:mesa" element={<MesaDaLoja />} />}
         {MULTI && <Route path="/c/:loja/cardapio" element={<CardapioDaLoja />} />}
+        {MULTI && <Route path="/c/:loja/pedido/:pedidoId" element={<PedidoDaLoja />} />}
         {MULTI && <Route path="/entrar" element={<EntrarPorLink />} />}
         {!MULTI && <Route path="/mesa-cliente/:mesa" element={<ErroTela><CardapioMesa /></ErroTela>} />}
         <Route path="/*" element={MULTI ? <LojaGate><TelasEquipe /></LojaGate> : <TelasEquipe />} />
@@ -90,6 +92,18 @@ function CardapioDaLoja() {
     <ErroTela>
       <LojaDoEndereco id={loja}>
         <CardapioOnline />
+      </LojaDoEndereco>
+    </ErroTela>
+  );
+}
+
+/** Acompanhar o pedido na loja (tipo a tela de acompanhamento do iFood; sem login). */
+function PedidoDaLoja() {
+  const { loja, pedidoId } = useParams();
+  return (
+    <ErroTela>
+      <LojaDoEndereco id={loja}>
+        <AcompanharPedido pedidoId={pedidoId} />
       </LojaDoEndereco>
     </ErroTela>
   );
