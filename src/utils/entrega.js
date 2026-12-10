@@ -39,6 +39,64 @@ export function lerFaixas(fs) {
   return lista;
 }
 
+// Horário "HH:MM" arrumado, ou "" se não der.
+const hhmm = (t) => {
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(String(t ?? "").trim());
+  if (!m) return "";
+  return `${String(Math.min(23, Number(m[1]))).padStart(2, "0")}:${String(Math.min(59, Number(m[2]))).padStart(2, "0")}`;
+};
+const minHHMM = (t) => {
+  const s = hhmm(t);
+  return s ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3)) : null;
+};
+
+// Horário de funcionamento: { usar, semana: { 0..6: [{de,ate}] } }. Dia sem faixa = fechado nesse dia.
+export function lerHorarios(e) {
+  const h = e?.horarios || {};
+  const semana = {};
+  for (let d = 0; d < 7; d++) {
+    const lista = (Array.isArray(h.semana?.[d]) ? h.semana[d] : [])
+      .map((r) => ({ de: hhmm(r?.de), ate: hhmm(r?.ate) }))
+      .filter((r) => r.de && r.ate)
+      .slice(0, 3);
+    semana[d] = lista;
+  }
+  return { usar: h.usar === true, semana };
+}
+
+// A loja está aberta agora pelo horário? (sem agenda = sempre aberta pelo horário)
+export function lojaNoHorario(entrega, agora = new Date()) {
+  const { usar, semana } = lerHorarios(entrega);
+  if (!usar) return true;
+  const m = agora.getHours() * 60 + agora.getMinutes();
+  const dia = agora.getDay();
+  const dentro = (lista, soVirada) =>
+    (lista || []).some((r) => {
+      const i = minHHMM(r.de);
+      const f = minHHMM(r.ate);
+      if (i === null || f === null) return false;
+      return soVirada ? i > f && m < f : i < f ? m >= i && m < f : m >= i || m < f;
+    });
+  return dentro(semana[dia], false) || dentro(semana[(dia + 6) % 7], true);
+}
+
+// Texto "Abre hoje às 18:00" / "Abre amanhã às 11:00" / "Abre sáb às 18:00". "" se nunca.
+export function proximaAbertura(entrega, agora = new Date()) {
+  const { usar, semana } = lerHorarios(entrega);
+  if (!usar) return "";
+  const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  const m = agora.getHours() * 60 + agora.getMinutes();
+  for (let off = 0; off <= 7; off++) {
+    const d = (agora.getDay() + off) % 7;
+    const faixas = (semana[d] || []).slice().sort((a, b) => minHHMM(a.de) - minHHMM(b.de));
+    for (const r of faixas) {
+      if (off === 0 && minHHMM(r.de) <= m) continue;
+      return off === 0 ? `Abre hoje às ${r.de}` : off === 1 ? `Abre amanhã às ${r.de}` : `Abre ${DIAS[d]} às ${r.de}`;
+    }
+  }
+  return "";
+}
+
 export function lerEntrega(cfg) {
   const e = cfg?.entrega || {};
   const modoTaxa = e.modoTaxa === "km" ? "km" : "fixa";
@@ -49,6 +107,7 @@ export function lerEntrega(cfg) {
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja),
     faixas: lerFaixas(e.faixas),
+    horarios: lerHorarios(e),
     carregado: !!cfg,
   };
 }
@@ -67,6 +126,18 @@ export function useEntrega() {
   return e;
 }
 
+// Arruma o horário para salvar: só faixas completas (de e ate), no máximo 3 por dia.
+function limparHorarios(h) {
+  const semana = {};
+  for (let d = 0; d < 7; d++) {
+    semana[d] = (Array.isArray(h?.semana?.[d]) ? h.semana[d] : [])
+      .map((r) => ({ de: hhmm(r?.de), ate: hhmm(r?.ate) }))
+      .filter((r) => r.de && r.ate)
+      .slice(0, 3);
+  }
+  return { usar: h?.usar === true, semana };
+}
+
 export function salvarEntrega(e) {
   const modoTaxa = e.modoTaxa === "km" ? "km" : "fixa";
   const dados = {
@@ -76,6 +147,7 @@ export function salvarEntrega(e) {
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja) || null,
     faixas: lerFaixas(e.faixas),
+    horarios: limparHorarios(e.horarios),
   };
   return setDoc(doc(db, ...L(), "configuracoes", "loja"), { entrega: dados }, { merge: true });
 }

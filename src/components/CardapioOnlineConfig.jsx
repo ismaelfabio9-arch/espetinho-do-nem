@@ -72,6 +72,10 @@ export default function CardapioOnlineConfig() {
         faixas: entrega.faixas.length
           ? entrega.faixas.map((f) => ({ ateKm: String(f.ateKm), valor: moeda(f.valor) }))
           : [{ ateKm: "", valor: "" }],
+        horarios: {
+          usar: entrega.horarios?.usar === true,
+          semana: Object.fromEntries(Array.from({ length: 7 }, (_, d) => [d, (entrega.horarios?.semana?.[d] || []).map((r) => ({ de: r.de, ate: r.ate }))])),
+        },
       });
   }, [entrega, aberto]);
   function pegarLocalLoja() {
@@ -121,6 +125,13 @@ export default function CardapioOnlineConfig() {
   const mudaFaixa = (i, campo, v) => setForm((f) => ({ ...f, faixas: f.faixas.map((x, k) => (k === i ? { ...x, [campo]: v } : x)) }));
   const addFaixa = () => setForm((f) => ({ ...f, faixas: [...f.faixas, { ateKm: "", valor: "" }].slice(0, 8) }));
   const tiraFaixa = (i) => setForm((f) => ({ ...f, faixas: f.faixas.filter((_, k) => k !== i) }));
+  // Horário de funcionamento
+  const setDiaLista = (f, d, lista) => ({ ...f, horarios: { ...f.horarios, semana: { ...f.horarios.semana, [d]: lista } } });
+  const usarHorario = (v) => setForm((f) => ({ ...f, horarios: { ...f.horarios, usar: v } }));
+  const addRange = (d) => setForm((f) => setDiaLista(f, d, [...(f.horarios.semana[d] || []), { de: "", ate: "" }].slice(0, 3)));
+  const tiraRange = (d, i) => setForm((f) => setDiaLista(f, d, (f.horarios.semana[d] || []).filter((_, k) => k !== i)));
+  const mudaRange = (d, i, campo, v) => setForm((f) => setDiaLista(f, d, (f.horarios.semana[d] || []).map((r, k) => (k === i ? { ...r, [campo]: v } : r))));
+  const copiarParaTodos = (d) => setForm((f) => ({ ...f, horarios: { ...f.horarios, semana: Object.fromEntries(Array.from({ length: 7 }, (_, k) => [k, (f.horarios.semana[d] || []).map((r) => ({ ...r }))])) } }));
   useEffect(() => {
     const alvo = apelidoUrl || url;
     if (alvo && ligadoNoPlano) QRCode.toDataURL(alvo, { margin: 1, width: 360 }).then(setQr, () => setQr(""));
@@ -235,6 +246,40 @@ export default function CardapioOnlineConfig() {
               Aceitar retirada no balcão (sem taxa)
             </label>
             <p className="taxas-ajuda">O cliente paga na entrega (dinheiro, Pix ou cartão). O pedido aparece em Pedidos, com o aviso de pedido novo.</p>
+            <div className="taxas-divisor" />
+            <label className="taxas-passar">
+              <input type="checkbox" checked={form.horarios.usar} onChange={(e) => usarHorario(e.target.checked)} />
+              Abrir e fechar sozinho no horário de funcionamento
+            </label>
+            {form.horarios.usar ? (
+              <div className="horario-semana">
+                <p className="taxas-ajuda">Fora do horário o cliente vê o cardápio, mas não consegue fazer pedido (aparece “Fechado agora · Abre às…”). Dia sem horário = fechado. Pra virar a madrugada, use por exemplo 18:00 às 02:00.</p>
+                {["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"].map((nome, d) => (
+                  <div className="horario-dia" key={d}>
+                    <div className="horario-dia-topo">
+                      <strong>{nome}</strong>
+                      {(form.horarios.semana[d] || []).length === 0 ? <span className="horario-fechado">Fechado</span> : null}
+                      {d === 1 && (form.horarios.semana[1] || []).length > 0 && (
+                        <button type="button" className="horario-copiar" onClick={() => copiarParaTodos(1)}>Copiar p/ todos os dias</button>
+                      )}
+                    </div>
+                    {(form.horarios.semana[d] || []).map((r, i) => (
+                      <div className="horario-faixa" key={i}>
+                        <input type="time" value={r.de} onChange={(e) => mudaRange(d, i, "de", e.target.value)} aria-label={`${nome}: abre`} />
+                        <span>às</span>
+                        <input type="time" value={r.ate} onChange={(e) => mudaRange(d, i, "ate", e.target.value)} aria-label={`${nome}: fecha`} />
+                        <button type="button" onClick={() => tiraRange(d, i)} aria-label="Tirar horário">✕</button>
+                      </div>
+                    ))}
+                    {(form.horarios.semana[d] || []).length < 3 && (
+                      <button type="button" className="horario-add" onClick={() => addRange(d)}>+ horário</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="taxas-ajuda">Sem horário automático: a loja fica aberta enquanto “Receber pedidos de casa agora” estiver ligado.</p>
+            )}
             <div className="taxas-botoes">
               <button type="button" onClick={() => setAberto(false)}>Cancelar</button>
               <button type="button" className="btn-verde" onClick={salvar}>Salvar</button>

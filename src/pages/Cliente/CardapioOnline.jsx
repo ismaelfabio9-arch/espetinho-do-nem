@@ -16,7 +16,7 @@ import { useFotos } from "../../utils/fotos";
 import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas, totalNoPix } from "../../utils/taxas";
-import { moeda, useEntrega, distanciaKm, taxaPorDistancia } from "../../utils/entrega";
+import { moeda, useEntrega, distanciaKm, taxaPorDistancia, lojaNoHorario, proximaAbertura } from "../../utils/entrega";
 import "../../styles/Cliente/CardapioOnline.css";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
@@ -276,16 +276,26 @@ export default function CardapioOnline() {
   }
 
   if (!entrega.carregado) return <div className="online cl-pagina"><p className="online-vazio"><span className="if-carrega" aria-hidden="true"><i /></span>Carregando o cardápio…</p></div>;
-  const aberta = ligadoNoPlano && entrega.ligado;
+  const agora = new Date(minuto * 60000);
+  const noHorario = lojaNoHorario(entrega, agora);
+  const aberta = ligadoNoPlano && entrega.ligado && noHorario;
+  const fechadoPorHorario = ligadoNoPlano && entrega.ligado && !noHorario;
+  const abreEm = fechadoPorHorario ? proximaAbertura(entrega, agora) : "";
 
   return (
     <div className="online cl-pagina">
       {etapa === "cardapio" ? (
         <ClienteTopo
           nome={nomeLoja}
-          linha={aberta ? `${temRetirada ? "Entrega ou retirada no balcão" : "Entrega"} · pagamento na ${temRetirada ? "entrega ou retirada" : "entrega"}` : "A loja não está recebendo pedidos pelo site agora. Você pode ver o cardápio."}
+          linha={
+            aberta
+              ? `${temRetirada ? "Entrega ou retirada no balcão" : "Entrega"} · pagamento na ${temRetirada ? "entrega ou retirada" : "entrega"}`
+              : fechadoPorHorario
+                ? `Fechado agora${abreEm ? ` · ${abreEm}` : ""}. Você pode ver o cardápio.`
+                : "A loja não está recebendo pedidos pelo site agora. Você pode ver o cardápio."
+          }
           selos={[
-            aberta ? { texto: "Aberto para pedidos", tom: "verde" } : { texto: "Pedidos pausados", tom: "laranja" },
+            aberta ? { texto: "Aberto para pedidos", tom: "verde" } : { texto: fechadoPorHorario ? "Fechado agora" : "Pedidos pausados", tom: "laranja" },
             aberta ? { texto: `Entrega R$ ${moeda(entrega.taxa)}` } : null,
             aberta && temRetirada ? { texto: "Retirada grátis" } : null,
           ]}
