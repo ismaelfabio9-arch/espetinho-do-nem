@@ -99,9 +99,12 @@ export function useTaxas(base = L()) {
 }
 
 export function salvarTaxas(t) {
+  const parcelas = (Array.isArray(t.parcelas) ? t.parcelas : [])
+    .map((p) => ({ n: Math.round(Number(p?.n) || 0), taxa: pct(p?.taxa) }))
+    .filter((p) => p.n >= 2 && p.n <= 24 && p.taxa > 0);
   return setDoc(
     doc(db, ...L(), "configuracoes", "loja"),
-    { taxasCartao: { debito: pct(t.debito), credito: pct(t.credito), passarDebito: !!t.passarDebito, passarCredito: !!t.passarCredito, passarPix: !!t.passarPix } },
+    { taxasCartao: { debito: pct(t.debito), credito: pct(t.credito), passarDebito: !!t.passarDebito, passarCredito: !!t.passarCredito, passarPix: !!t.passarPix, parcelas, passarParcelado: !!t.passarParcelado } },
     { merge: true }
   );
 }

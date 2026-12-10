@@ -101,3 +101,16 @@ body.dark .sons-lista li { border-top-color: rgba(255, 255, 255, 0.12); }
 body.dark .taxas-pix-fixa {
   color: #d1d5db;
 }
+
+.taxas-divisor {
+  margin: 14px 0 2px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #374151;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 12px;
+}
+body.dark .taxas-divisor {
+  color: #e5e7eb;
+  border-top-color: #374151;
+}

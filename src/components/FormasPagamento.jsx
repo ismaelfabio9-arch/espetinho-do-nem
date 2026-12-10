@@ -36,11 +36,13 @@ export function resolverPartes(valor, partes, taxas) {
     troco = excesso;
     din.valor = (c(din.valor) - excesso) / 100;
   }
+  const parc = Number(partes?.__parcelasCredito) || 1;
   const final = lista
     .filter((p) => p.valor > 0)
     .map((p) => {
-      const ct = taxas ? totalNoCartao(p.valor, taxas, p.forma) : { taxa: 0 };
-      return { forma: p.forma, valor: p.valor, ...(ct.taxa ? { taxaCartao: ct.taxa, taxaCartaoPct: ct.taxaPct } : {}) };
+      const vezes = p.forma === "Crédito" ? parc : 1;
+      const ct = taxas ? totalNoCartao(p.valor, taxas, p.forma, vezes) : { taxa: 0 };
+      return { forma: p.forma, valor: p.valor, ...(vezes >= 2 ? { parcelas: vezes } : {}), ...(ct.taxa ? { taxaCartao: ct.taxa, taxaCartaoPct: ct.taxaPct } : {}) };
     });
   return { ok: true, lista: final, troco: troco / 100 };
 }
@@ -77,12 +79,26 @@ export default function FormasPagamento({ valor, partes, onChange, taxas }) {
         ))}
       </div>
 
+      {"Crédito" in partes && taxas?.parcelas?.length > 0 && (
+        <div className="fp-parcelas">
+          <label>
+            Crédito em
+            <select value={Number(partes.__parcelasCredito) || 1} onChange={(e) => onChange({ ...partes, __parcelasCredito: Number(e.target.value) })}>
+              <option value={1}>à vista</option>
+              {taxas.parcelas.map((p) => (
+                <option key={p.n} value={p.n}>{p.n}x</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
       {marcadas.length > 0 && (
         <>
           <div className="fp-linhas">
             {marcadas.map((f) => {
               const v = numero(partes[f]);
-              const ct = taxas && v > 0 ? totalNoCartao(v, taxas, f) : null;
+              const ct = taxas && v > 0 ? totalNoCartao(v, taxas, f, f === "Crédito" ? Number(partes.__parcelasCredito) || 1 : 1) : null;
               // Dinheiro: o valor é o que o cliente entregou; o troco sai da diferença.
               const dinheiro = f === "Dinheiro";
               const precisa = dinheiro ? Math.max(0, c(valor) - somaPartes(Object.fromEntries(Object.entries(partes).filter(([k]) => k !== f)))) / 100 : 0;

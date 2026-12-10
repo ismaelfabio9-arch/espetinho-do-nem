@@ -911,10 +911,11 @@ if (pedidosDaMesa.length === 0) {
       emitirComprovante: comComprovante,
       partes,
       troco,
+      parcelas: Number(partesEncerrar.__parcelasCredito) || 1,
     });
   }
 
-  async function encerrarMesa({ emitirComprovante, partes = [], troco = 0 }) {
+  async function encerrarMesa({ emitirComprovante, partes = [], troco = 0, parcelas = 1 }) {
     setEncerrando(true);
     setMostrarModalEncerrarMesa(false);
 
@@ -939,12 +940,13 @@ if (pedidosDaMesa.length === 0) {
       const restante = faltaDaConta(totalTodos, parciais);
       // O que falta, pago agora em uma ou mais formas (cada forma com a sua taxa de cartão).
       const agora = ajustarPartes(partes, restante).map((p) => {
-        const ct = totalNoCartao(p.valor, taxas, p.forma);
-        return { valor: p.valor, forma: p.forma, ...(ct.taxa ? { taxaCartao: ct.taxa, taxaCartaoPct: ct.taxaPct } : {}) };
+        const vezes = p.forma === "Crédito" ? parcelas : 1;
+        const ct = totalNoCartao(p.valor, taxas, p.forma, vezes);
+        return { valor: p.valor, forma: p.forma, ...(vezes >= 2 ? { parcelas: vezes } : {}), ...(ct.taxa ? { taxaCartao: ct.taxa, taxaCartaoPct: ct.taxaPct } : {}) };
       });
       // Uma forma só e nada pago antes: grava como sempre (formaPagamento); senão, a lista de partes.
       const formaUnica = !parciais.length && agora.length <= 1;
-      const formaPagamento = formaUnica ? agora[0]?.forma || "" : "";
+      const formaPagamento = formaUnica ? (agora[0]?.forma || "") + (agora[0]?.forma === "Crédito" && parcelas >= 2 ? ` ${parcelas}x` : "") : "";
       const cartao = formaUnica && agora[0]?.taxaCartao ? { taxa: agora[0].taxaCartao, taxaPct: agora[0].taxaCartaoPct } : { taxa: 0, taxaPct: 0 };
       const pagamentosFinal = formaUnica
         ? null
