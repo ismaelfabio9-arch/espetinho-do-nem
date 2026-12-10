@@ -43,8 +43,20 @@ function App() {
     document.body.classList.add("dark");
   }
 }, []);
+  // Link curto do cardápio (iftechpe.com.br/<apelido>): o servidor marca a loja num <meta> e abrimos
+  // o cardápio direto, sem o roteador (a URL fica curta, sem /mesas/c/<código>).
+  const lojaCurta = typeof document !== "undefined" ? document.querySelector('meta[name="cardapio-loja"]')?.content || "" : "";
+  if (MULTI && lojaCurta) {
+    return (
+      <ErroTela>
+        <LojaDoEndereco id={lojaCurta}>
+          <CardapioOnline />
+        </LojaDoEndereco>
+      </ErroTela>
+    );
+  }
   return (
-    
+
     <BrowserRouter basename={MULTI ? "/mesas" : undefined}>
       <VersaoNova />
       <SemInternet />

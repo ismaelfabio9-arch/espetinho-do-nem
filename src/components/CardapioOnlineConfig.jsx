@@ -17,6 +17,50 @@ export default function CardapioOnlineConfig() {
   const url = cardapioOnlineUrl();
   const [geo, setGeo] = useState("");
   const [manual, setManual] = useState("");
+  // Apelido (link curto): iftechpe.com.br/<apelido>. Mostra e deixa o dono escolher/trocar.
+  const [apelido, setApelido] = useState("");
+  const [apelidoSalvo, setApelidoSalvo] = useState(null); // null = ainda carregando
+  const [apelidoUrl, setApelidoUrl] = useState("");
+  const [apelidoMsg, setApelidoMsg] = useState("");
+  const [salvandoApelido, setSalvandoApelido] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    mesasApi("mesa-apelido", {})
+      .then((r) => {
+        if (!vivo) return;
+        setApelidoSalvo(r.apelido || "");
+        setApelido(r.apelido || "");
+        setApelidoUrl(r.url || "");
+      })
+      .catch(() => vivo && setApelidoSalvo(""));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  async function salvarApelido() {
+    setApelidoMsg("");
+    setSalvandoApelido(true);
+    try {
+      const r = await mesasApi("mesa-apelido", { apelido });
+      setApelidoSalvo(r.apelido || "");
+      setApelido(r.apelido || "");
+      setApelidoUrl(r.url || "");
+      setApelidoMsg(r.apelido ? "Link curto salvo!" : "Link curto removido.");
+    } catch (e) {
+      setApelidoMsg((e && e.message) || "Não foi possível salvar agora.");
+    }
+    setSalvandoApelido(false);
+    setTimeout(() => setApelidoMsg(""), 4000);
+  }
+  async function copiarApelido() {
+    try {
+      await navigator.clipboard.writeText(apelidoUrl);
+      setApelidoMsg("Link curto copiado!");
+    } catch {
+      setApelidoMsg(apelidoUrl);
+    }
+    setTimeout(() => setApelidoMsg(""), 3000);
+  }
   useEffect(() => {
     if (!aberto)
       setForm({
@@ -78,8 +122,9 @@ export default function CardapioOnlineConfig() {
   const addFaixa = () => setForm((f) => ({ ...f, faixas: [...f.faixas, { ateKm: "", valor: "" }].slice(0, 8) }));
   const tiraFaixa = (i) => setForm((f) => ({ ...f, faixas: f.faixas.filter((_, k) => k !== i) }));
   useEffect(() => {
-    if (url && ligadoNoPlano) QRCode.toDataURL(url, { margin: 1, width: 360 }).then(setQr, () => setQr(""));
-  }, [url, ligadoNoPlano]);
+    const alvo = apelidoUrl || url;
+    if (alvo && ligadoNoPlano) QRCode.toDataURL(alvo, { margin: 1, width: 360 }).then(setQr, () => setQr(""));
+  }, [url, apelidoUrl, ligadoNoPlano]);
   if (!url) return null;
   // Fora do plano da loja: nem aparece.
   if (!ligadoNoPlano) return null;
@@ -197,11 +242,42 @@ export default function CardapioOnlineConfig() {
           </div>
         )}
         <div className="online-link">
-          <p className="online-url">{url}</p>
-          <div className="taxas-botoes">
-            <button type="button" onClick={copiar}>Copiar link</button>
-            <a href={url} target="_blank" rel="noreferrer" className="online-abrir">Abrir</a>
+          <div className="online-apelido">
+            <strong>Link curto (mais fácil de divulgar)</strong>
+            {apelidoSalvo ? (
+              <>
+                <p className="online-url">{apelidoUrl}</p>
+                <div className="taxas-botoes">
+                  <button type="button" onClick={copiarApelido}>Copiar link curto</button>
+                  <a href={apelidoUrl} target="_blank" rel="noreferrer" className="online-abrir">Abrir</a>
+                </div>
+              </>
+            ) : (
+              <p className="taxas-ajuda">Crie um apelido (ex.: miiburguer) e seu link vira <code>iftechpe.com.br/seuapelido</code> — sem o código.</p>
+            )}
+            <div className="taxas-linha" style={{ alignItems: "flex-end", gap: 8 }}>
+              <label style={{ flex: 1 }}>
+                Apelido da loja
+                <div className="online-apelido-in">
+                  <span>iftechpe.com.br/</span>
+                  <input value={apelido} onChange={(e) => setApelido(e.target.value)} placeholder="miiburguer" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+                </div>
+              </label>
+              <button type="button" className="btn-verde" onClick={salvarApelido} disabled={salvandoApelido || apelido === (apelidoSalvo || "")} style={{ padding: "0 14px" }}>
+                {salvandoApelido ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
+            <p className="taxas-ajuda">Só letras e números, pode ter hífen (ex.: mii-burguer). Se já estiver em uso por outra loja, escolha outro.</p>
+            {apelidoMsg && <strong className="taxas-msg">{apelidoMsg}</strong>}
           </div>
+          <details className="online-link-longo">
+            <summary>Link completo (com o código)</summary>
+            <p className="online-url">{url}</p>
+            <div className="taxas-botoes">
+              <button type="button" onClick={copiar}>Copiar link</button>
+              <a href={url} target="_blank" rel="noreferrer" className="online-abrir">Abrir</a>
+            </div>
+          </details>
           {qr && <img src={qr} alt="QR Code do cardápio online" className="online-qr" />}
         </div>
         {msg && <strong className="taxas-msg">{msg}</strong>}
