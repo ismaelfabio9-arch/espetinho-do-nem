@@ -395,7 +395,7 @@ export default function CardapioOnline() {
           {temRetirada && (
             <div className="online-opcoes" role="radiogroup" aria-label="Entrega ou retirada">
               {[["entrega", ehKm ? "Entrega (calcular pela distância)" : `Entrega (R$ ${moeda(entrega.taxa)})`], ["retirada", "Retirar no balcão"]].map(([v, t]) => (
-                <button type="button" key={v} className={modo === v ? "ativo" : ""} aria-pressed={modo === v} onClick={() => setForm({ ...form, modo: v })}>
+                <button type="button" key={v} className={modo === v ? "ativo" : ""} aria-pressed={modo === v} onClick={() => setForm({ ...form, modo: v, pagamento: v === "entrega" && form.pagamento === "Cartão" ? "" : form.pagamento })}>
                   {t}
                 </button>
               ))}
@@ -439,7 +439,8 @@ export default function CardapioOnline() {
           )}
           <p className={`online-rotulo ${erro.campo === "pagamento" ? "erro" : ""}`}>Pagamento na {modo === "entrega" ? "entrega" : "retirada"}</p>
           <div className="online-opcoes">
-            {PAGAMENTOS.map((p) => (
+            {/* Cartão só na retirada (com a maquininha de verdade do balcão): na entrega não tem como passar o cartão. */}
+            {(modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS).map((p) => (
               <button type="button" key={p} className={form.pagamento === p ? "ativo" : ""} aria-pressed={form.pagamento === p} onClick={() => { setForm({ ...form, pagamento: p }); if (erro.campo === "pagamento") setErro({ texto: "", campo: "" }); }}>
                 {p}
               </button>
