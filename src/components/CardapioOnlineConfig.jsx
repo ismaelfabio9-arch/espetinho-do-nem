@@ -328,7 +328,6 @@ export default function CardapioOnlineConfig() {
         {msg && <strong className="taxas-msg">{msg}</strong>}
       </div>
     </div>
-    <PagamentoOnlineConfig />
     </>
   );
 }
@@ -345,7 +344,9 @@ function formatDoc(d) {
   return s;
 }
 
-function PagamentoOnlineConfig() {
+// Pagamento online (Pix/paggpix): é de todas as lojas do Sistema de Mesas, não só do plano Premium
+// (quem fecha a conta recebe pelo Pix em qualquer plano) — por isso fica fora do "if (!ligadoNoPlano)" acima.
+export function PagamentoOnlineConfig() {
   const [status, setStatus] = useState(null); // { disponivel, temDocumento, aprovado, desligadoManual, ligado, documento }
   const [msg, setMsg] = useState("");
   const [doc, setDoc] = useState("");

@@ -4,7 +4,7 @@ import useNomeLoja from "../../hooks/useNomeLoja";
 import Equipe from "../../components/Equipe";
 import { useSouDono } from "../../tenant";
 import TaxasMaquininha from "../../components/TaxasMaquininha";
-import CardapioOnlineConfig from "../../components/CardapioOnlineConfig";
+import CardapioOnlineConfig, { PagamentoOnlineConfig } from "../../components/CardapioOnlineConfig";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -377,6 +377,8 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
       {souDono && <MotoboyConfig />}
       <SenhaDonaConfig />
       {souDono && <TaxasMaquininha />}
+
+      {MULTI && souDono && <PagamentoOnlineConfig />}
 
       {souDono && <CardapioOnlineConfig />}
 
