@@ -1,9 +1,8 @@
 // O app instalado no celular fica aberto na memória: ao voltar para ele, o celular mostra a versão
 // que já estava carregada. Aqui o app confere se saiu versão nova (ao voltar para a tela e a cada
-// 5 minutos). No painel, onde não há pedido sendo lançado, atualiza sozinho; nas outras telas
-// mostra um aviso para atualizar com um toque, sem perder o pedido que está sendo lançado.
+// 5 minutos) e mostra um aviso para atualizar com um toque — nunca recarrega por conta própria, pra
+// não interromper um pedido sendo lançado nem dar a impressão de "ficar carregando" sem motivo.
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
 
 const BASE = process.env.PUBLIC_URL || "";
 const PADRAO = /static\/js\/main\.[0-9a-f]+\.js/;
@@ -20,20 +19,7 @@ async function versaoNoServidor() {
   return m ? m[0] : null;
 }
 
-// Telas sem nada sendo digitado: pode recarregar sem perguntar. "config" saiu da lista porque hoje
-// tem vários campos de texto (apelido, motoboy, horário, taxas) — lá só com o toque no aviso.
-const SEGURAS = /^\/(|mesas|pedidos|historico|historico-mesas|relatorio|notificacoes)\/?$/;
-
-/** Tem um campo de texto/número/seleção com o foco agora? Nessas horas não recarrega sozinho,
- * mesmo numa tela "segura" (ex.: a busca em Pedidos) — só quando a pessoa tocar no aviso. */
-function digitando() {
-  const el = document.activeElement;
-  if (!el) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable === true;
-}
-
 export default function VersaoNova() {
-  const { pathname } = useLocation();
   const [nova, setNova] = useState(false);
 
   useEffect(() => {
@@ -61,28 +47,7 @@ export default function VersaoNova() {
     };
   }, []);
 
-  // Um campo perdeu o foco: confere de novo, com uma folga para o próximo campo ganhar o foco antes
-  // (ex.: pular de um campo para outro no mesmo formulário não pode contar como "parou de digitar").
-  const [, forcar] = useState(0);
-  useEffect(() => {
-    if (!nova) return undefined;
-    let t = null;
-    const ao_sair = () => {
-      if (t) clearTimeout(t);
-      t = setTimeout(() => forcar((v) => v + 1), 200);
-    };
-    document.addEventListener("focusout", ao_sair);
-    return () => {
-      document.removeEventListener("focusout", ao_sair);
-      if (t) clearTimeout(t);
-    };
-  }, [nova]);
-
-  useEffect(() => {
-    if (nova && SEGURAS.test(pathname) && !digitando()) window.location.reload();
-  });
-
-  if (!nova || (SEGURAS.test(pathname) && !digitando())) return null;
+  if (!nova) return null;
   return (
     <button
       type="button"
