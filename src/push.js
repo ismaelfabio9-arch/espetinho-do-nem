@@ -44,6 +44,7 @@ export async function assinarPush() {
   if (permissao !== "granted") throw new Error("Você precisa permitir os avisos para o celular tocar.");
   const reg = await registro();
   let sub = await reg.pushManager.getSubscription();
+  const jaTinha = !!sub;
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
@@ -51,15 +52,21 @@ export async function assinarPush() {
     });
   }
   const chaves = sub.toJSON().keys || {};
-  await mesasApi("mesa-push-sub", {
-    sub: {
-      endpoint: sub.endpoint,
-      keys: {
-        p256dh: chaves.p256dh || chaveBase64(sub.getKey("p256dh")),
-        auth: chaves.auth || chaveBase64(sub.getKey("auth")),
+  try {
+    await mesasApi("mesa-push-sub", {
+      sub: {
+        endpoint: sub.endpoint,
+        keys: {
+          p256dh: chaves.p256dh || chaveBase64(sub.getKey("p256dh")),
+          auth: chaves.auth || chaveBase64(sub.getKey("auth")),
+        },
       },
-    },
-  });
+    });
+  } catch (e) {
+    // O servidor recusou: desfaz a inscrição recém-criada no aparelho para poder tentar de novo limpo.
+    if (!jaTinha) await sub.unsubscribe().catch(() => null);
+    throw e;
+  }
   return true;
 }
 

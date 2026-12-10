@@ -36,6 +36,14 @@ function lerGuardado() {
 export default function CardapioOnline() {
   useTemaClaro();
   const nomeLoja = useNomeLoja();
+  // Título da aba do cardápio: nome da loja + "Cardápio" (sem "Sistema de Mesas" e sem o código).
+  useEffect(() => {
+    const antes = document.title;
+    document.title = nomeLoja ? `${nomeLoja} · Cardápio` : "Cardápio · IFTech";
+    return () => {
+      document.title = antes;
+    };
+  }, [nomeLoja]);
   const [sacolaAberta, setSacolaAberta] = useState(false);
   const entrega = useEntrega();
   const ligadoNoPlano = useRecurso("pedido-online");
