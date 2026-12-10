@@ -55,8 +55,35 @@ export function btOuvir(fn) {
   return () => ouvintes.delete(fn);
 }
 
+/** Impressora barata não respondeu: em vez de ficar "Conectando..." para sempre, desiste e avisa. */
+function comTempoLimite(promessa, ms, mensagem) {
+  return new Promise((resolve, reject) => {
+    let acabou = false;
+    const t = setTimeout(() => {
+      acabou = true;
+      reject(new Error(mensagem));
+    }, ms);
+    promessa.then(
+      (v) => {
+        clearTimeout(t);
+        if (acabou) {
+          try {
+            v?.disconnect?.();
+          } catch {
+            /* já não importa mais */
+          }
+        } else resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        if (!acabou) reject(e);
+      }
+    );
+  });
+}
+
 async function abrir(d) {
-  const gatt = await d.gatt.connect();
+  const gatt = await comTempoLimite(d.gatt.connect(), 15000, "A impressora não respondeu a tempo. Confira se ela está ligada e perto do celular, e tente de novo.");
   let achado = null;
   for (const s of await gatt.getPrimaryServices()) {
     if (PADRAO.has(s.uuid)) continue;
