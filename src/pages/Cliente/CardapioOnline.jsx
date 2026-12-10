@@ -16,7 +16,7 @@ import { useFotos } from "../../utils/fotos";
 import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas, totalNoPix } from "../../utils/taxas";
-import { moeda, useEntrega, distanciaKm, taxaPorDistancia, lojaNoHorario, proximaAbertura } from "../../utils/entrega";
+import { moeda, pegarPosicao, useEntrega, distanciaKm, taxaPorDistancia, lojaNoHorario, proximaAbertura } from "../../utils/entrega";
 import "../../styles/Cliente/CardapioOnline.css";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
@@ -79,21 +79,23 @@ export default function CardapioOnline() {
   const [geoMsg, setGeoMsg] = useState("");
   const [pegandoLocal, setPegandoLocal] = useState(false);
   function pegarMinhaLocal() {
-    if (!navigator.geolocation) return setGeoMsg("Seu aparelho não tem localização. Escolha retirar no balcão, se tiver.");
     setPegandoLocal(true);
     setGeoMsg("Pegando sua localização…");
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
+    pegarPosicao({
+      semGps: () => {
+        setGeoMsg("Seu aparelho não tem localização. Escolha retirar no balcão, se tiver.");
+        setPegandoLocal(false);
+      },
+      sucesso: (p) => {
         setLocal({ lat: p.coords.latitude, lng: p.coords.longitude });
         setGeoMsg("");
         setPegandoLocal(false);
       },
-      () => {
+      erro: () => {
         setGeoMsg("Não deu pra pegar sua localização. Permita no navegador e tente de novo.");
         setPegandoLocal(false);
       },
-      { enableHighAccuracy: true, timeout: 12000 }
-    );
+    });
   }
 
   useEffect(() => {

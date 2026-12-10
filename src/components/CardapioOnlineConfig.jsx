@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { cardapioOnlineUrl } from "../loja";
 import { useRecurso } from "../recursos";
 import { mesasApi } from "../tenant";
-import { moeda, salvarEntrega, useEntrega } from "../utils/entrega";
+import { moeda, pegarPosicao, salvarEntrega, useEntrega } from "../utils/entrega";
 
 export default function CardapioOnlineConfig() {
   const ligadoNoPlano = useRecurso("pedido-online");
@@ -79,14 +79,14 @@ export default function CardapioOnlineConfig() {
       });
   }, [entrega, aberto]);
   function pegarLocalLoja() {
-    if (!navigator.geolocation) return setGeo("Este aparelho não tem GPS. Use a opção de colar as coordenadas do Google Maps abaixo.");
     setGeo("Pegando a localização…");
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
+    pegarPosicao({
+      semGps: () => setGeo("Este aparelho não tem GPS. Use a opção de colar as coordenadas do Google Maps abaixo."),
+      sucesso: (p) => {
         setForm((f) => ({ ...f, loja: { lat: p.coords.latitude, lng: p.coords.longitude } }));
         setGeo("Localização da loja salva. Agora toque em Salvar.");
       },
-      (err) => {
+      erro: (err) => {
         const m =
           err && err.code === 1
             ? "A localização está bloqueada para o app. Libere a localização nas permissões do aparelho/app e tente de novo — ou cole as coordenadas do Google Maps abaixo."
@@ -95,8 +95,7 @@ export default function CardapioOnlineConfig() {
               : "Não deu pra pegar o GPS. Tente de novo estando na loja, ou cole as coordenadas do Google Maps abaixo.";
         setGeo(m);
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    });
   }
   // Aceita "lat, lng" (ex.: -8.05, -34.88) ou um link do Google Maps que tenha as coordenadas (@lat,lng ou !3d!4d).
   function parseCoord(texto) {

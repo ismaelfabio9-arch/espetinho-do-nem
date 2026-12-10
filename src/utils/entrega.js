@@ -173,3 +173,29 @@ export function taxaPorDistancia(faixas, distancia) {
 }
 
 export const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
+
+// Pega a localização do GPS com um limite de tempo nosso por cima do do navegador: em alguns
+// aparelhos/navegadores o getCurrentPosition trava para sempre (não chama nem sucesso nem erro) se a
+// permissão de localização ficou travada de um jeito estranho — sem isso a tela fica "Pegando a
+// localização…" sem nunca avisar que não deu certo.
+export function pegarPosicao({ sucesso, erro, semGps, ms = 16000 }) {
+  if (!navigator.geolocation) return semGps?.();
+  let acabou = false;
+  const t = setTimeout(() => {
+    acabou = true;
+    erro?.({ code: 3 });
+  }, ms);
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      if (acabou) return;
+      clearTimeout(t);
+      sucesso?.(p);
+    },
+    (e) => {
+      if (acabou) return;
+      clearTimeout(t);
+      erro?.(e);
+    },
+    { enableHighAccuracy: true, timeout: ms, maximumAge: 0 }
+  );
+}
