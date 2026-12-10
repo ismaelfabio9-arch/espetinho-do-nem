@@ -29,6 +29,7 @@ html body .quermais-folha .quermais-continuar span { color: #fff; }
 .whats-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: #25d366; color: #fff !important; text-decoration: none; font-weight: 800; border-radius: 12px; padding: 10px 14px; font-size: 15px; }
 .whats-btn.claro { background: transparent; color: #16a34a !important; border: 1.5px solid #25d366; }
 .pedido-whats { margin: 6px 0 8px; font-size: 14px; padding: 9px 12px; }
+.pedido-motoboy { background: #f97316 !important; }
 .online-whats { margin-top: 10px; }
 .online-whats-pedido { width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 14px; }
 .cardapio-whats { margin-top: 10px; width: 100%; box-sizing: border-box; }

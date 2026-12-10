@@ -27,6 +27,7 @@ import { useRecurso } from "../../recursos";
 import { useCaixaAberto } from "../../components/AvisoCaixa";
 import "../../styles/Garcom/AvisoCaixa.css";
 import WhatsLojaConfig from "../../components/WhatsLojaConfig";
+import MotoboyConfig from "../../components/MotoboyConfig";
 import SonsConfig from "../../components/SonsConfig";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
@@ -373,6 +374,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
       {MULTI && souDono && <Equipe />}
 
       {souDono && <WhatsLojaConfig />}
+      {souDono && <MotoboyConfig />}
       <SenhaDonaConfig />
       {souDono && <TaxasMaquininha />}
 

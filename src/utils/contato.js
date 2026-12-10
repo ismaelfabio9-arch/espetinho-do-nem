@@ -39,3 +39,33 @@ export function useWhatsLoja(base = L()) {
 }
 
 export const salvarWhatsLoja = (v) => setDoc(doc(db, ...L(), "configuracoes", "loja"), { whatsapp: numeroWhats(v) }, { merge: true });
+
+// WhatsApp do motoboy (ou grupo de entregadores): pra onde vai o botão "Chamar motoboy" nos pedidos
+// de entrega. Fica em configuracoes/loja.motoboy — só o garçom/dono usa, o cliente não vê isso.
+export function useMotoboy() {
+  const [numero, setNumero] = useState("");
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, ...L(), "configuracoes", "loja"),
+        (s) => setNumero(numeroWhats(s.data()?.motoboy)),
+        () => setNumero("")
+      ),
+    []
+  );
+  return numero;
+}
+
+export const salvarMotoboy = (v) => setDoc(doc(db, ...L(), "configuracoes", "loja"), { motoboy: numeroWhats(v) }, { merge: true });
+
+/** Mensagem pronta para o motoboy com os dados do pedido de entrega. */
+export function textoMotoboy(pedido, nomeLoja) {
+  const linhas = [
+    `🛵 Entrega${pedido.numero ? ` #${pedido.numero}` : ""} - ${nomeLoja || "loja"}`,
+    `Cliente: ${pedido.cliente || ""}${pedido.telefone ? ` · ${mostrarFone(pedido.telefone)}` : ""}`,
+    pedido.endereco ? `Endereço: ${pedido.endereco}${pedido.referencia ? ` (ref.: ${pedido.referencia})` : ""}` : "",
+    `Pagamento: ${pedido.pagamento || ""}${pedido.pagamento === "Dinheiro" && pedido.troco ? ` · troco para R$ ${Number(pedido.troco).toFixed(2).replace(".", ",")}` : ""}`,
+    `Total do pedido: R$ ${Number(pedido.total || 0).toFixed(2).replace(".", ",")}`,
+  ];
+  return linhas.filter(Boolean).join("\n");
+}

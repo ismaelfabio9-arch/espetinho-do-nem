@@ -26,7 +26,7 @@ import { gerarComandaHTML, imprimir } from "../../utils/print";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import useNomeLoja from "../../hooks/useNomeLoja";
-import { linkWhats, mostrarFone, numeroWhats } from "../../utils/contato";
+import { linkWhats, mostrarFone, numeroWhats, textoMotoboy, useMotoboy } from "../../utils/contato";
 import FormasPagamento, { FORMAS, resolverPartes } from "../../components/FormasPagamento";
 import "../../components/QuerMais.css";
 
@@ -94,6 +94,7 @@ function agruparMesas(lista) {
 function Pedidos() {
   const configImpressora = useConfigImpressora();
   const nomeLoja = useNomeLoja();
+  const motoboy = useMotoboy();
   const [pedidos, setPedidos] = useState([]);
   const [nomesMesas, setNomesMesas] = useState({});
   // Número curto do dia (1, 2, 3…) de cada pedido que já foi impresso, e o relógio para o "há X min".
@@ -444,6 +445,16 @@ function Pedidos() {
               rel="noopener noreferrer"
             >
               WhatsApp do cliente
+            </a>
+          )}
+          {pedido.modo === "entrega" && motoboy && (
+            <a
+              className="whats-btn pedido-whats pedido-motoboy"
+              href={linkWhats(motoboy, textoMotoboy(pedido, nomeLoja))}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              🛵 Chamar motoboy
             </a>
           )}
           {pedido.modo === "entrega" && (
