@@ -84,7 +84,7 @@ export function escolherLoja(id) {
 export async function entrarComGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  const standalone = window.matchMedia?.("(display-mode: standalone), (display-mode: minimal-ui)").matches || navigator.standalone === true;
   if (standalone) return signInWithRedirect(auth, provider);
   try {
     await signInWithPopup(auth, provider);

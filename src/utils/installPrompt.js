@@ -41,7 +41,7 @@ export async function promptInstall() {
 /** Já está aberto pelo ícone da tela de início (como app)? */
 export function isInstalled() {
   if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  return window.matchMedia?.("(display-mode: standalone), (display-mode: minimal-ui)").matches || navigator.standalone === true;
 }
 
 export function detectDevice() {
