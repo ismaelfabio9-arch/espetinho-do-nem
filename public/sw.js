@@ -38,6 +38,44 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Aviso no celular mesmo com o app fechado: faz o barulho e mostra a notificação.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch (e) {
+    d = { body: event.data ? event.data.text() : '' };
+  }
+  const titulo = d.title || 'Novo pedido';
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: d.body || '',
+      icon: BASE + 'logo192.png',
+      badge: BASE + 'logo192.png',
+      tag: 'mesas-pedido',
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [200, 100, 200, 100, 200],
+      data: { url: d.url || BASE },
+    }),
+  );
+});
+
+// Tocar na notificação abre (ou foca) a tela do sistema.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const destino = (event.notification.data && event.notification.data.url) || BASE;
+  event.waitUntil(
+    (async () => {
+      const lista = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of lista) {
+        if (c.url.includes(BASE) && 'focus' in c) return c.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(destino);
+    })(),
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
