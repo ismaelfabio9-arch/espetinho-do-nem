@@ -97,6 +97,8 @@ function Produtos() {
   const [produtoParaExcluir, setProdutoParaExcluir] = useState(null);
   // Combo (preço fixo): junta itens do cardápio num só produto com um preço só. { nome, preco, categoria, itens:[{nome,qtd}], escolha, qtd, erro, salvando }
   const [combo, setCombo] = useState(null);
+  // Colar cardápio: cola um texto (ex.: tirado de uma foto do cardápio) e importa tudo de uma vez.
+  const [colar, setColar] = useState(null);
 
   // ── Estado da gestão de categorias ──
   const [gerenciandoCategorias, setGerenciandoCategorias] = useState(false);
@@ -201,6 +203,56 @@ function Produtos() {
       }
     }
     return novos;
+  }
+
+  /**
+   * Lê um texto colado (ex.: o cardápio de uma loja, digitado ou tirado de uma foto) e separa em
+   * categorias e itens. Formato: uma linha "## Categoria" começa uma categoria nova; depois, uma linha
+   * por item, "Nome | preço" (ou com "-" ou "R$" no lugar do "|"). Preço "a consultar" também vale.
+   */
+  function lerCardapioColado(texto) {
+    const linhas = String(texto || "").split("\n");
+    const categorias = [];
+    let atual = null;
+    for (const bruta of linhas) {
+      const linha = bruta.trim();
+      if (!linha) continue;
+      const cabecalho = /^#{1,3}\s*(.+)$/.exec(linha);
+      if (cabecalho) {
+        atual = { categoria: cabecalho[1].trim(), itens: [] };
+        categorias.push(atual);
+        continue;
+      }
+      const item = /^(.+?)[|\-–]\s*(?:R\$\s*)?([\d.,]+)\s*$/.exec(linha);
+      const consultar = !item && /^(.+?)[|\-–]\s*(?:pre[çc]o\s+)?a?\s*consultar\s*$/i.exec(linha);
+      if (!item && !consultar) continue;
+      const nome = (item ? item[1] : consultar[1]).trim();
+      const preco = item ? Number(item[2].replace(/\./g, "").replace(",", ".")) : 0;
+      if (!nome || !Number.isFinite(preco)) continue;
+      if (!atual) {
+        atual = { categoria: "Sem categoria", itens: [] };
+        categorias.push(atual);
+      }
+      atual.itens.push({ nome, preco, aConsultar: !item });
+    }
+    return categorias.filter((c) => c.itens.length > 0);
+  }
+
+  function abrirColar() {
+    setColar({ texto: "", importando: false, erro: "" });
+  }
+
+  async function confirmarColar() {
+    const categorias = lerCardapioColado(colar.texto);
+    if (!categorias.length) return setColar({ ...colar, erro: "Não encontrei nenhum item. Confira o formato: uma linha por item, \"Nome | Preço\"." });
+    setColar({ ...colar, erro: "", importando: true });
+    try {
+      const n = await gravarCategorias(categorias);
+      setColar(null);
+      mostrarMensagemCategoria(n ? `${n} produto(s) importado(s)!` : "Os itens colados já estavam todos no cardápio.");
+    } catch {
+      setColar((c) => c && { ...c, importando: false, erro: "Não foi possível importar agora. Tente de novo." });
+    }
   }
 
   async function importarProdutosPadrao(exemploId) {
@@ -590,6 +642,9 @@ function Produtos() {
           <button className="prod-acao" onClick={abrirCombo}>
             🍔 Criar combo
           </button>
+          <button className="prod-acao" onClick={abrirColar}>
+            📋 Colar cardápio
+          </button>
           <button className={gerenciandoCategorias ? "prod-acao ativo" : "prod-acao"} onClick={() => setGerenciandoCategorias((v) => !v)}>
             {gerenciandoCategorias ? "✕ Fechar categorias" : "🗂️ Categorias"}
           </button>
@@ -835,6 +890,55 @@ function Produtos() {
               <div className="modal-fechar-dia-botoes">
                 <button className="modal-btn-cancelar" disabled={combo.salvando} onClick={() => setCombo(null)}>Cancelar</button>
                 <button className="modal-btn-confirmar" disabled={combo.salvando} onClick={salvarCombo}>{combo.salvando ? "Salvando…" : "Criar combo"}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {colar && (() => {
+        const previa = lerCardapioColado(colar.texto);
+        const totalItens = previa.reduce((n, c) => n + c.itens.length, 0);
+        return (
+          <div className="modal-fechar-dia" onClick={() => !colar.importando && setColar(null)}>
+            <div className="modal-fechar-dia-card produto-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-fechar-dia-icone">📋</div>
+              <h2>Colar cardápio</h2>
+              <p>
+                Cole o cardápio em texto, uma linha por item: <code>Nome | Preço</code>. Uma linha
+                começando com <code>##</code> abre uma categoria nova. Itens sem preço fixo: <code>Nome | a consultar</code>.
+              </p>
+              {colar.erro && <strong>{colar.erro}</strong>}
+              <div className="produto-modal-form">
+                <textarea
+                  rows={10}
+                  placeholder={"## Bebidas\nCoca-Cola lata | 7,00\nÁgua | 3,00\n\n## Sobremesas\nPudim | a consultar"}
+                  value={colar.texto}
+                  onChange={(e) => setColar({ ...colar, texto: e.target.value, erro: "" })}
+                  autoFocus
+                />
+              </div>
+              {totalItens > 0 && (
+                <div className="combo-rotulo" style={{ textAlign: "left" }}>
+                  <p>
+                    <strong>{totalItens}</strong> item(ns) em <strong>{previa.length}</strong> categoria(s):
+                  </p>
+                  <ul className="combo-itens" style={{ maxHeight: 160, overflow: "auto" }}>
+                    {previa.map((c) => (
+                      <li key={c.categoria} style={{ display: "block" }}>
+                        <span>{c.categoria} · {c.itens.length} item(ns)</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="modal-fechar-dia-botoes">
+                <button className="modal-btn-cancelar" disabled={colar.importando} onClick={() => setColar(null)}>
+                  Cancelar
+                </button>
+                <button className="modal-btn-confirmar" disabled={colar.importando || !totalItens} onClick={confirmarColar}>
+                  {colar.importando ? "Importando…" : `Importar ${totalItens || ""}`.trim()}
+                </button>
               </div>
             </div>
           </div>
