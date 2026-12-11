@@ -283,6 +283,7 @@ export default function CardapioOnlineConfig() {
               <button type="button" onClick={() => setAberto(false)}>Cancelar</button>
               <button type="button" className="btn-verde" onClick={salvar}>Salvar</button>
             </div>
+            {msg && <strong className="taxas-msg">{msg}</strong>}
           </div>
         )}
         <div className="online-link">
