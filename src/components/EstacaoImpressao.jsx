@@ -5,10 +5,12 @@ import { L } from "../loja";
 import { useConfigImpressora } from "../hooks/useConfigImpressora";
 import {
   configurarImpressaoRemota,
+  cupomEmCanvas,
   esteAparelhoImprime,
   imprimirAqui,
   registrarSinalPc,
 } from "../utils/print";
+import { btConectada, btImprimirCanvas, btNomeSalvo } from "../utils/impressoraBt";
 
 // Comanda mandada pelo celular que ficou esperando mais que isso (computador fechado) não sai mais.
 const VALIDADE_MS = 30 * 60 * 1000;
@@ -128,7 +130,20 @@ async function pegarEImprimir(ref) {
   const criado = dados.criadoEm?.toMillis ? dados.criadoEm.toMillis() : 0;
   // Enquanto não sabe a diferença de relógio, imprime (melhor sair do que sumir).
   if (criado && diferencaRelogio !== null && Date.now() + diferencaRelogio - criado > VALIDADE_MS) return;
-  await imprimirAqui(dados.html, dados.larguraPapel || "58mm", true);
+  const larguraPapel = dados.larguraPapel || "58mm";
+  // Este aparelho (o "computador da impressora") já tem a Bluetooth conectada: imprime direto nela,
+  // sem abrir a tela de impressão do navegador (que sempre pede para escolher/confirmar a impressora).
+  if (btConectada() || btNomeSalvo()) {
+    try {
+      await btImprimirCanvas(cupomEmCanvas(dados.html, larguraPapel));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return;
+    } catch (erro) {
+      console.error("Impressora Bluetooth (fila do computador):", erro);
+      // cai para a impressão do navegador abaixo
+    }
+  }
+  await imprimirAqui(dados.html, larguraPapel, true);
   // Um respiro entre uma comanda e outra.
   await new Promise((resolve) => setTimeout(resolve, 1500));
 }
