@@ -2,7 +2,8 @@ import { chaveDoItem, liquidar } from "../../utils/itensMesa";
 import { L } from "../../loja";
 import { mesasApi } from "../../tenant";
 import { partesDoItem } from "../../utils/montagem";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRecurso } from "../../recursos";
 
 import { Link } from "react-router-dom";
 import {
@@ -22,7 +23,7 @@ import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
-import { gerarComandaHTML, imprimir } from "../../utils/print";
+import { gerarComandaHTML, imprimir, jaImprimiu, marcarComoImpresso } from "../../utils/print";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import useNomeLoja from "../../hooks/useNomeLoja";
@@ -93,9 +94,21 @@ function agruparMesas(lista) {
 
 function Pedidos() {
   const configImpressora = useConfigImpressora();
+  const imprimirLigado = useRecurso("imprimir-cozinha");
   const nomeLoja = useNomeLoja();
   const motoboy = useMotoboy();
   const [pedidos, setPedidos] = useState([]);
+  // Pedido de entrega/retirada que "abriu" agora (status virou "aberto"): imprime sozinho, uma vez só.
+  // Guarda o status visto de cada pedido para perceber só a mudança (ex.: Pix aprovado), não reimprimir
+  // os pedidos que já estavam abertos quando a tela carregou.
+  const statusVistoRef = useRef({});
+  const primeiraCargaRef = useRef(true);
+  const autoImprimirRef = useRef(false);
+  useEffect(() => {
+    autoImprimirRef.current = Boolean(configImpressora.habilitada && imprimirLigado && configImpressora.autoImprimirPedido);
+  }, [configImpressora, imprimirLigado]);
+  // Sempre a versão mais nova de imprimirEntrega (evita reabrir a assinatura do Firestore a cada render).
+  const imprimirEntregaRef = useRef(() => Promise.resolve());
   const [nomesMesas, setNomesMesas] = useState({});
   // Número curto do dia (1, 2, 3…) de cada pedido que já foi impresso, e o relógio para o "há X min".
   const [numeros, setNumeros] = useState({});
@@ -201,6 +214,21 @@ function Pedidos() {
         ...documento.data(),
       }));
 
+      // Pedido de entrega/retirada que "abriu" agora (pagamento confirmado): imprime sozinho, uma vez só.
+      // Na primeira carga da tela só registra o que já estava aberto, sem imprimir nada.
+      const primeiraCarga = primeiraCargaRef.current;
+      primeiraCargaRef.current = false;
+      for (const p of listaPedidos) {
+        const antes = statusVistoRef.current[p.id];
+        statusVistoRef.current[p.id] = p.status;
+        if (primeiraCarga || p.tipo !== "entrega" || p.status !== "aberto" || antes === "aberto") continue;
+        if (!autoImprimirRef.current) continue;
+        const chave = `auto-entrega-${p.id}`;
+        if (jaImprimiu(chave)) continue;
+        marcarComoImpresso(chave);
+        imprimirEntregaRef.current(p).catch(() => {});
+      }
+
       listaPedidos.sort((a, b) => {
         const statusA = pesoStatus(a.status);
         const statusB = pesoStatus(b.status);
@@ -258,6 +286,7 @@ function Pedidos() {
     });
     await imprimir(html, configImpressora.larguraPapel);
   }
+  imprimirEntregaRef.current = imprimirEntrega;
 
   // Mesa com mais de um lançamento (cada "Salvar pedido" é um): finalizar fecha a mesa inteira, numa venda só.
   function mesaInteira(pedido) {

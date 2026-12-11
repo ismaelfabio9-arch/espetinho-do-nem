@@ -194,7 +194,7 @@ function ConfiguracaoImpressora() {
         <div className="config-icon">🧾</div>
         <div style={{ flex: 1 }}>
           <h2>Imprimir comanda automaticamente</h2>
-          <p>Ao salvar um pedido na mesa, imprime a comanda sem precisar tocar em nada.</p>
+          <p>Ao salvar um pedido na mesa e ao chegar um pedido pago pelo cardápio online, imprime a comanda sem precisar tocar em nada.</p>
         </div>
         <label className="switch">
           <input
