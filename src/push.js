@@ -2,7 +2,7 @@
 // A chave pública é a mesma do sistema IFTech; a privada fica só no servidor.
 import { mesasApi } from "./tenant";
 
-const VAPID_PUBLIC_KEY = "BFjo2nLl07af3_wC9rgMLwRbVWsys4osnnAsPVBxoQUPL4YDxtKiP-141xGrFtLrpkbuuJCv8H00Z5fgK5jZycM";
+const VAPID_PUBLIC_KEY = "BLXEvP_BYwdftgEWN-2Sk0kV2Q1zCI7JbWJwN94yalyGy9lSKZfnyL5-SRvMpmDtCHeCZdtAAkWuKa0LWLpfdV4";
 
 /** Dá para avisar no celular neste aparelho? (precisa de push + service worker). */
 export function podePush() {
