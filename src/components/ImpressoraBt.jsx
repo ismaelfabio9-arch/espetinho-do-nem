@@ -1,18 +1,18 @@
 // Impressora Bluetooth deste aparelho: o cartão nas Configurações da impressora e o aviso no Painel
 // quando ela ficou desconectada (o navegador só deixa conectar com um toque).
 import { useEffect, useState } from "react";
-import { btConectada, btConectar, btDesconectar, btImprimirCanvas, btNomeSalvo, btOuvir, btReconectar, btSuportado } from "../utils/impressoraBt";
+import { btConectada, btConectar, btDesconectar, btErro, btImprimirCanvas, btNomeSalvo, btOuvir, btReconectar, btSuportado } from "../utils/impressoraBt";
 import { cupomEmCanvas } from "../utils/print";
 import "./ImpressoraBt.css";
 
 function useBt() {
   const [, set] = useState(0);
   useEffect(() => btOuvir(() => set((n) => n + 1)), []);
-  return { conectada: btConectada(), nome: btNomeSalvo() };
+  return { conectada: btConectada(), nome: btNomeSalvo(), erroFundo: btErro() };
 }
 
 export function CartaoImpressoraBt({ larguraPapel = "58mm", nomeLoja = "" }) {
-  const { conectada, nome } = useBt();
+  const { conectada, nome, erroFundo } = useBt();
   const [ocupado, setOcupado] = useState("");
   const [erro, setErro] = useState("");
   async function fazer(qual, fn) {
@@ -67,7 +67,7 @@ export function CartaoImpressoraBt({ larguraPapel = "58mm", nomeLoja = "" }) {
                 </button>
               )}
             </div>
-            {erro && <p className="bt-aviso">{erro}</p>}
+            {(erro || erroFundo) && <p className="bt-aviso">{erro || erroFundo}</p>}
           </>
         )}
       </div>
@@ -77,8 +77,9 @@ export function CartaoImpressoraBt({ larguraPapel = "58mm", nomeLoja = "" }) {
 
 /** Painel: a impressora Bluetooth deste aparelho caiu (ou o sistema foi reaberto): um toque reconecta. */
 export function AvisoImpressoraBt() {
-  const { conectada, nome } = useBt();
+  const { conectada, nome, erroFundo } = useBt();
   const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
   useEffect(() => {
     if (nome && !btConectada()) btReconectar();
   }, [nome]);
@@ -87,16 +88,18 @@ export function AvisoImpressoraBt() {
     <div className="bt-faixa" role="status">
       <span>
         Impressora <b>{nome}</b> desconectada.
+        {(erro || erroFundo) && <span className="bt-faixa-erro"> {erro || erroFundo}</span>}
       </span>
       <button
         type="button"
         disabled={ocupado}
         onClick={async () => {
           setOcupado(true);
+          setErro("");
           try {
             if (!(await btReconectar())) await btConectar();
-          } catch {
-            /* a pessoa cancelou */
+          } catch (e) {
+            if (e?.name !== "NotFoundError") setErro(e?.message || "Não deu certo. Tente de novo.");
           }
           setOcupado(false);
         }}

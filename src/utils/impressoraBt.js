@@ -49,6 +49,11 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 let conexaoEmAndamento = null;
 // Dispositivos que já têm o ouvinte de "desconectou" (não duplica a cada reconexão).
 const comOuvinte = new WeakSet();
+// Último erro de conexão (inclusive o da reconexão automática em segundo plano, que não tem
+// ninguém esperando o resultado): fica guardado aqui para a tela mostrar, em vez de só tentar
+// de novo por conta própria sem avisar a pessoa.
+let ultimoErro = null;
+export const btErro = () => ultimoErro;
 
 export const btSuportado = () => typeof navigator !== "undefined" && Boolean(navigator.bluetooth);
 export const btConectada = () => Boolean(canal && dispositivo?.gatt?.connected);
@@ -173,9 +178,20 @@ async function abrir(d) {
 /** Garante uma conexão de cada vez: uma segunda chamada enquanto a primeira ainda roda espera a mesma. */
 function conectarUmaVezSo(d) {
   if (!conexaoEmAndamento) {
-    conexaoEmAndamento = abrir(d).finally(() => {
-      conexaoEmAndamento = null;
-    });
+    conexaoEmAndamento = abrir(d)
+      .then((nome) => {
+        ultimoErro = null;
+        return nome;
+      })
+      .catch((e) => {
+        // Cancelar a escolha do aparelho não é erro de verdade: só os outros casos aparecem na tela.
+        if (e?.name !== "NotFoundError") ultimoErro = erroAmigavel(e)?.message || "Não deu certo. Tente de novo.";
+        throw e;
+      })
+      .finally(() => {
+        conexaoEmAndamento = null;
+        avisar();
+      });
   }
   return conexaoEmAndamento;
 }
