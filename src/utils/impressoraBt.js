@@ -39,6 +39,16 @@ let dispositivo = null;
 let canal = null; // característica onde a impressora recebe os dados
 const ouvintes = new Set();
 const avisar = () => ouvintes.forEach((fn) => fn());
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Duas tentativas de conectar ao mesmo tempo (ex.: o aviso de "impressora desconectada" reconectando
+// sozinho enquanto a pessoa também toca em "Conectar", ou um pedido chegando bem nessa hora) confundem
+// o Bluetooth do Android e é o jeito mais comum de cair o erro "GATT Server is disconnected". Por isso
+// toda conexão passa por aqui: quem pedir para conectar enquanto já tem uma tentativa rolando só espera
+// o resultado dela, em vez de abrir uma segunda.
+let conexaoEmAndamento = null;
+// Dispositivos que já têm o ouvinte de "desconectou" (não duplica a cada reconexão).
+const comOuvinte = new WeakSet();
 
 export const btSuportado = () => typeof navigator !== "undefined" && Boolean(navigator.bluetooth);
 export const btConectada = () => Boolean(canal && dispositivo?.gatt?.connected);
@@ -82,29 +92,75 @@ function comTempoLimite(promessa, ms, mensagem) {
   });
 }
 
-async function abrir(d) {
+/** Troca o erro cru do Chrome/Android por uma mensagem que a pessoa entende (sem mexer no cancelar). */
+function erroAmigavel(e) {
+  if (e?.name === "NotFoundError") return e; // cancelou a escolha do aparelho: quem usa trata em silêncio
+  const msg = String(e?.message || "");
+  if (/in progress/i.test(msg)) return new Error("Já tem uma conexão com a impressora acontecendo. Espere terminar e tente de novo.");
+  if (/disconnected|not connected|cannot retrieve services/i.test(msg)) return new Error("A impressora caiu a conexão. Toque em Conectar impressora e tente de novo.");
+  if (/bluetooth adapter|adapter.*not|unavailable/i.test(msg)) return new Error("O Bluetooth deste aparelho está desligado ou indisponível. Ligue o Bluetooth e tente de novo.");
+  if (e?.name === "SecurityError") return new Error("O navegador bloqueou o Bluetooth nesta página. Abra o sistema direto pelo link (não dentro de outro app) e tente de novo.");
+  return e;
+}
+
+/**
+ * Conecta de verdade e acha a característica para escrever. Se a descoberta dos serviços falhar logo
+ * depois de conectar (a impressora caiu bem nessa hora — comum em Android com sinal fraco), tenta mais
+ * uma vez do zero antes de desistir.
+ */
+async function conectarEAchar(d, tentativasRestantes = 1) {
   const gatt = await comTempoLimite(d.gatt.connect(), 15000, "A impressora não respondeu a tempo. Confira se ela está ligada e perto do celular, e tente de novo.");
+  if (!gatt.connected) throw new Error("A impressora desconectou assim que tentamos entrar. Tente de novo.");
   let achado = null;
-  for (const s of await gatt.getPrimaryServices()) {
-    if (PADRAO.has(s.uuid)) continue;
-    for (const c of await s.getCharacteristics()) {
-      if (c.properties.write || c.properties.writeWithoutResponse) {
-        achado = c;
-        break;
+  try {
+    for (const s of await gatt.getPrimaryServices()) {
+      if (PADRAO.has(s.uuid)) continue;
+      for (const c of await s.getCharacteristics()) {
+        if (c.properties.write || c.properties.writeWithoutResponse) {
+          achado = c;
+          break;
+        }
       }
+      if (achado) break;
     }
-    if (achado) break;
+  } catch (e) {
+    if (tentativasRestantes > 0 && /disconnected|cannot retrieve services/i.test(String(e?.message || ""))) {
+      try {
+        gatt.disconnect();
+      } catch {
+        /* já estava desconectada */
+      }
+      await esperar(400);
+      return conectarEAchar(d, tentativasRestantes - 1);
+    }
+    throw e;
   }
   if (!achado) {
-    gatt.disconnect();
+    try {
+      gatt.disconnect();
+    } catch {
+      /* já estava desconectada */
+    }
     throw new Error("Essa impressora não aceitou receber a comanda por Bluetooth. Confira se é uma impressora térmica Bluetooth (BLE).");
   }
+  return achado;
+}
+
+async function abrir(d) {
+  const achado = await conectarEAchar(d);
   dispositivo = d;
   canal = achado;
-  d.addEventListener("gattserverdisconnected", () => {
-    canal = null;
-    avisar();
-  });
+  if (!comOuvinte.has(d)) {
+    comOuvinte.add(d);
+    d.addEventListener("gattserverdisconnected", () => {
+      canal = null;
+      avisar();
+      // Tenta se reconectar sozinha neste mesmo aparelho (não precisa de toque: a permissão já foi
+      // dada). "dispositivo === d" garante que não reconecta depois de a pessoa ter pedido para
+      // esquecer a impressora (btDesconectar já zerou "dispositivo" antes desse evento chegar).
+      if (dispositivo === d) conectarUmaVezSo(d).catch(() => {});
+    });
+  }
   try {
     localStorage.setItem(chaveNome(), d.name || "Impressora");
   } catch {
@@ -114,11 +170,30 @@ async function abrir(d) {
   return d.name || "Impressora";
 }
 
+/** Garante uma conexão de cada vez: uma segunda chamada enquanto a primeira ainda roda espera a mesma. */
+function conectarUmaVezSo(d) {
+  if (!conexaoEmAndamento) {
+    conexaoEmAndamento = abrir(d).finally(() => {
+      conexaoEmAndamento = null;
+    });
+  }
+  return conexaoEmAndamento;
+}
+
 /** Escolher e conectar a impressora (precisa ser num toque da pessoa). */
 export async function btConectar() {
   if (!btSuportado()) throw new Error("Este aparelho não deixa usar Bluetooth no navegador. Use o Chrome no Android ou no computador.");
-  const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICOS });
-  return abrir(d);
+  let d;
+  try {
+    d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICOS });
+  } catch (e) {
+    throw erroAmigavel(e);
+  }
+  try {
+    return await conectarUmaVezSo(d);
+  } catch (e) {
+    throw erroAmigavel(e);
+  }
 }
 
 /** Volta a conectar a impressora já escolhida, sem perguntar (quando o navegador deixa). */
@@ -126,7 +201,7 @@ export async function btReconectar() {
   if (btConectada()) return true;
   try {
     if (dispositivo) {
-      await abrir(dispositivo);
+      await conectarUmaVezSo(dispositivo);
       return true;
     }
     if (!navigator.bluetooth?.getDevices) return false;
@@ -134,7 +209,7 @@ export async function btReconectar() {
     const lista = await navigator.bluetooth.getDevices();
     const d = lista.find((x) => (x.name || "Impressora") === nome) || lista[0];
     if (!d) return false;
-    await abrir(d);
+    await conectarUmaVezSo(d);
     return true;
   } catch {
     return false;
@@ -188,15 +263,13 @@ function escposDaImagem(canvas) {
   return out;
 }
 
-const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** Manda o cupom (canvas) para a impressora Bluetooth. */
-export async function btImprimirCanvas(canvas) {
-  if (!btConectada() && !(await btReconectar())) throw new Error("Impressora Bluetooth desconectada.");
-  const dados = escposDaImagem(canvas);
+/** Manda os bytes já prontos, um pedaço de cada vez. Para no meio se a impressora cair. */
+async function mandarBytes(dados) {
+  if (!canal || !dispositivo?.gatt?.connected) throw new Error("Impressora Bluetooth desconectada.");
   const semResposta = canal.properties.writeWithoutResponse;
   const PEDACO = semResposta ? 100 : 180;
   for (let i = 0; i < dados.length; i += PEDACO) {
+    if (!dispositivo?.gatt?.connected) throw new Error("A impressora desconectou no meio da impressão.");
     const pedaco = dados.slice(i, i + PEDACO);
     if (semResposta) {
       await canal.writeValueWithoutResponse(pedaco);
@@ -205,5 +278,29 @@ export async function btImprimirCanvas(canvas) {
       await canal.writeValue(pedaco);
     }
   }
+}
+
+async function imprimirAgora(canvas) {
+  if (!btConectada() && !(await btReconectar())) throw new Error("Impressora Bluetooth desconectada. Toque em Conectar impressora e tente de novo.");
+  const dados = escposDaImagem(canvas);
+  try {
+    await mandarBytes(dados);
+  } catch (e) {
+    // Caiu bem na hora de mandar: tenta reconectar e manda o cupom inteiro de novo, uma vez só
+    // (mandar só o resto arrisca sair cortado, já que o ESC/POS é uma sequência só do começo ao fim).
+    if (!(await btReconectar())) throw erroAmigavel(e);
+    await mandarBytes(dados);
+  }
   return true;
+}
+
+// Fila de impressão: dois cupons chegando quase juntos (ex.: dois pedidos online seguidos) escrevem
+// um de cada vez na mesma característica Bluetooth, nunca ao mesmo tempo.
+let filaImpressao = Promise.resolve();
+
+/** Manda o cupom (canvas) para a impressora Bluetooth. */
+export function btImprimirCanvas(canvas) {
+  const tarefa = filaImpressao.then(() => imprimirAgora(canvas));
+  filaImpressao = tarefa.catch(() => {}); // um cupom que falhou não trava os próximos da fila
+  return tarefa;
 }
