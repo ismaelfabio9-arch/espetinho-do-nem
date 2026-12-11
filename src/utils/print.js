@@ -26,6 +26,7 @@
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
 import { formatarMoeda } from "./texto";
+import { numeroDoPedido } from "./numeroPedido";
 import { addDoc, collection, serverTimestamp } from "../firestore";
 import { db } from "../firebase";
 import { L, getLoja } from "../loja";
@@ -177,6 +178,18 @@ export async function imprimirPedidoEntrega(pedido, config) {
     itens: pedido.itens || [],
     total: pedido.total,
     observacoes: info.join(" | "),
+    config,
+  });
+  await imprimir(html, config.larguraPapel);
+}
+
+/** Comanda do primeiro pedido feito pelo QR Code da mesa (sem passar pelo garçom), impressa sozinha. */
+export async function imprimirPedidoMesaQr(pedido, config) {
+  const html = gerarComandaHTML({
+    numeroPedido: await numeroDoPedido(pedido.id),
+    mesa: pedido.mesa,
+    itens: pedido.itens || [],
+    total: pedido.total,
     config,
   });
   await imprimir(html, config.larguraPapel);
