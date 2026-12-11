@@ -28,6 +28,7 @@ import PainelDono from "./pages/Garcom/PainelDono";
 import SeLigado from "./components/SeLigado";
 import EstacaoImpressao from "./components/EstacaoImpressao";
 import AvisosSom from "./components/AvisosSom";
+import AutoImpressaoEntrega from "./components/AutoImpressaoEntrega";
 import { Vendas, CardapioArea, Dinheiro } from "./pages/Garcom/Areas";
 import { Navigate, useLocation } from "react-router-dom";
 // Por último: no computador as telas usam a largura da tela (o resto foi feito para o celular).
@@ -133,6 +134,7 @@ function TelasEquipe() {
     <Atalhos />
     <EstacaoImpressao />
     <AvisosSom />
+    <AutoImpressaoEntrega />
     <Routes>
       <Route path="/" element={<Dashboard />} />
       <Route path="/pedidos" element={<Pedidos />} />

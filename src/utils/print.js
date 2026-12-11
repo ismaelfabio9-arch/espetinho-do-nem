@@ -157,6 +157,31 @@ export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, t
   `;
 }
 
+/**
+ * Comanda do pedido de casa (entrega/retirada) com endereço, pagamento e troco (Bluetooth, computador
+ * ou impressora do aparelho). Usada tanto pelo botão "Imprimir" manual quanto pela impressão sozinha
+ * quando o pedido chega pago pelo cardápio online.
+ */
+export async function imprimirPedidoEntrega(pedido, config) {
+  const info = [
+    pedido.telefone ? `Tel: ${pedido.telefone}` : "",
+    pedido.modo === "entrega" ? `Entrega: ${pedido.endereco}${pedido.referencia ? ` (ref.: ${pedido.referencia})` : ""}` : "Retirada no balcão",
+    `Pagamento na ${pedido.modo === "entrega" ? "entrega" : "retirada"}: ${pedido.pagamento}${pedido.troco ? ` - troco para R$ ${formatarMoeda(pedido.troco)}` : ""}`,
+    pedido.taxaEntrega ? `Taxa de entrega: R$ ${formatarMoeda(pedido.taxaEntrega)}` : "",
+    pedido.obs ? `Obs: ${pedido.obs}` : "",
+  ].filter(Boolean);
+  const html = gerarComandaHTML({
+    numeroPedido: pedido.numero,
+    titulo: pedido.modo === "entrega" ? "ENTREGA" : "RETIRADA",
+    cliente: pedido.cliente,
+    itens: pedido.itens || [],
+    total: pedido.total,
+    observacoes: info.join(" | "),
+    config,
+  });
+  await imprimir(html, config.larguraPapel);
+}
+
 /** Resumo do dia (ao encerrar o dia): total, pedidos, mais vendidos e como pagaram. r = calcularResumoDia(). */
 export function gerarResumoDiaHTML(r, config) {
   const agora = new Date();
