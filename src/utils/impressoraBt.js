@@ -102,6 +102,7 @@ function erroAmigavel(e) {
   if (e?.name === "NotFoundError") return e; // cancelou a escolha do aparelho: quem usa trata em silêncio
   const msg = String(e?.message || "");
   if (/in progress/i.test(msg)) return new Error("Já tem uma conexão com a impressora acontecendo. Espere terminar e tente de novo.");
+  if (/connection attempt failed/i.test(msg)) return new Error("A impressora não deixou conectar. Se tiver algum outro aplicativo usando ela (como o D-Label Nuvem), feche esse aplicativo e tente de novo — a impressora só aceita uma conexão por vez.");
   if (/disconnected|not connected|cannot retrieve services/i.test(msg)) return new Error("A impressora caiu a conexão. Toque em Conectar impressora e tente de novo.");
   if (/bluetooth adapter|adapter.*not|unavailable/i.test(msg)) return new Error("O Bluetooth deste aparelho está desligado ou indisponível. Ligue o Bluetooth e tente de novo.");
   if (e?.name === "SecurityError") return new Error("O navegador bloqueou o Bluetooth nesta página. Abra o sistema direto pelo link (não dentro de outro app) e tente de novo.");
