@@ -52,6 +52,40 @@ export default function EstacaoImpressao() {
 
   const imprimeAqui = ligadoNaLoja && estePc;
 
+  // Não deixa a tela apagar sozinha por inatividade neste celular enquanto ele for a estação de
+  // impressão (com a tela apagada o Android pausa o Bluetooth e os pedidos param de sair). Não
+  // segura a tela se a pessoa apertar o botão de ligar/desligar ou trocar de aplicativo — isso o
+  // navegador não deixa controlar, é restrição do próprio Android para economizar bateria.
+  useEffect(() => {
+    if (!imprimeAqui || !("wakeLock" in navigator)) return undefined;
+    let travaTela = null;
+    let cancelado = false;
+    async function pedirTrava() {
+      try {
+        travaTela = await navigator.wakeLock.request("screen");
+        travaTela.addEventListener("release", () => {
+          travaTela = null;
+        });
+      } catch {
+        /* navegador recusou (ex.: bateria fraca): segue sem travar a tela */
+      }
+    }
+    function aoVoltarVisivel() {
+      if (!cancelado && document.visibilityState === "visible" && !travaTela) pedirTrava();
+    }
+    pedirTrava();
+    document.addEventListener("visibilitychange", aoVoltarVisivel);
+    return () => {
+      cancelado = true;
+      document.removeEventListener("visibilitychange", aoVoltarVisivel);
+      try {
+        travaTela?.release();
+      } catch {
+        /* já tinha liberado sozinha */
+      }
+    };
+  }, [imprimeAqui]);
+
   useEffect(() => {
     if (!imprimeAqui) return undefined;
 
