@@ -5,7 +5,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
-import { useSouDono } from "../../tenant";
+import { useSouDono, useTenant } from "../../tenant";
+import { useNomeDe } from "../../utils/quem";
 import { registrar } from "../../utils/registro";
 import { isoDia, lerValor, periodo, tipoDe, grupoDe } from "../../utils/financas";
 import { movCaixaLoja, useCaixaLoja } from "../../utils/caixaLoja";
@@ -27,7 +28,6 @@ import "../../styles/Garcom/DinheiroHoje.css";
 const fmt = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
 const semAcento = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const quemCurto = (e) => String(e || "").split("@")[0];
 
 function useLista(fazer, deps) {
   const [lista, setLista] = useState(null);
@@ -90,6 +90,8 @@ export default function DinheiroHoje() {
   const ultimoFechado = (caixas || []).find((c) => c.status === "fechado");
   const categorias = useMemo(() => [...new Set((produtos || []).map((p) => String(p.categoria || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [produtos]);
 
+  const { loja } = useTenant();
+  const quemCurto = useNomeDe(db, L(), loja);
   // Tudo de hoje numa lista: { em, titulo, sub, valor (+/−) | null }
   const linhas = useMemo(() => {
     const l = [];
@@ -104,7 +106,7 @@ export default function DinheiroHoje() {
       l.push({ id: `d${d.id}`, em, titulo: t.nome, sub: d.descricao || grupoDe(d.tipo).nome, valor: grupoDe(d.tipo).saida ? -Number(d.valor || 0) : Number(d.valor || 0) });
     });
     return l.sort((a, b) => String(b.em).localeCompare(String(a.em)));
-  }, [movsCaixa, movsIns, ocorrencias, despesas, dia, caixaMes]);
+  }, [movsCaixa, movsIns, ocorrencias, despesas, dia, caixaMes, quemCurto]);
 
   const resumoAberto = aberto && vendasHoje ? resumoCaixa(aberto, vendasDoCaixa(aberto, [], vendasHoje), movsCaixa || [], taxas) : null;
 

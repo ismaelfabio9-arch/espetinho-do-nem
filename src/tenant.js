@@ -8,6 +8,7 @@ import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithCr
 import { collection, doc, onSnapshot, query, where } from "./firestore";
 import { auth, db } from "./firebase";
 import { MULTI, setLoja } from "./loja";
+import { apresentarAparelho } from "./utils/quem";
 
 const SAVED_KEY = "mesas_loja";
 let state = { status: MULTI ? "loading" : "off", user: null, lojas: [], loja: null, error: "" };
@@ -74,6 +75,7 @@ export function escolherLoja(id) {
       if (!ready) {
         ready = true;
         setLoja(id);
+        apresentarAparelho(db, ["mesasLojas", id], loja, auth.currentUser);
       }
       set({ status: "ready", loja });
     },

@@ -6,6 +6,8 @@ import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
+import { chaveEmail, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
+import { useTenant } from "../../tenant";
 import { periodo } from "../../utils/financas";
 import "../../styles/Garcom/Financas.css";
 import "../../styles/Garcom/Registro.css";
@@ -41,6 +43,9 @@ export default function Registro({ emRelatorio = false }) {
   const [aberta, setAberto] = useState(null);
   const [lista, setLista] = useState(null);
   const f = faixa(per);
+  const { loja } = useTenant();
+  const aparelhos = useAparelhos(db, L());
+  const quem = useMemo(() => resolvedor(loja, aparelhos), [loja, aparelhos]);
 
   useEffect(() => {
     setLista(null);
@@ -51,17 +56,17 @@ export default function Registro({ emRelatorio = false }) {
     );
   }, [f.de, f.ate]);
 
-  const pessoas = useMemo(() => [...new Set((lista || []).map((r) => r.por || "sem nome"))].sort(), [lista]);
+  const pessoas = useMemo(() => [...new Set((lista || []).map((r) => quem(r.por)))].sort(), [lista, quem]);
   const filtrada = useMemo(() => {
     const q = semAcento(busca.trim());
     return (lista || []).filter(
       (r) =>
         (!area || r.area === area) &&
-        (!pessoa || (r.por || "sem nome") === pessoa) &&
+        (!pessoa || quem(r.por) === pessoa) &&
         (!soAtencao || ATENCAO.test(r.acao)) &&
         (!q || semAcento(`${r.acao} ${r.texto} ${r.motivo || ""} ${(r.detalhes || []).join(" ")} ${r.mesa ? `mesa ${r.mesa}` : ""}`).includes(q))
     );
-  }, [lista, area, pessoa, busca, soAtencao]);
+  }, [lista, area, pessoa, busca, soAtencao, quem]);
 
   // Resumo do período: o que mais importa para a dona.
   const resumo = useMemo(() => {
@@ -90,12 +95,6 @@ export default function Registro({ emRelatorio = false }) {
 
   const contaArea = (id) => (lista || []).filter((r) => r.area === id).length;
   const nAtencao = (lista || []).filter((r) => ATENCAO.test(r.acao)).length;
-  const quem = (por) => {
-    const t = String(por || "").trim();
-    if (!t) return "sem nome";
-    if (t.startsWith("Cliente")) return t;
-    return t.split("@")[0];
-  };
   const naoSaiu = (r) => (r.detalhes || []).filter((d) => /não saiu|sem ficha|não baixou/i.test(d)).length;
   const ehBaixa = (r) => /baixou o estoque|sem baixa|baixa do estoque/i.test(r.acao);
 
@@ -142,7 +141,7 @@ export default function Registro({ emRelatorio = false }) {
           <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} aria-label="Quem fez">
             <option value="">Todos</option>
             {pessoas.map((p) => (
-              <option key={p} value={p}>{quem(p)}</option>
+              <option key={p} value={p}>{p}</option>
             ))}
           </select>
         )}
@@ -211,6 +210,69 @@ export default function Registro({ emRelatorio = false }) {
           </section>
         ))
       )}
+
+      {!emRelatorio && <CelularesEquipe loja={loja} aparelhos={aparelhos} quem={quem} />}
     </div>
+  );
+}
+
+/** Dono: dá nome a cada celular da equipe, para saber quem fez cada coisa. */
+function CelularesEquipe({ loja, aparelhos, quem }) {
+  const [aberto, setAberto] = useState(false);
+  const [editando, setEditando] = useState("");
+  const [nome, setNome] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const emails = useMemo(() => {
+    const s = new Set();
+    Object.values(aparelhos || {}).forEach((a) => a?.email && s.add(String(a.email).toLowerCase()));
+    Object.values(loja?.acessosPorLink || {}).forEach((a) => a?.email && s.add(String(a.email).toLowerCase()));
+    (loja?.memberEmails || []).forEach((e) => e && s.add(String(e).toLowerCase()));
+    return [...s].sort((x, y) => quem(x).localeCompare(quem(y)));
+  }, [loja, aparelhos, quem]);
+  if (!emails.length) return null;
+
+  const salvar = async (email) => {
+    if (!nome.trim()) return;
+    setSalvando(true);
+    await renomearAparelho(db, L(), email, nome);
+    setSalvando(false);
+    setEditando("");
+  };
+
+  return (
+    <section className="reg-celulares">
+      <button type="button" className="reg-celulares-topo" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+        <b>Celulares da equipe</b>
+        <span>{aberto ? "Fechar" : `${emails.length} · dar nome`}</span>
+      </button>
+      {aberto && (
+        <>
+          <p>Cada coisa que alguém faz no sistema fica com o nome do celular que usou. Dê o nome de quem usa cada um (ex.: Celular do João).</p>
+          <ul>
+            {emails.map((e) => (
+              <li key={chaveEmail(e)}>
+                {editando === e ? (
+                  <form
+                    onSubmit={(ev) => {
+                      ev.preventDefault();
+                      salvar(e);
+                    }}
+                  >
+                    <input autoFocus maxLength={40} value={nome} onChange={(ev) => setNome(ev.target.value)} placeholder="Ex.: Celular do João" aria-label="Nome do celular" />
+                    <button type="submit" disabled={salvando || !nome.trim()}>{salvando ? "Salvando…" : "Salvar"}</button>
+                    <button type="button" className="sec" onClick={() => setEditando("")}>Cancelar</button>
+                  </form>
+                ) : (
+                  <>
+                    <span>{quem(e)}</span>
+                    <button type="button" className="sec" onClick={() => { setEditando(e); setNome(quem(e) === "Celular sem nome" ? "" : quem(e)); }}>Renomear</button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

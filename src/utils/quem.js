@@ -1,0 +1,82 @@
+// Quem fez cada coisa: o registro guarda o e-mail de quem estava usando o sistema. Aqui ele vira o nome
+// do celular: o que o dono deu (Registro → Celulares da equipe), o do link de entrada da IFTech ou o da
+// conta Google.
+//
+// aparelhos/<e-mail com . e @ trocados por _> { email, nome, em }: cada celular grava o seu na primeira
+// vez que abre a loja; só o dono renomeia (regras do banco).
+import { useEffect, useMemo, useState } from "react";
+import { collection, doc, getDoc, getDocs, onSnapshot, serverTimestamp, setDoc } from "../firestore";
+
+export const chaveEmail = (e) => String(e || "").trim().toLowerCase().replace(/[.@]/g, "_");
+const ehAcessoPorLink = (e) => /@acesso\.iftechpe\.com\.br$/i.test(String(e || "").trim());
+
+/** Devolve a função "e-mail → nome do celular" para uma loja. */
+export function resolvedor(loja, aparelhos) {
+  const porLink = (loja && loja.acessosPorLink) || {};
+  return (por) => {
+    const t = String(por || "").trim();
+    if (!t) return "sem nome";
+    if (!t.includes("@")) return t;
+    const k = chaveEmail(t);
+    const nome = (aparelhos && aparelhos[k] && aparelhos[k].nome) || (porLink[k] && porLink[k].nome);
+    if (nome) return String(nome);
+    return ehAcessoPorLink(t) ? "Celular sem nome" : t.split("@")[0];
+  };
+}
+
+/** Os celulares da loja, ao vivo: { chave: { email, nome } }. caminho: L() ou ["mesasLojas", id]. */
+export function useAparelhos(banco, caminho) {
+  const [mapa, setMapa] = useState({});
+  const chave = caminho.join("/");
+  useEffect(() => {
+    if (!banco) return undefined;
+    return onSnapshot(
+      collection(banco, ...caminho, "aparelhos"),
+      (s) => setMapa(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))),
+      () => setMapa({})
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [banco, chave]);
+  return mapa;
+}
+
+/** Hook: função "e-mail → nome do celular" da loja aberta. */
+export function useNomeDe(banco, caminho, loja) {
+  const aparelhos = useAparelhos(banco, caminho);
+  return useMemo(() => resolvedor(loja, aparelhos), [loja, aparelhos]);
+}
+
+/** Mesma função, lida uma vez (para relatórios e impressão). */
+export async function carregarNomeDe(banco, caminho) {
+  try {
+    const [lojaSnap, ap] = await Promise.all([
+      caminho.length ? getDoc(doc(banco, ...caminho)) : Promise.resolve(null),
+      getDocs(collection(banco, ...caminho, "aparelhos")),
+    ]);
+    const loja = lojaSnap && lojaSnap.exists() ? lojaSnap.data() : null;
+    return resolvedor(loja, Object.fromEntries(ap.docs.map((d) => [d.id, d.data()])));
+  } catch {
+    return resolvedor(null, {});
+  }
+}
+
+/** Este celular se apresenta à loja na primeira vez (nome do link de entrada ou da conta Google). */
+export async function apresentarAparelho(banco, caminho, loja, user) {
+  try {
+    const email = String((user && user.email) || "").trim().toLowerCase();
+    if (!email) return;
+    const ref = doc(banco, ...caminho, "aparelhos", chaveEmail(email));
+    if ((await getDoc(ref)).exists()) return;
+    const porLink = (loja && loja.acessosPorLink && loja.acessosPorLink[chaveEmail(email)]) || null;
+    const nome = String((porLink && porLink.nome) || (user && user.displayName) || (ehAcessoPorLink(email) ? "" : email.split("@")[0]) || "Celular sem nome").slice(0, 40);
+    await setDoc(ref, { email, nome, em: new Date().toISOString(), criadoEm: serverTimestamp() });
+  } catch {
+    /* sem permissão ou sem internet: tenta de novo na próxima vez */
+  }
+}
+
+/** Dono: dá nome a um celular da equipe. */
+export function renomearAparelho(banco, caminho, email, nome) {
+  const e = String(email || "").trim().toLowerCase();
+  return setDoc(doc(banco, ...caminho, "aparelhos", chaveEmail(e)), { email: e, nome: String(nome || "").trim().slice(0, 40) }, { merge: true });
+}

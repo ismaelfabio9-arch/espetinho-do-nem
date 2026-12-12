@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where } from "../../firestore";
 import { dbDono } from "../../donoAuth";
+import { carregarNomeDe } from "../../utils/quem";
 
 const moeda = (v) => Math.abs(Number(v || 0)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isoDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -12,7 +13,7 @@ const diaBonito = (s) => {
   return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
 };
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
-const quem = (p) => String(p || "").split("@")[0];
+const semNome = (p) => String(p || "").split("@")[0];
 
 // O dia a dia normal da loja (cada venda, cada pedido): fica escondido, a não ser que o dono peça.
 const ROTINA = /^(Venda baixou o estoque|Encerrou a mesa|Finalizou pedido|Pedido pelo QR da mesa|Pedido pelo card[aá]pio digital|Cliente acrescentou|Acrescentou na comanda|Chamou o gar[cç]om|Pediu a conta|Recebeu parte da conta|Baixa do estoque)$/i;
@@ -57,6 +58,17 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
   const de = isoDia(ini);
   const ate = isoDia(new Date(fim.getTime() - 1));
   const ids = lojas.map((l) => l.id).join(",");
+  // Nome do celular de quem fez (o que o dono deu, o do link de entrada ou o da conta Google), por loja.
+  const [nomes, setNomes] = useState({});
+  useEffect(() => {
+    let vivo = true;
+    lojas.forEach((l) => carregarNomeDe(dbDono, ["mesasLojas", l.id]).then((fn) => vivo && setNomes((x) => ({ ...x, [l.id]: fn }))));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
+  const quem = (r) => (nomes[r._loja] ? nomes[r._loja](r.por) : semNome(r.por));
 
   useEffect(() => {
     setPorLoja({});
@@ -97,13 +109,14 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
   const pessoas = useMemo(() => {
     const m = {};
     todas.filter((r) => !ROTINA.test(r.acao || "")).forEach((r) => {
-      const k = quem(r.por) || "sem nome";
+      const k = quem(r) || "sem nome";
       m[k] = m[k] || { n: 0, atencao: 0 };
       m[k].n += 1;
       if (ATENCAO.has(r._g) || caixaNaoBateu(r)) m[k].atencao += 1;
     });
     return Object.entries(m).sort((a, b) => b[1].n - a[1].n);
-  }, [todas]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todas, nomes]);
 
   const lista = useMemo(() => {
     if (filtro === "tudo") return todas;
@@ -203,7 +216,7 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
                   {aberta === r.id && temMais && (
                     <span className="pd-reg-detalhes">{r.detalhes.map((d) => <span key={d}>{d}</span>)}</span>
                   )}
-                  <span className="pd-reg-quem">{[quem(r.por), r.aparelho].filter(Boolean).join(" · ")}{temMais ? (aberta === r.id ? " · fechar" : " · ver detalhes") : ""}</span>
+                  <span className="pd-reg-quem">{quem(r)}{temMais ? (aberta === r.id ? " · fechar" : " · ver detalhes") : ""}</span>
                 </span>
                 {r.valor !== undefined && r.valor !== null && Number(r.valor) !== 0 && (
                   <span className={`pd-reg-valor ${neg ? "menos" : ""}`}>{neg ? "−" : ""}R$ {moeda(r.valor)}</span>
