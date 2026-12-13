@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, getDocs, query, where } from "../../firestore";
+import { collection, getDocs, onSnapshot, query, where } from "../../firestore";
 import { authDono, dbDono, entrarDono, sairDono } from "../../donoAuth";
 import PainelDonoVisao from "./PainelDonoVisao";
 import SistemasDoDono from "./SistemasDoDono";
@@ -107,6 +107,20 @@ export default function PainelDono() {
   useEffect(() => {
     if (user) carregar(user);
   }, [user, carregar]);
+
+  // Ao vivo: as vendas de hoje e o que está aberto em cada loja se atualizam sozinhos (sem tocar em Atualizar).
+  const idsLojas = (lojas || []).map((l) => l.id).join(",");
+  useEffect(() => {
+    if (!user || !idsLojas) return undefined;
+    const trocar = (id, campo, docs) =>
+      setLojas((ls) => (ls ? ls.map((l) => (l.id === id ? { ...l, [campo]: docs.map((d) => d.data()) } : l)) : ls));
+    const marcar = () => setAtualizadoEm(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+    const parar = idsLojas.split(",").flatMap((id) => [
+      onSnapshot(collection(dbDono, "mesasLojas", id, "vendasDia"), (s) => { trocar(id, "hoje", s.docs); marcar(); }, () => {}),
+      onSnapshot(collection(dbDono, "mesasLojas", id, "pedidos"), (s) => { trocar(id, "abertos", s.docs); marcar(); }, () => {}),
+    ]);
+    return () => parar.forEach((f) => f());
+  }, [user, idsLojas]);
 
   async function entrar() {
     setEntrando(true);

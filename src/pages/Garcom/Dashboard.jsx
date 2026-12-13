@@ -94,11 +94,12 @@ function Dashboard() {
     });
   }
   const valor = (v) => (ocultar ? "R$ ••••" : `R$ ${formatarMoeda(v)}`);
-  // Loja com "resumo-no-fechamento": o painel não mostra valores (o resumo aparece ao encerrar o dia).
+  // Loja com "resumo-no-fechamento": a equipe não vê valores no painel (o resumo aparece ao encerrar o dia).
+  // O dono vê tudo ao vivo.
   const resumoNoFechamento = useRecurso("resumo-no-fechamento");
   // Loja com "valores-so-dono": a equipe não vê o total do dia nem o valor das mesas; o dono vê.
   const valoresSoDono = useRecurso("valores-so-dono");
-  const semValores = resumoNoFechamento || (valoresSoDono && !souDono);
+  const semValores = (resumoNoFechamento || valoresSoDono) && !souDono;
   const equipeSemValores = valoresSoDono && !souDono;
 
   useEffect(() => {
