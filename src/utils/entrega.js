@@ -199,3 +199,8 @@ export function pegarPosicao({ sucesso, erro, semGps, ms = 16000 }) {
     { enableHighAccuracy: true, timeout: ms, maximumAge: 0 }
   );
 }
+
+// Só o horário de funcionamento (o robô do WhatsApp e o cardápio online usam o mesmo).
+export function salvarHorarios(h) {
+  return setDoc(doc(db, ...L(), "configuracoes", "loja"), { entrega: { horarios: limparHorarios(h) } }, { merge: true });
+}

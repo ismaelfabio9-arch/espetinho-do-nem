@@ -3,8 +3,87 @@
 import { useEffect, useRef, useState } from "react";
 import { mesasApi } from "../tenant";
 import { mostrarFone } from "../utils/contato";
+import { lerHorarios, salvarHorarios, useEntrega } from "../utils/entrega";
 
 const VARIAVEIS = "{cliente} {loja} {pedido} {total} {itens} {endereco} {link}";
+
+// Respostas automáticas do robô (o servidor monta o texto com o que está no sistema).
+const RESPOSTAS = [
+  ["aberto", "Tá aberto?", "confere o horário da loja"],
+  ["horario", "Horário", "\"que horas fecha?\""],
+  ["entrega", "Entrega e taxa", "\"faz entrega?\", \"qual a taxa?\""],
+  ["pagamento", "Formas de pagamento", "\"aceita Pix? cartão?\""],
+  ["endereco", "Onde fica", "manda a localização da loja no mapa"],
+  ["pedido", "Cadê meu pedido?", "situação do pedido + link para acompanhar"],
+];
+const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+// Horário de funcionamento da loja: o robô só responde as perguntas com a loja aberta (fechada, ele
+// manda o horário). É o mesmo horário do cardápio online.
+function HorarioLoja() {
+  const entrega = useEntrega();
+  const [form, setForm] = useState(null);
+  const [msg, setMsg] = useState("");
+  const h = lerHorarios(entrega);
+  const tem = h.usar && Object.values(h.semana).some((l) => l.length);
+  if (!entrega.carregado) return null;
+  const abrir = () => setForm({ usar: true, semana: Object.fromEntries(Array.from({ length: 7 }, (_, d) => [d, (h.semana[d] || []).map((r) => ({ ...r }))])) });
+  const setDia = (d, lista) => setForm((f) => ({ ...f, semana: { ...f.semana, [d]: lista } }));
+  async function salvar() {
+    try {
+      await salvarHorarios(form);
+      setForm(null);
+      setMsg("Horário salvo!");
+    } catch {
+      setMsg("Não deu para salvar. Tente de novo.");
+    }
+  }
+  return (
+    <div className="wa-aviso">
+      <b>Horário da loja</b>
+      {!form && (
+        <p className="taxas-ajuda">
+          {tem
+            ? "O robô só responde com a loja aberta. Fechada, ele manda o horário."
+            : "Coloque o horário: sem ele o robô não sabe quando a loja está fechada e responde a qualquer hora."}{" "}
+          <button type="button" className="wa-link" onClick={abrir}>{tem ? "Mudar horário" : "Colocar horário"}</button>
+        </p>
+      )}
+      {form && (
+        <div className="horario-semana">
+          {DIAS.map((nome, d) => (
+            <div className="horario-dia" key={d}>
+              <div className="horario-dia-topo">
+                <strong>{nome}</strong>
+                {(form.semana[d] || []).length === 0 ? <span className="horario-fechado">Fechado</span> : null}
+                {d === 1 && (form.semana[1] || []).length > 0 && (
+                  <button type="button" className="horario-copiar" onClick={() => setForm((f) => ({ ...f, semana: Object.fromEntries(Array.from({ length: 7 }, (_, k) => [k, (f.semana[1] || []).map((r) => ({ ...r }))])) }))}>Copiar p/ todos os dias</button>
+                )}
+              </div>
+              {(form.semana[d] || []).map((r, i) => (
+                <div className="horario-faixa" key={i}>
+                  <input type="time" value={r.de} onChange={(e) => setDia(d, form.semana[d].map((x, k) => (k === i ? { ...x, de: e.target.value } : x)))} aria-label={`${nome}: abre`} />
+                  <span>às</span>
+                  <input type="time" value={r.ate} onChange={(e) => setDia(d, form.semana[d].map((x, k) => (k === i ? { ...x, ate: e.target.value } : x)))} aria-label={`${nome}: fecha`} />
+                  <button type="button" onClick={() => setDia(d, form.semana[d].filter((_, k) => k !== i))} aria-label="Tirar horário">✕</button>
+                </div>
+              ))}
+              {(form.semana[d] || []).length < 3 && (
+                <button type="button" className="horario-add" onClick={() => setDia(d, [...(form.semana[d] || []), { de: "", ate: "" }])}>+ horário</button>
+              )}
+            </div>
+          ))}
+          <p className="taxas-ajuda">Dia sem horário = fechado. Pra virar a madrugada, use por exemplo 18:00 às 02:00.</p>
+          <div className="taxas-botoes">
+            <button type="button" onClick={() => setForm(null)}>Cancelar</button>
+            <button type="button" className="btn-verde" onClick={salvar}>Salvar horário</button>
+          </div>
+        </div>
+      )}
+      {msg && <small>{msg}</small>}
+    </div>
+  );
+}
 
 export default function WhatsAppAuto() {
   const [cfg, setCfg] = useState(null);
@@ -13,6 +92,7 @@ export default function WhatsAppAuto() {
   const [busy, setBusy] = useState(false);
   const [avisos, setAvisos] = useState(null);
   const [resposta, setResposta] = useState(null);
+  const [respostas, setRespostas] = useState(null);
   const [teste, setTeste] = useState("");
   const espera = useRef(null);
 
@@ -20,6 +100,7 @@ export default function WhatsAppAuto() {
     setCfg(r);
     setAvisos((a) => a || r.avisos);
     setResposta((x) => x || r.resposta || null);
+    setRespostas((x) => x || r.respostas || null);
     if (r.conectado) setQr("");
   }
   async function chamar(op, extra) {
@@ -77,10 +158,11 @@ export default function WhatsAppAuto() {
     await chamar("desconectar");
   }
   async function salvar() {
-    const r = await chamar("salvar", { avisos, ...(resposta ? { resposta } : {}) });
+    const r = await chamar("salvar", { avisos, ...(resposta ? { resposta } : {}), ...(respostas ? { respostas } : {}) });
     if (r) {
       setAvisos(r.avisos);
       if (r.resposta) setResposta(r.resposta);
+      if (r.respostas) setRespostas(r.respostas);
       setMsg("Mensagens salvas!");
     }
   }
@@ -136,8 +218,23 @@ export default function WhatsAppAuto() {
                   <input type="checkbox" checked={!!resposta.on} onChange={(x) => setResposta({ ...resposta, on: x.target.checked })} /> <b>Mandar o cardápio</b> <span>(quando o cliente pergunta "o que tem?", "cardápio", "preço")</span>
                 </label>
                 {resposta.on && <textarea aria-label="Mensagem: mandar o cardápio" rows={2} maxLength={1000} value={resposta.texto || ""} onChange={(x) => setResposta({ ...resposta, texto: x.target.value })} />}
-                {resposta.on && <small>Pode usar: {"{cliente} {loja} {link}"}. A mesma pessoa recebe no máximo uma vez a cada 3 horas, e o sistema fica quieto se alguém da loja estiver respondendo pelo celular.</small>}
+                {resposta.on && <small>Pode usar: {"{cliente} {loja} {link}"}</small>}
               </div>
+            )}
+            {respostas && !cfg.pelaIftech && (
+              <>
+                <p className="taxas-ajuda">
+                  <b>Respostas automáticas.</b> Quando o cliente pergunta, o robô espera 1 minuto: se alguém da loja responder antes, ele não manda nada. Assim a equipe atende uns e o robô atende outros, sem responder em dobro.
+                </p>
+                {RESPOSTAS.map(([id, nome, quando]) => (
+                  <div key={id} className="wa-aviso">
+                    <label>
+                      <input type="checkbox" checked={respostas[id] !== false} onChange={(x) => setRespostas({ ...respostas, [id]: x.target.checked })} /> <b>{nome}</b> <span>({quando})</span>
+                    </label>
+                  </div>
+                ))}
+                <HorarioLoja />
+              </>
             )}
             <button type="button" className="btn-verde" disabled={busy} onClick={salvar}>Salvar mensagens</button>
             {cfg.conectado && (
