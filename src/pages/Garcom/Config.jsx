@@ -61,6 +61,7 @@ function Config() {
   const dinheiroCompleto = useRecurso("dinheiro-completo");
   // Loja com "valores-so-dono": o resumo não aparece no aparelho da loja; o dono vê e imprime no Painel do Dono.
   const valoresSoDono = useRecurso("valores-so-dono");
+  const whatsappAuto = useRecurso("whatsapp-auto");
   // Nessa loja a equipe também encerra o dia (sem ver valor nenhum); o fechamento fica no Painel do Dono.
   const equipeEncerra = valoresSoDono && !souDono && !dinheiroCompleto;
   const podeEncerrar = souDono || equipeEncerra;
@@ -375,7 +376,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
       {MULTI && souDono && <Equipe />}
 
       {souDono && <WhatsLojaConfig />}
-      {MULTI && souDono && <WhatsAppAuto />}
+      {MULTI && souDono && whatsappAuto && <WhatsAppAuto />}
       {souDono && <MotoboyConfig />}
       <SenhaDonaConfig />
       {souDono && <TaxasMaquininha />}

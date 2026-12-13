@@ -34,6 +34,8 @@ export const RECURSOS = {
   custos: false,
   // Foto de cada produto no cardápio: planos Completo e Premium.
   fotos: false,
+  // WhatsApp automático (avisos do pedido pelo número da loja): planos Completo e Premium.
+  "whatsapp-auto": false,
   // Pedido de um cliente (Chef Baguette): depois de salvar o pedido da mesa, volta para o Painel.
   "voltar-ao-salvar": false,
   // Pedido do Chef Baguette: painel sem o total do dia; o resumo do dia aparece ao encerrar o dia.
@@ -59,7 +61,7 @@ export const RECURSOS = {
  */
 export const NIVEL_FUNCAO_PADRAO = {
   "montar-prato": "basico", "imprimir-cozinha": "basico", "mais-vendidos": "basico", registro: "basico",
-  viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo",
+  viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo", "whatsapp-auto": "completo",
   "qr-pedido": "premium", "chamar-garcom": "premium", "pedir-conta": "premium", "pedido-online": "premium", custos: "premium",
   "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", beta: "quem-pediu",
 };
