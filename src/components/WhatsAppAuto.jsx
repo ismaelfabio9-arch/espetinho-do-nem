@@ -12,12 +12,14 @@ export default function WhatsAppAuto() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [avisos, setAvisos] = useState(null);
+  const [resposta, setResposta] = useState(null);
   const [teste, setTeste] = useState("");
   const espera = useRef(null);
 
   function aplicar(r) {
     setCfg(r);
     setAvisos((a) => a || r.avisos);
+    setResposta((x) => x || r.resposta || null);
     if (r.conectado) setQr("");
   }
   async function chamar(op, extra) {
@@ -75,9 +77,10 @@ export default function WhatsAppAuto() {
     await chamar("desconectar");
   }
   async function salvar() {
-    const r = await chamar("salvar", { avisos });
+    const r = await chamar("salvar", { avisos, ...(resposta ? { resposta } : {}) });
     if (r) {
       setAvisos(r.avisos);
+      if (r.resposta) setResposta(r.resposta);
       setMsg("Mensagens salvas!");
     }
   }
@@ -93,7 +96,7 @@ export default function WhatsAppAuto() {
       <div className="config-icon">🤖</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <h2>WhatsApp automático</h2>
-        <p>Avisa o cliente pelo WhatsApp da loja quando o pedido de entrega ou retirada é recebido, fica pronto e é entregue.</p>
+        <p>Avisa o cliente pelo WhatsApp da loja quando o pedido de entrega ou retirada é recebido, fica pronto e é entregue, e manda o cardápio para quem pergunta o que tem.</p>
 
         {cfg.pelaIftech ? (
           <strong>Ligado pela IFTech.</strong>
@@ -127,6 +130,15 @@ export default function WhatsAppAuto() {
               </div>
             ))}
             <small>Pode usar: {VARIAVEIS}</small>
+            {resposta && !cfg.pelaIftech && (
+              <div className="wa-aviso">
+                <label>
+                  <input type="checkbox" checked={!!resposta.on} onChange={(x) => setResposta({ ...resposta, on: x.target.checked })} /> <b>Mandar o cardápio</b> <span>(quando o cliente pergunta "o que tem?", "cardápio", "preço")</span>
+                </label>
+                {resposta.on && <textarea aria-label="Mensagem: mandar o cardápio" rows={2} maxLength={1000} value={resposta.texto || ""} onChange={(x) => setResposta({ ...resposta, texto: x.target.value })} />}
+                {resposta.on && <small>Pode usar: {"{cliente} {loja} {link}"}. A mesma pessoa recebe no máximo uma vez a cada 3 horas, e o sistema fica quieto se alguém da loja estiver respondendo pelo celular.</small>}
+              </div>
+            )}
             <button type="button" className="btn-verde" disabled={busy} onClick={salvar}>Salvar mensagens</button>
             {cfg.conectado && (
               <div className="whats-loja-linha">
