@@ -115,6 +115,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   // Situação do passo: ✓ escolhido, "falta N" (recheios pelo tamanho) ou opcional.
   function situacao(g) {
     const n = escolhidas(escolha.escolhas[g.nome]).length;
+    if (g.meio) return n ? { ok: true, txt: "✓" } : { ok: null, txt: "inteira" };
     if (g.livre) return n ? { ok: true, txt: `✓ ${n}` } : { ok: null, txt: "opcional" };
     if (g.maxDe) {
       const max = maxNaEscolha(g, escolha.escolhas);
@@ -144,7 +145,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
     const tiles = ehEscolhaDeTamanho(g) && (g.opcoes || []).length <= 4;
     return (
       <section className="montar-passo" key={g.nome}>
-        {titulo(g.nome, g.livre ? "quantos quiser" : g.maxDe ? `${escolhidas(escolha.escolhas[g.nome]).length} de ${maxNaEscolha(g, escolha.escolhas)}` : maxDoGrupo(g) > 1 ? `até ${maxDoGrupo(g)}` : "", situacao(g))}
+        {titulo(g.nome, g.meio ? "opcional (cobra a mais cara)" : g.livre ? "quantos quiser" : g.maxDe ? `${escolhidas(escolha.escolhas[g.nome]).length} de ${maxNaEscolha(g, escolha.escolhas)}` : maxDoGrupo(g) > 1 ? `até ${maxDoGrupo(g)}` : "", situacao(g))}
         {g.maxDe && (
           <div className="montar-misto">
             <button type="button" className="montar-op montar-misto-btn" onClick={() => setEscolha({ ...escolha, escolhas: { ...escolha.escolhas, [g.nome]: sortear(g.opcoes, maxNaEscolha(g, escolha.escolhas)) } })}>

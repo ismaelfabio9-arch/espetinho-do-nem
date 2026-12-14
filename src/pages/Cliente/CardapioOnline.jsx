@@ -13,7 +13,7 @@ import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaClaro } from "../../components/cliente/Cliente";
 import { useFotos } from "../../utils/fotos";
-import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
+import { abreEscolha, comMeioAMeio, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas, totalNoPix } from "../../utils/taxas";
 import MeuPedido, { guardarMeuPedido } from "../../components/cliente/MeuPedido";
@@ -137,8 +137,8 @@ export default function CardapioOnline() {
     () =>
       onSnapshot(collection(db, ...L(), "produtos"), (s) => {
         const grupos = {};
-        s.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+        // Pizza: ganha a escolha "Meio a meio com" (o servidor monta igual e confere o preço).
+        comMeioAMeio(s.docs.map((d) => ({ id: d.id, ...d.data() })))
           .filter((p) => disponivelAgora(p, categoriasDocs))
           .forEach((p) => {
             // Produto sem categoria ou sem nome não pode derrubar a página (tela preta).

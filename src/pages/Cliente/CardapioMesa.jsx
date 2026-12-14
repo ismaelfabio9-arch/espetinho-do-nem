@@ -24,7 +24,7 @@ import {
 } from "../../firestore";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
-import { sugestoesBebida, abreEscolha } from "../../utils/montagem";
+import { sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
 import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaClaro } from "../../components/cliente/Cliente";
 import { useFotos } from "../../utils/fotos";
 import { useRecurso } from "../../recursos";
@@ -119,10 +119,11 @@ function CardapioMesa() {
 
   useEffect(() => {
     const cancelarProdutos = onSnapshot(collection(db, ...L(), "produtos"), (snapshot) => {
-      const lista = snapshot.docs.map((documento) => ({
+      // Pizza: ganha a escolha "Meio a meio com" (o servidor monta igual e confere o preço).
+      const lista = comMeioAMeio(snapshot.docs.map((documento) => ({
         id: documento.id,
         ...documento.data(),
-      }));
+      })));
 
       // Fora do cardápio de hoje também não aparece para o cliente.
       const produtosAtivos = lista.filter((produto) => disponivelAgora(produto, categoriasDocs));

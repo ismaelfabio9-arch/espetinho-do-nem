@@ -88,6 +88,8 @@ export const numeroDe = (t) => {
  * escolhido (maxPor do cadastro, ou o número do nome: "10 sabores" → até 10). Os outros: o "até N". Igual no servidor.
  */
 export function maxNaEscolha(g, escolhas) {
+  // Pizza meio a meio: a outra metade é uma só (ou nenhuma: pizza inteira).
+  if (g?.meio) return 1;
   // Acompanhamentos e molhos (livre): quantos quiser, nenhum também.
   if (g?.livre) return Math.max(1, Math.min(20, (g.opcoes || []).length));
   if (!g?.maxDe) return maxDoGrupo(g);
@@ -357,4 +359,52 @@ export function partesDoItem(item) {
     return { nome: item?.nomeBase || nomeLido, detalhes: [peso, ...(det.length ? detalhes : [])] };
   }
   return { nome: item?.nomeBase || nomeLido, detalhes };
+}
+
+// ---------- pizza meio a meio ----------
+// O produto de pizza ganha a escolha "Meio a meio com" (opcional): os outros sabores da mesma categoria.
+// Cobra o preço da pizza mais cara: a outra metade soma a diferença quando é mais cara. Não fica gravado no
+// produto: é montado na hora, aqui e no servidor (worker/mesas.ts na IFTech), com a mesma regra.
+export const GRUPO_MEIO = "Meio a meio com";
+
+/** Pizza (categoria com "pizza" no nome) faz meio a meio, a não ser que o dono desligue no produto. */
+export const fazMeioAMeio = (p) => p?.meioAMeio === true || (p?.meioAMeio !== false && /pizza/i.test(String(p?.categoria || "")));
+
+/** "Pizza Calabresa" → "Calabresa" (o nome da metade, sem repetir "pizza"). */
+export function nomeDaMetade(nome) {
+  const n = String(nome || "").trim();
+  return n.replace(/^pizzas?\s+(de\s+)?/i, "").trim() || n;
+}
+
+const podeSerMetade = (p) => !!p && p.ativo !== false && p.foraHoje !== true && p.porKg !== true && fazMeioAMeio(p);
+
+/** A escolha "Meio a meio com" de uma pizza, a partir das outras pizzas da mesma categoria. */
+export function grupoMeio(produto, irmas) {
+  const base = Number(produto?.preco) || 0;
+  const opcoes = [];
+  const precos = {};
+  (irmas || []).forEach((o) => {
+    if (!podeSerMetade(o) || o.id === produto.id || o.categoria !== produto.categoria) return;
+    if (o.aConsultar === true && !(Number(o.preco) > 0)) return;
+    const nome = nomeDaMetade(o.nome);
+    if (!nome || opcoes.includes(nome)) return;
+    opcoes.push(nome);
+    const dif = Math.round(((Number(o.preco) || 0) - base) * 100) / 100;
+    if (dif > 0) precos[nome] = dif;
+  });
+  return opcoes.length ? { nome: GRUPO_MEIO, opcoes, precos, livre: true, meio: true } : null;
+}
+
+/** A lista de produtos com o meio a meio pronto nas pizzas (para pedir: garçom, QR Code e cardápio online). */
+export function comMeioAMeio(produtos) {
+  const lista = produtos || [];
+  return lista.map((p) => {
+    if (!podeSerMetade(p)) return p;
+    const g = grupoMeio(p, lista);
+    if (!g) return p;
+    const m = p.montagem || {};
+    // Pizza sem tipo e sem montagem viraria "prato" (que só abre com Montar o prato ligado): fica "lanche".
+    const tipo = p.tipo || (temMontagem(p) ? tipoDe(p) : "lanche");
+    return { ...p, tipo, montagem: { vem: [], extras: [], ...m, escolhas: [...(m.escolhas || []).filter((x) => x.nome !== GRUPO_MEIO), g] } };
+  });
 }

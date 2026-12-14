@@ -32,7 +32,7 @@ import FotoProduto from "../../components/FotoProduto";
 import { useSouDono } from "../../tenant";
 import EditorOpcoes, { erroDasOpcoes, indicePrecoCheio, opcoesParaEditar, opcoesParaSalvar, precoPelasOpcoes } from "../../components/EditorOpcoes";
 import { apagarFoto, useFotos } from "../../utils/fotos";
-import { MODELOS, TIPOS, lerMontagem, precosDoCardapio, temMontagem, textoMontagem, tipoDe, tipoInfo, tipoPelaCategoria } from "../../utils/montagem";
+import { MODELOS, TIPOS, fazMeioAMeio, lerMontagem, precosDoCardapio, temMontagem, textoMontagem, tipoDe, tipoInfo, tipoPelaCategoria } from "../../utils/montagem";
 const brl = (v) => `R$ ${Number(v || 0).toFixed(2).replace(".", ",")}`;
 
 
@@ -317,12 +317,12 @@ function Produtos() {
   }
 
   /** Cria o produto novo (e a categoria, se for nova). Devolve o produto salvo. */
-  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null, aConsultar = false }) {
+  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null, aConsultar = false, meioAMeio }) {
     const produtoId = id || criarIdProduto(`${categoria}-${nome}`);
     const agora = new Date().toISOString();
     await setDoc(
       doc(db, ...L(), "produtos", produtoId),
-      { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), ...(aConsultar ? { aConsultar: true } : {}), ...(combo && combo.length ? { combo } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
+      { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), ...(aConsultar ? { aConsultar: true } : {}), ...(typeof meioAMeio === "boolean" ? { meioAMeio } : {}), ...(combo && combo.length ? { combo } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
       { merge: true }
     );
     await setDoc(doc(db, ...L(), "estoque", produtoId), { nome, categoria, quantidade: 0, atualizadoEm: agora }, { merge: true });
@@ -387,7 +387,7 @@ function Produtos() {
 
   function abrirFicha(produto) {
     setNomesIngredientes(null);
-    setFicha({ id: produto.id, nome: produto.nome || "", porKg: produto.porKg === true, aConsultar: produto.aConsultar === true && !(Number(produto.preco) > 0), preco: produto.aConsultar === true && !(Number(produto.preco) > 0) ? "" : String(produto.preco ?? ""), categoria: produto.categoria || "", tipo: tipoDe(produto), ed: opcoesParaEditar(produto), erro: "", salvando: false });
+    setFicha({ id: produto.id, nome: produto.nome || "", porKg: produto.porKg === true, aConsultar: produto.aConsultar === true && !(Number(produto.preco) > 0), preco: produto.aConsultar === true && !(Number(produto.preco) > 0) ? "" : String(produto.preco ?? ""), categoria: produto.categoria || "", tipo: tipoDe(produto), meio: fazMeioAMeio(produto), ed: opcoesParaEditar(produto), erro: "", salvando: false });
   }
 
   async function salvarFicha() {
@@ -424,6 +424,8 @@ function Produtos() {
       if (preco !== Number(produto.preco)) muda.preco = preco;
       if (!!ficha.porKg !== (produto.porKg === true)) muda.porKg = !!ficha.porKg;
       if (!!ficha.aConsultar !== (produto.aConsultar === true && !(Number(produto.preco) > 0))) muda.aConsultar = !!ficha.aConsultar;
+      // Meio a meio: só grava quando foge do normal (pizza faz, o resto não).
+      if (typeof ficha.meio === "boolean" && ficha.meio !== fazMeioAMeio({ ...produto, categoria })) muda.meioAMeio = ficha.meio;
       // Opções (o que vem, o que o cliente escolhe, adicionais) e o jeito de pedir.
       if (ficha.tipo !== tipoDe(produto) || JSON.stringify(montagem) !== JSON.stringify(produto.montagem ?? null)) {
         muda.tipo = ficha.tipo;
@@ -467,7 +469,7 @@ function Produtos() {
       // Prato e lanche: o que vem = os ingredientes postos aqui (uma lista só), como no editar.
       const comVem = ficha.tipo === "prato" || ficha.tipo === "lanche";
       const edSalvar = financasLigado && comVem && nomesIngredientes?.length ? { ...ficha.ed, vem: nomesIngredientes } : ficha.ed;
-      await criarProduto({ id: ficha.id, nome: nomeTratado, categoria, preco, tipo: ficha.tipo, montagem: opcoesParaSalvar(ficha.tipo, edSalvar), porKg: !!ficha.porKg, aConsultar: !!ficha.aConsultar });
+      await criarProduto({ id: ficha.id, nome: nomeTratado, categoria, preco, tipo: ficha.tipo, montagem: opcoesParaSalvar(ficha.tipo, edSalvar), porKg: !!ficha.porKg, aConsultar: !!ficha.aConsultar, meioAMeio: typeof ficha.meio === "boolean" && ficha.meio !== fazMeioAMeio({ categoria }) ? ficha.meio : undefined });
       setFicha(null);
     } catch (erro) {
       console.error("Erro ao criar produto:", erro);
@@ -1249,6 +1251,15 @@ function Produtos() {
                 <span>
                   <b>Preço a consultar</b>
                   <small>Sobremesa do dia, peixe, prato que muda de valor: no cardápio aparece &quot;Preço a consultar&quot; e o garçom digita o valor na hora de lançar.</small>
+                </span>
+              </label>
+              )}
+              {!ficha.porKg && (
+              <label className="prod-porkg">
+                <input type="checkbox" checked={typeof ficha.meio === "boolean" ? ficha.meio : fazMeioAMeio({ categoria: ficha.categoria })} onChange={(e) => setFicha({ ...ficha, meio: e.target.checked, erro: "" })} />
+                <span>
+                  <b>Pode pedir meio a meio</b>
+                  <small>Pizza: na hora de pedir aparece &quot;Meio a meio com&quot; e os outros sabores da mesma categoria. Cobra o preço da mais cara.</small>
                 </span>
               </label>
               )}

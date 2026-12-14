@@ -22,7 +22,7 @@ import PedidoRapido from "../../components/PedidoRapido";
 import PesarItem, { PrecoNaHora, linhaComPreco, linhaPesada } from "../../components/PesarItem";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
-import { emojiCategoria, sugestoesBebida, abreEscolha } from "../../utils/montagem";
+import { emojiCategoria, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
 import { useRecurso } from "../../recursos";
 import { useFotos } from "../../utils/fotos";
@@ -76,10 +76,11 @@ function Viagem({ modo = "balcao", topo = null }) {
 
   useEffect(() => {
     const cancelar = onSnapshot(collection(db, ...L(), "produtos"), (snapshot) => {
-      const listaProdutos = snapshot.docs.map((documento) => ({
+      // Pizza: ganha a escolha "Meio a meio com".
+      const listaProdutos = comMeioAMeio(snapshot.docs.map((documento) => ({
         id: documento.id,
         ...documento.data(),
-      }));
+      })));
 
       const produtosAtivos = listaProdutos.filter(
         (produto) => disponivelAgora(produto, categoriasDocs)

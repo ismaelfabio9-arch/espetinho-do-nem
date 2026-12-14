@@ -37,7 +37,7 @@ import ContaParcial from "../../components/ContaParcial";
 import { diferenca, liquidar, qtdTotal, totalDe } from "../../utils/itensMesa";
 import FormasPagamento, { FORMAS, moeda as moedaFP, resolverPartes } from "../../components/FormasPagamento";
 import { ajustarPartes, falta as faltaDaConta, textoPagamentos, totalPago as totalPagoMesa } from "../../utils/conta";
-import { MONTAGEM_ALMOCO, detalhesMontagem, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha } from "../../utils/montagem";
+import { MONTAGEM_ALMOCO, detalhesMontagem, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
 import { baixarInsumos } from "../../utils/insumos";
 import { meuAparelho } from "../../utils/sons";
 import { MOTIVOS_PEDIDO, registrar } from "../../utils/registro";
@@ -145,10 +145,11 @@ function MesaDetalhe() {
 
   useEffect(() => {
     const cancelar = onSnapshot(collection(db, ...L(), "produtos"), (snapshot) => {
-      const listaProdutos = snapshot.docs.map((documento) => ({
+      // Pizza: ganha a escolha "Meio a meio com" (montada na hora, não fica gravada no produto).
+      const listaProdutos = comMeioAMeio(snapshot.docs.map((documento) => ({
         id: documento.id,
         ...documento.data(),
-      }));
+      })));
 
       // Pratos de lojas antigas ainda sem montagem: ganham o modelo de almoço (aqui e no cadastro).
       if (MULTI) {
