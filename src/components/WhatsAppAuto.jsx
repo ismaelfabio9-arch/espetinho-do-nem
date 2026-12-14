@@ -89,6 +89,10 @@ function HorarioLoja() {
 export default function WhatsAppAuto() {
   const [cfg, setCfg] = useState(null);
   const [qr, setQr] = useState("");
+  // Sem outro celular para ler o QR: conecta pelo número com um código de 8 letras.
+  const [codigo, setCodigo] = useState("");
+  const [peloNumero, setPeloNumero] = useState(false);
+  const [numeroLoja, setNumeroLoja] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [avisos, setAvisos] = useState(null);
@@ -102,7 +106,11 @@ export default function WhatsAppAuto() {
     setAvisos((a) => a || r.avisos);
     setResposta((x) => x || r.resposta || null);
     setRespostas((x) => x || r.respostas || null);
-    if (r.conectado) setQr("");
+    if (r.conectado) {
+      setQr("");
+      setCodigo("");
+      setPeloNumero(false);
+    }
   }
   async function chamar(op, extra) {
     setBusy(true);
@@ -123,15 +131,16 @@ export default function WhatsAppAuto() {
     return () => clearInterval(espera.current);
   }, []);
 
-  // Enquanto o QR está na tela, confere a cada 3 s se o celular já leu (até 3 minutos).
+  // Enquanto o QR (ou o código) está na tela, confere a cada 3 s se o celular já conectou (até 3 minutos).
   useEffect(() => {
     clearInterval(espera.current);
-    if (!qr) return;
+    if (!qr && !codigo) return;
     const ate = Date.now() + 180000;
     espera.current = setInterval(async () => {
       if (Date.now() > ate) {
         clearInterval(espera.current);
         setQr("");
+        setCodigo("");
         setMsg("O código expirou. Toque em Conectar de novo.");
         return;
       }
@@ -143,7 +152,7 @@ export default function WhatsAppAuto() {
       }
     }, 3000);
     return () => clearInterval(espera.current);
-  }, [qr]);
+  }, [qr, codigo]);
 
   if (!cfg || (!cfg.servidor && !cfg.pelaIftech)) return null;
 
@@ -152,6 +161,16 @@ export default function WhatsAppAuto() {
     if (r && !r.conectado) {
       if (r.qr) setQr(r.qr);
       else setMsg("Não veio o código. Toque em Conectar de novo.");
+    }
+  }
+  async function pedirCodigo() {
+    const d = numeroLoja.replace(/\D/g, "");
+    if (d.length < 10) return setMsg("Digite o número do WhatsApp da loja com DDD.");
+    setMsg("");
+    const r = await chamar("codigo", { numero: d });
+    if (r?.codigo) {
+      setQr("");
+      setCodigo(r.codigo);
     }
   }
   async function desconectar() {
@@ -198,8 +217,30 @@ export default function WhatsAppAuto() {
             </ol>
             <button type="button" className="wa-link" disabled={busy} onClick={conectar}>Gerar outro código</button>
           </div>
+        ) : codigo ? (
+          <div className="wa-qr">
+            <p className="wa-codigo" aria-label="Código para conectar">{codigo}</p>
+            <ol>
+              <li>No celular da loja, abra o WhatsApp. Deve aparecer o aviso para <b>digitar o código</b>: toque nele.</li>
+              <li>Se não aparecer: ⋮ (ou Configurações) → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.</li>
+              <li>Digite o código acima. Pronto, aqui muda sozinho para conectado.</li>
+            </ol>
+            <button type="button" className="wa-link" disabled={busy} onClick={pedirCodigo}>Gerar outro código</button>
+          </div>
+        ) : peloNumero ? (
+          <div className="wa-numero">
+            <label>
+              Número do WhatsApp da loja (com DDD)
+              <input type="tel" inputMode="numeric" placeholder="81 99999-9999" value={numeroLoja} onChange={(e) => setNumeroLoja(e.target.value)} />
+            </label>
+            <button type="button" className="btn-verde" disabled={busy} onClick={pedirCodigo}>{busy ? "Gerando…" : "Receber código"}</button>
+            <button type="button" className="wa-link" disabled={busy} onClick={() => setPeloNumero(false)}>Voltar para o QR Code</button>
+          </div>
         ) : (
-          <button type="button" className="btn-verde" disabled={busy} onClick={conectar}>{busy ? "Abrindo…" : "Conectar WhatsApp"}</button>
+          <>
+            <button type="button" className="btn-verde" disabled={busy} onClick={conectar}>{busy ? "Abrindo…" : "Conectar WhatsApp"}</button>
+            <button type="button" className="wa-link" disabled={busy} onClick={() => setPeloNumero(true)}>Não tenho outro celular para ler o QR: conectar pelo número</button>
+          </>
         )}
 
         {(cfg.conectado || cfg.pelaIftech) && avisos && (
