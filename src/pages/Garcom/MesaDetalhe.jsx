@@ -24,8 +24,6 @@ import {
   gerarComandaHTML,
   gerarComprovanteHTML,
   imprimir,
-  jaImprimiu,
-  marcarComoImpresso,
 } from "../../utils/print";
 import { numeroDoPedido } from "../../utils/numeroPedido";
 import "../../styles/Garcom/MesaDetalhe.css";
@@ -775,14 +773,8 @@ if (pedidosDaMesa.length === 0) {
       return;
     }
 
-    const chave = `comanda-manual-${pedidoMesaId}-${totalItensMesa}`;
-    if (jaImprimiu(chave)) {
-      mostrarNotificacao("Essa comanda já foi impressa nesta sessão.");
-      return;
-    }
-
+    // Imprime quantas vezes a equipe quiser (papel rasgou, segunda via para a cozinha…).
     await imprimirComandaAgora(itensMesa, totalMesa);
-    marcarComoImpresso(chave);
   }
 
   const [comComprovante, setComComprovante] = useState(true);
