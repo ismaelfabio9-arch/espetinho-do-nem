@@ -600,7 +600,12 @@ function Pedidos() {
         <button type="button" className="pc2-fin" onClick={() => finalizar(pedido)}>Finalizar</button>
       </div>
       <div className="pc2-mais">
-        {pedido.tipo === "entrega" ? <button type="button" onClick={() => void imprimirEntrega(pedido)}>Imprimir</button> : <span />}
+        <span className="pc2-mais-esq">
+          {pedido.tipo === "entrega" && <button type="button" onClick={() => void imprimirEntrega(pedido)}>Imprimir</button>}
+          {pedido.tipo !== "mesa" && !pedido.pagamentoOnline && (
+            <Link to={`/novo?aba=${pedido.tipo === "entrega" ? "entrega" : "balcao"}&editar=${encodeURIComponent(pedido.id)}`}>✏️ Editar itens</Link>
+          )}
+        </span>
         {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.ids)}>Voltar um passo</button>}
       </div>
     </div>

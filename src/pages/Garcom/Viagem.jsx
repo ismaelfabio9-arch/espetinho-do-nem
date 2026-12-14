@@ -1,7 +1,8 @@
 import { L } from "../../loja";
 import { partesDoItem } from "../../utils/montagem";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { diferenca, totalDe } from "../../utils/itensMesa";
 import {
   collection,
   addDoc,
@@ -10,6 +11,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
 } from "../../firestore";
 import { registrar } from "../../utils/registro";
 import { textoDoItem } from "../../utils/montagem";
@@ -67,6 +69,30 @@ function Viagem({ modo = "balcao", topo = null }) {
   const [nomeClienteInput, setNomeClienteInput] = useState("");
   const [editandoNomeCliente, setEditandoNomeCliente] = useState(false);
   const nomeClienteAtual = nomeCliente;
+  // Editar um pedido de balcão ou entrega que já foi salvo (Pedidos → Editar): /novo?aba=balcao&editar=<id>.
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const editarId = params.get("editar") || "";
+  const [editandoPedido, setEditandoPedido] = useState(null); // { id, dados }
+  useEffect(() => {
+    if (!editarId) return undefined;
+    let vivo = true;
+    getDoc(doc(db, ...L(), "pedidos", editarId))
+      .then((s) => {
+        if (!vivo) return;
+        if (!s.exists()) return mostrarNotificacao("Esse pedido não está mais aberto.");
+        const d = s.data();
+        if (d.pagamentoOnline) return mostrarNotificacao("Pedido pago online pelo cliente: os itens não podem ser mudados aqui.");
+        setPedido(Object.fromEntries((d.itens || []).map((i) => [i.nome, { ...i, qtd: Number(i.qtd ?? i.quantidade ?? 1) }])));
+        setNomeCliente(d.tipo === "entrega" ? "" : d.cliente || "");
+        setEditandoPedido({ id: s.id, dados: d });
+      })
+      .catch(() => mostrarNotificacao("Não foi possível abrir o pedido. Confira a internet."));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editarId]);
 
   useEffect(() => {
     const cancelar = onSnapshot(collection(db, ...L(), "categorias"), (snapshot) => {
@@ -308,6 +334,7 @@ function Viagem({ modo = "balcao", topo = null }) {
     if (!p) return;
     const abriu = await imprimirViagem(p);
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
+    else if (p.voltar) navigate("/pedidos");
   }
 
   function abrirDadosEntrega() {
@@ -414,7 +441,61 @@ function Viagem({ modo = "balcao", topo = null }) {
     }
   }
 
-  const salvar = () => (ehEntrega ? abrirDadosEntrega() : salvarPedidoViagem());
+  const salvar = () => (editandoPedido ? salvarEdicao() : ehEntrega ? abrirDadosEntrega() : salvarPedidoViagem());
+
+  /** Salva a alteração do pedido e manda para a cozinha só o que mudou (acréscimo ou cancelamento). */
+  async function salvarEdicao() {
+    if (itensPedido.length === 0) {
+      mostrarNotificacao("O pedido precisa de pelo menos 1 item. Para cancelar o pedido, use a tela Pedidos.");
+      return;
+    }
+    if (salvandoViagemRef.current) return;
+    salvandoViagemRef.current = true;
+    setTimeout(() => { salvandoViagemRef.current = false; }, 2500);
+    const { id: pid, dados: d } = editandoPedido;
+    const dif = diferenca(d.itens || [], itensPedido);
+    const entrou = dif.filter((i) => i.qtd > 0);
+    const saiu = dif.filter((i) => i.qtd < 0).map((i) => ({ ...i, qtd: -i.qtd }));
+    const ehEnt = d.tipo === "entrega";
+    const nome = String(nomeCliente || "").trim();
+    const sub = Math.round(total * 100) / 100;
+    const novoTotal = ehEnt ? Math.round((sub + Number(d.taxaEntrega || 0)) * 100) / 100 : sub;
+    const patch = {
+      itens: itensPedido,
+      totalItens,
+      total: novoTotal,
+      ...(ehEnt ? { subtotal: sub } : { cliente: nome, titulo: nome ? `Pedido Viagem - ${nome}` : "Pedido Viagem" }),
+      editadoEm: new Date().toISOString(),
+    };
+    try {
+      await updateDoc(doc(db, ...L(), "pedidos", pid), patch);
+      const mudou = [...entrou.map((i) => `+ ${textoDoItem(i)}`), ...saiu.map((i) => `− ${textoDoItem(i)}`)];
+      registrar({ area: "pedidos", acao: "Alterou o pedido", texto: `${d.titulo || d.cliente || "Balcão"}: ${mudou.join(", ") || "sem mudança nos itens"}`, valor: novoTotal });
+      if (entrou.length) await baixarEstoque(entrou);
+      setPedido({});
+      setNomeCliente("");
+      setEditandoPedido(null);
+      mostrarNotificacao("Pedido alterado!");
+      if (mudou.length && configImpressora.habilitada && imprimirLigado) {
+        const cancelar = saiu.map((i) => `${i.qtd}x ${i.nome}`).join(", ");
+        const p = {
+          itens: entrou,
+          total: totalDe(entrou),
+          cliente: ehEnt ? d.cliente : nome,
+          numero: ehEnt ? d.numero : pid,
+          titulo: `${ehEnt ? "ENTREGA" : "PARA VIAGEM"} · ${entrou.length ? "ACRÉSCIMO" : "CANCELAMENTO"}`,
+          observacoes: cancelar ? `CANCELAR: ${cancelar}` : "Acrescentado neste pedido.",
+          voltar: true,
+        };
+        const impresso = configImpressora.autoImprimirPedido ? await imprimirViagem(p) : false;
+        if (!impresso) return setParaImprimir(p);
+      }
+      navigate("/pedidos");
+    } catch (e) {
+      console.error("Erro ao alterar pedido:", e);
+      mostrarNotificacao("Não foi possível salvar a alteração. Confira a internet e tente de novo.");
+    }
+  }
 
   async function salvarPedidoViagem(nomeInformado) {
     if (itensPedido.length === 0) {
@@ -573,10 +654,10 @@ function Viagem({ modo = "balcao", topo = null }) {
         <div className="modal-overlay">
           <div className="modal-card">
             <div className="modal-icon">🖨️</div>
-            <h2>{paraImprimir.titulo === "ENTREGA" ? "Entrega salva" : "Pedido viagem salvo"}</h2>
+            <h2>{paraImprimir.voltar ? "Pedido alterado" : paraImprimir.titulo === "ENTREGA" ? "Entrega salva" : "Pedido viagem salvo"}</h2>
             <p>{`Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}</p>
             <div className="modal-acoes">
-              <button type="button" className="modal-btn cancelar" onClick={() => setParaImprimir(null)}>
+              <button type="button" className="modal-btn cancelar" onClick={() => { const v = paraImprimir?.voltar; setParaImprimir(null); if (v) navigate("/pedidos"); }}>
                 Agora não
               </button>
               <button type="button" className="modal-btn confirmar" onClick={confirmarImpressaoCozinha} data-atalho="F1">
@@ -600,12 +681,13 @@ function Viagem({ modo = "balcao", topo = null }) {
 
           <div className="mesa-titulo-cliente">
             <h1>
-              {ehEntrega ? "Entrega" : "Viagem"}
-              {nomeCliente ? ` - ${nomeCliente}` : ""}
+              {editandoPedido ? "Editando " : ""}
+              {editandoPedido?.dados?.tipo === "entrega" || ehEntrega ? "Entrega" : "Viagem"}
+              {editandoPedido?.dados?.tipo === "entrega" ? ` - ${editandoPedido.dados.cliente || ""}` : nomeCliente ? ` - ${nomeCliente}` : ""}
             </h1>
 
           </div>
-          {!ehEntrega && (
+          {!ehEntrega && editandoPedido?.dados?.tipo !== "entrega" && (
             <input
               className="input-cliente-mesa viagem-nome"
               type="text"
@@ -626,11 +708,11 @@ function Viagem({ modo = "balcao", topo = null }) {
 
       <div className="acoes-mesa">
         <button className="btn-verde" onClick={salvar} data-atalho="F8">
-          {ehEntrega ? "Continuar para a entrega" : "Salvar pedido viagem"}
+          {editandoPedido ? "Salvar alteração" : ehEntrega ? "Continuar para a entrega" : "Salvar pedido viagem"}
         </button>
 
-        <button className="btn-cinza" onClick={limparPedido}>
-          Limpar pedido
+        <button className="btn-cinza" onClick={editandoPedido ? () => navigate("/pedidos") : limparPedido}>
+          {editandoPedido ? "Cancelar edição" : "Limpar pedido"}
         </button>
       </div>
 
