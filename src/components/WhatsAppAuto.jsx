@@ -15,6 +15,7 @@ const RESPOSTAS = [
   ["pagamento", "Formas de pagamento", "\"aceita Pix? cartão?\""],
   ["endereco", "Onde fica", "manda a localização da loja no mapa"],
   ["pedido", "Cadê meu pedido?", "situação do pedido + link para acompanhar"],
+  ["geral", "Qualquer outra mensagem", "\"oi\", \"boa noite\", áudio, foto: responde com o link do cardápio"],
 ];
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
