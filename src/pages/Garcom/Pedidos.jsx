@@ -26,7 +26,7 @@ import { imprimirPedidoEntrega } from "../../utils/print";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import useNomeLoja from "../../hooks/useNomeLoja";
-import { linkWhats, mostrarFone, numeroWhats, textoMotoboy, useMotoboy } from "../../utils/contato";
+import { mostrarFone, numeroWhats, propsWhatsEquipe, textoMotoboy, useAppWhats, useMotoboy } from "../../utils/contato";
 import FormasPagamento, { FORMAS, resolverPartes } from "../../components/FormasPagamento";
 import "../../components/QuerMais.css";
 
@@ -95,6 +95,7 @@ function Pedidos() {
   const configImpressora = useConfigImpressora();
   const nomeLoja = useNomeLoja();
   const motoboy = useMotoboy();
+  const appWhats = useAppWhats();
   const [pedidos, setPedidos] = useState([]);
   const [nomesMesas, setNomesMesas] = useState({});
   // Número curto do dia (1, 2, 3…) de cada pedido que já foi impresso, e o relógio para o "há X min".
@@ -425,9 +426,7 @@ function Pedidos() {
           {numeroWhats(pedido.telefone) && (
             <a
               className="whats-btn pedido-whats"
-              href={linkWhats(pedido.telefone, `Olá, ${String(pedido.cliente || "").split(" ")[0]}! Aqui é da ${nomeLoja || "loja"}, sobre o seu pedido${pedido.numero ? ` #${pedido.numero}` : ""}: `)}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...propsWhatsEquipe(pedido.telefone, `Olá, ${String(pedido.cliente || "").split(" ")[0]}! Aqui é da ${nomeLoja || "loja"}, sobre o seu pedido${pedido.numero ? ` #${pedido.numero}` : ""}: `, appWhats)}
             >
               WhatsApp do cliente
             </a>
@@ -435,9 +434,7 @@ function Pedidos() {
           {pedido.modo === "entrega" && motoboy && (
             <a
               className="whats-btn pedido-whats pedido-motoboy"
-              href={linkWhats(motoboy, textoMotoboy(pedido, nomeLoja))}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...propsWhatsEquipe(motoboy, textoMotoboy(pedido, nomeLoja), appWhats)}
             >
               🛵 Chamar motoboy
             </a>

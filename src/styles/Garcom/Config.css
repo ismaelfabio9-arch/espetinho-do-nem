@@ -187,3 +187,9 @@ body.dark .online-url { background: var(--card, #111); border-color: var(--borde
 body.dark .equipe-email { background: var(--card-2, #181818); border-color: var(--border, #2a2a2a); }
 .online-apelido-in input { background: transparent !important; box-shadow: none !important; border: 0 !important; width: auto !important; margin: 0 !important; border-radius: 0 !important; }
 .online-apelido-in span { align-self: stretch; display: flex; align-items: center; }
+
+/* WhatsApp da loja: qual app abre para falar com o cliente (normal ou Business) */
+.whats-app-opcoes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2, #f3f4f6); margin: 8px 0; }
+.whats-app-opcoes button { margin: 0; width: auto; min-height: 44px; padding: 8px 6px; border-radius: 10px; border: none; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 13.5px; line-height: 1.2; cursor: pointer; }
+.whats-app-opcoes button.ativo { background: #16a34a; color: #fff; }
+body.dark .whats-app-opcoes { background: var(--card-3, #222); }

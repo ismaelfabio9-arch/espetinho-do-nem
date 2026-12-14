@@ -2,6 +2,7 @@
 // mesas, balcão, ticket médio, os mais vendidos e como pagaram. Imprimir, mandar no WhatsApp e fechar.
 import { gerarResumoDiaHTML, imprimir } from "../utils/print";
 import { useConfigImpressora } from "../hooks/useConfigImpressora";
+import { propsWhatsEquipe, useAppWhats } from "../utils/contato";
 import "./ResumoDia.css";
 
 const R = (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -88,6 +89,7 @@ function textoResumo(r, loja) {
 // rotulo: o texto de cima ("Dia encerrado"; no Painel do Dono, "Fechamento"). nomeImpressao: nome no topo do cupom
 // (no Painel do Dono, a loja escolhida ou "Loja 1 + Loja 2").
 export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Dia encerrado", nomeImpressao = "", onImprimir = null }) {
+  const appWhats = useAppWhats();
   const configImpressora = useConfigImpressora();
   const maior = Math.max(1, ...r.produtos.map((p) => p.total));
   function imprimirResumo() {
@@ -224,7 +226,7 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
         )}
         <div className="rd-bt">
           <button type="button" onClick={imprimirResumo}>Imprimir</button>
-          <a className="w" href={`https://wa.me/?text=${encodeURIComponent(textoResumo(r, loja))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <a className="w" {...propsWhatsEquipe("", textoResumo(r, loja), appWhats)}>WhatsApp</a>
           <button type="button" className="v" onClick={onFechar}>OK, fechar</button>
         </div>
       </div>

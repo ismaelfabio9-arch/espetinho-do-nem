@@ -1,9 +1,10 @@
 // Configurações → WhatsApp da loja: o número que aparece para o cliente no cardápio online e no QR da mesa.
 import { useEffect, useState } from "react";
-import { mostrarFone, numeroWhats, salvarWhatsLoja, useWhatsLoja } from "../utils/contato";
+import { mostrarFone, numeroWhats, salvarAppWhats, salvarWhatsLoja, useAppWhats, useWhatsLoja } from "../utils/contato";
 
 export default function WhatsLojaConfig() {
   const numero = useWhatsLoja();
+  const app = useAppWhats();
   const [valor, setValor] = useState("");
   const [msg, setMsg] = useState("");
   useEffect(() => setValor(numero ? mostrarFone(numero) : ""), [numero]);
@@ -28,6 +29,27 @@ export default function WhatsLojaConfig() {
           <button type="button" className="btn-verde" onClick={salvar}>Salvar</button>
         </div>
         {msg && <strong>{msg}</strong>}
+        <p style={{ marginTop: 14 }}>
+          <b>Qual WhatsApp abre para falar com o cliente?</b> Se o celular da loja tem o WhatsApp normal e o Business, escolha aqui. Vale para "WhatsApp do cliente", "Chamar motoboy" e o resumo do dia.
+        </p>
+        <div className="whats-app-opcoes" role="radiogroup" aria-label="Qual WhatsApp usar">
+          {[["business", "WhatsApp Business"], ["normal", "WhatsApp normal"], ["", "O celular escolhe"]].map(([v, t]) => (
+            <button
+              type="button"
+              key={v || "auto"}
+              className={app === v ? "ativo" : ""}
+              aria-pressed={app === v}
+              onClick={() =>
+                salvarAppWhats(v)
+                  .then(() => setMsg(v ? `Pronto: vai abrir o ${t}.` : "Pronto: o celular escolhe."))
+                  .catch(() => setMsg("Não foi possível salvar. Confira a internet."))
+              }
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <p className="taxas-ajuda">Funciona no Android. No iPhone abre o WhatsApp que estiver como padrão.</p>
       </div>
     </div>
   );
