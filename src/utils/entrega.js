@@ -106,6 +106,7 @@ export function lerEntrega(cfg) {
     modoTaxa,
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja),
+    endereco: String(e.endereco || "").trim().slice(0, 200),
     faixas: lerFaixas(e.faixas),
     horarios: lerHorarios(e),
     carregado: !!cfg,
@@ -146,10 +147,18 @@ export function salvarEntrega(e) {
     modoTaxa,
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja) || null,
+    endereco: String(e.endereco || "").trim().slice(0, 200),
     faixas: lerFaixas(e.faixas),
     horarios: limparHorarios(e.horarios),
   };
   return setDoc(doc(db, ...L(), "configuracoes", "loja"), { entrega: dados }, { merge: true });
+}
+
+/** Link do mapa da loja para o cliente: pelo ponto marcado no GPS ou, sem ele, pelo endereço. */
+export function mapaDaLoja(entrega) {
+  if (entrega?.loja) return `https://www.google.com/maps/search/?api=1&query=${entrega.loja.lat},${entrega.loja.lng}`;
+  if (entrega?.endereco) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entrega.endereco)}`;
+  return null;
 }
 
 // Distância em km entre dois pontos {lat,lng} (fórmula de haversine).

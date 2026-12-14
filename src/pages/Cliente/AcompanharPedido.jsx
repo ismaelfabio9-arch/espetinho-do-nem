@@ -6,7 +6,7 @@ import { getLoja } from "../../loja";
 import { mesasApi } from "../../tenant";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { ClienteTopo, useTemaClaro } from "../../components/cliente/Cliente";
-import { useEntrega, moeda } from "../../utils/entrega";
+import { mapaDaLoja, useEntrega, moeda } from "../../utils/entrega";
 import "../../styles/Cliente/AcompanharPedido.css";
 
 const PASSOS = [
@@ -56,7 +56,7 @@ export default function AcompanharPedido({ pedidoId }) {
   const passos = PASSOS.map((p) => (p.passo === 3 ? { ...p, texto: retirada ? "Pronto para retirar" : "Pronto, saiu para entrega" } : p));
   const passoAtual = dado?.existe ? dado.passo : 0;
 
-  const mapaUrl = entrega.loja ? `https://www.google.com/maps?q=${entrega.loja.lat},${entrega.loja.lng}` : null;
+  const mapaUrl = mapaDaLoja(entrega);
 
   return (
     <div className="online cl-pagina acompanhar">

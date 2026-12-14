@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { cardapioOnlineUrl } from "../loja";
 import { useRecurso } from "../recursos";
 import { mesasApi } from "../tenant";
-import { moeda, pegarPosicao, salvarEntrega, useEntrega } from "../utils/entrega";
+import { mapaDaLoja, moeda, pegarPosicao, salvarEntrega, useEntrega } from "../utils/entrega";
 
 export default function CardapioOnlineConfig() {
   const ligadoNoPlano = useRecurso("pedido-online");
@@ -16,7 +16,6 @@ export default function CardapioOnlineConfig() {
   const [qr, setQr] = useState("");
   const url = cardapioOnlineUrl();
   const [geo, setGeo] = useState("");
-  const [manual, setManual] = useState("");
   // Apelido (link curto): iftechpe.com.br/<apelido>. Mostra e deixa o dono escolher/trocar.
   const [apelido, setApelido] = useState("");
   const [apelidoSalvo, setApelidoSalvo] = useState(null); // null = ainda carregando
@@ -69,6 +68,7 @@ export default function CardapioOnlineConfig() {
         modoTaxa: entrega.modoTaxa,
         taxa: entrega.taxa ? moeda(entrega.taxa) : "",
         loja: entrega.loja,
+        endereco: entrega.endereco || "",
         faixas: entrega.faixas.length
           ? entrega.faixas.map((f) => ({ ateKm: String(f.ateKm), valor: moeda(f.valor) }))
           : [{ ateKm: "", valor: "" }],
@@ -81,45 +81,21 @@ export default function CardapioOnlineConfig() {
   function pegarLocalLoja() {
     setGeo("Pegando a localização…");
     pegarPosicao({
-      semGps: () => setGeo("Este aparelho não tem GPS. Use a opção de colar as coordenadas do Google Maps abaixo."),
+      semGps: () => setGeo("Este aparelho não tem GPS. Escreva o endereço da loja acima (já aparece no mapa para o cliente)."),
       sucesso: (p) => {
         setForm((f) => ({ ...f, loja: { lat: p.coords.latitude, lng: p.coords.longitude } }));
-        setGeo("Localização da loja salva. Agora toque em Salvar.");
+        setGeo("Localização marcada. Agora toque em Salvar.");
       },
       erro: (err) => {
         const m =
           err && err.code === 1
-            ? "A localização está bloqueada para o app. Libere a localização nas permissões do aparelho/app e tente de novo — ou cole as coordenadas do Google Maps abaixo."
+            ? "A localização está bloqueada. Libere a localização para o navegador nas permissões do celular e toque de novo."
             : err && err.code === 3
-              ? "Demorou demais para achar o GPS. Tente de novo em local aberto, ou cole as coordenadas do Google Maps abaixo."
-              : "Não deu pra pegar o GPS. Tente de novo estando na loja, ou cole as coordenadas do Google Maps abaixo.";
+              ? "Demorou demais para achar o GPS. Ligue a localização do celular e tente de novo."
+              : "Não deu pra pegar o GPS. Ligue a localização do celular e tente de novo, estando na loja.";
         setGeo(m);
       },
     });
-  }
-  // Aceita "lat, lng" (ex.: -8.05, -34.88) ou um link do Google Maps que tenha as coordenadas (@lat,lng ou !3d!4d).
-  function parseCoord(texto) {
-    const s = String(texto || "").trim();
-    if (!s) return null;
-    let lat, lng;
-    const g = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-    const c = s.match(/(-?\d{1,3}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/);
-    if (g) {
-      lat = Number(g[1]);
-      lng = Number(g[2]);
-    } else if (c) {
-      lat = Number(c[1]);
-      lng = Number(c[2]);
-    } else return null;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
-    return { lat, lng };
-  }
-  function usarManual() {
-    const c = parseCoord(manual);
-    if (!c) return setGeo("Não achei as coordenadas. Cole os dois números do Google Maps, assim: -8.05, -34.88");
-    setForm((f) => ({ ...f, loja: c }));
-    setManual("");
-    setGeo("Localização da loja salva pelas coordenadas. Agora toque em Salvar.");
   }
   const mudaFaixa = (i, campo, v) => setForm((f) => ({ ...f, faixas: f.faixas.map((x, k) => (k === i ? { ...x, [campo]: v } : x)) }));
   const addFaixa = () => setForm((f) => ({ ...f, faixas: [...f.faixas, { ateKm: "", valor: "" }].slice(0, 8) }));
@@ -141,7 +117,7 @@ export default function CardapioOnlineConfig() {
   async function salvar() {
     if (form.modoTaxa === "km" && form.ligado) {
       if (!form.loja) {
-        setMsg("Toque em “Usar a localização da loja agora” antes de salvar (estando na loja).");
+        setMsg("Na entrega por distância, toque em “Marcar a localização da loja” (estando na loja) antes de salvar.");
         return setTimeout(() => setMsg(""), 3500);
       }
       const temFaixa = form.faixas.some((f) => Number(String(f.ateKm).replace(",", ".")) > 0 && Number(String(f.valor).replace(",", ".")) > 0);
@@ -189,6 +165,21 @@ export default function CardapioOnlineConfig() {
               <input type="checkbox" checked={form.ligado} onChange={(e) => setForm({ ...form, ligado: e.target.checked })} />
               Receber pedidos de casa agora
             </label>
+            <div className="loc-loja">
+              <b>Endereço da loja</b>
+              <input value={form.endereco || ""} maxLength={200} onChange={(e) => setForm({ ...form, endereco: e.target.value })} placeholder="Rua, número, bairro, cidade" aria-label="Endereço da loja" />
+              <button type="button" className="loc-btn" onClick={pegarLocalLoja}>
+                {form.loja ? "Atualizar a localização (estando na loja)" : "Marcar a localização da loja (estando na loja)"}
+              </button>
+              {form.loja && (
+                <p className="loc-ok">
+                  ✓ Localização marcada ·{" "}
+                  <a href={mapaDaLoja(form)} target="_blank" rel="noopener noreferrer">Ver no mapa</a>
+                </p>
+              )}
+              {geo && <p className="taxas-ajuda">{geo}</p>}
+              <p className="taxas-ajuda">Aparece no cardápio para o cliente, no botão “Como chegar”. Na entrega por distância, a taxa é calculada a partir da localização marcada.</p>
+            </div>
             <div className="online-opcoes" role="radiogroup" aria-label="Como cobrar a entrega">
               {[["fixa", "Taxa fixa"], ["km", "Por distância (km)"]].map(([v, t]) => (
                 <button type="button" key={v} className={form.modoTaxa === v ? "ativo" : ""} aria-pressed={form.modoTaxa === v} onClick={() => setForm({ ...form, modoTaxa: v })}>
@@ -198,20 +189,6 @@ export default function CardapioOnlineConfig() {
             </div>
             {form.modoTaxa === "km" ? (
               <>
-                <div className="taxas-linha">
-                  <button type="button" className={form.loja ? "online-abrir" : "btn-verde"} onClick={pegarLocalLoja} style={{ width: "100%" }}>
-                    {form.loja ? "Localização da loja salva ✓ (tocar pra atualizar)" : "Usar a localização da loja agora"}
-                  </button>
-                </div>
-                {geo && <p className="taxas-ajuda">{geo}</p>}
-                <div className="taxas-linha" style={{ alignItems: "flex-end", gap: 8 }}>
-                  <label style={{ flex: 1 }}>
-                    Ou cole as coordenadas do Google Maps
-                    <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Ex.: -8.05, -34.88" />
-                  </label>
-                  <button type="button" onClick={usarManual} style={{ padding: "0 14px" }}>Usar</button>
-                </div>
-                <p className="taxas-ajuda">No Google Maps, segure o dedo em cima da loja até cair o alfinete. Aparecem dois números (ex.: -8.05, -34.88) — toque pra copiar e cole aqui.</p>
                 <p className="taxas-ajuda">Faixas de entrega — o cliente paga a taxa da primeira faixa que alcançar a distância dele. Acima da última faixa, a loja fica fora da área (o cliente não consegue pedir entrega).</p>
                 {form.faixas.map((f, i) => (
                   <div className="taxas-linha" key={i} style={{ alignItems: "flex-end", gap: 8 }}>

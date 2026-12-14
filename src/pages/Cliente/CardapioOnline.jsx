@@ -16,7 +16,8 @@ import { useFotos } from "../../utils/fotos";
 import { abreEscolha, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas, totalNoPix } from "../../utils/taxas";
-import { moeda, pegarPosicao, useEntrega, distanciaKm, taxaPorDistancia, lojaNoHorario, proximaAbertura } from "../../utils/entrega";
+import MeuPedido, { guardarMeuPedido } from "../../components/cliente/MeuPedido";
+import { mapaDaLoja, moeda, pegarPosicao, useEntrega, distanciaKm, taxaPorDistancia, lojaNoHorario, proximaAbertura } from "../../utils/entrega";
 import "../../styles/Cliente/CardapioOnline.css";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
@@ -231,6 +232,7 @@ export default function CardapioOnline() {
         /* sem armazenamento */
       }
       setPagoPix(false);
+      guardarMeuPedido(r.pedidoId);
       setFeito({ ...r, modo, pagamento: form.pagamento });
       setCarrinho({});
       setEtapa("feito");
@@ -287,6 +289,7 @@ export default function CardapioOnline() {
   return (
     <div className="online cl-pagina">
       {etapa === "cardapio" ? (
+        <>
         <ClienteTopo
           nome={nomeLoja}
           linha={
@@ -302,8 +305,13 @@ export default function CardapioOnline() {
             aberta && temRetirada ? { texto: "Retirada grátis" } : null,
           ]}
           aviso={aberta ? avisoTaxas : null}
-          acoes={[whatsLoja && { icone: "💬", texto: "WhatsApp", sub: "falar com a loja", href: linkWhats(whatsLoja, `Olá! Vim pelo cardápio online da ${nomeLoja || "loja"}.`) }]}
+          acoes={[
+            whatsLoja && { icone: "💬", texto: "WhatsApp", sub: "falar com a loja", href: linkWhats(whatsLoja, `Olá! Vim pelo cardápio online da ${nomeLoja || "loja"}.`) },
+            mapaDaLoja(entrega) && { icone: "📍", texto: "Como chegar", sub: entrega.endereco || "ver no mapa", href: mapaDaLoja(entrega) },
+          ]}
         />
+        <MeuPedido />
+        </>
       ) : (
         <header className="online-topo cl-miolo" style={{ paddingTop: 16 }}>
           <span className="online-eyebrow">{nomeLoja || "Cardápio online"}</span>

@@ -141,3 +141,10 @@ body.dark .taxas-divisor {
   color: #e5e7eb;
   border-top-color: #374151;
 }
+/* Endereço e localização da loja (cardápio online) */
+.loc-loja { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border-radius: 12px; border: 1px solid var(--border, #d1d5db); }
+.loc-loja input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid var(--border, #d1d5db); background: transparent; color: inherit; font: inherit; }
+.loc-btn { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #16a34a; background: transparent; color: #16a34a; font-weight: 700; font: inherit; font-weight: 700; cursor: pointer; }
+body.dark .loc-btn { color: var(--green, #22c55e); border-color: var(--green, #22c55e); }
+.loc-ok { margin: 0; font-size: 14px; color: #16a34a; font-weight: 600; }
+.loc-ok a { color: inherit; }
