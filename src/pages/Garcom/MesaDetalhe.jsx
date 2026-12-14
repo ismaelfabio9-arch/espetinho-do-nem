@@ -58,6 +58,8 @@ function MesaDetalhe() {
   const alterouTimer = useRef(null);
   // Tirar algo já salvo na comanda pede o motivo (vai para o registro da dona).
   const salvandoRef = useRef(false);
+  // Comanda da mesa como estava antes de mexer (acrescentar, tirar, trocar): ao fechar, imprime só a diferença.
+  const antesDaAlteracao = useRef(null);
   const [salvandoPedido, setSalvandoPedido] = useState(false);
   const [pedirMotivo, setPedirMotivo] = useState(null); // { nome, preco, detalhes, fazer(motivo) }
   const [motivoOutro, setMotivoOutro] = useState("");
@@ -443,7 +445,7 @@ if (pedidosDaMesa.length === 0) {
       if (igual) igual.qtd = Number(igual.qtd || 0) + novo.qtd;
       else novos.push(novo);
     });
-    setAlterouPedidoMesa(true);
+    marcarAlteracao();
     await atualizarPedidoMesa(novos);
     registrar({ area: "pedidos", acao: "Alterou prato da comanda", mesa: id, antes: detalhesMontagem(itensMesa.find((i) => i.nome === editandoSalvo)?.montagem).join(", ") || editandoSalvo, depois: detalhesMontagem(prato.montagem).join(", ") || prato.nome, texto: prato.nomeBase || prato.nome });
     mostrarNotificacao("Prato alterado na comanda.");
@@ -600,7 +602,7 @@ if (pedidosDaMesa.length === 0) {
       novosItens.push({ ...base, qtd: 1 });
     }
 
-    setAlterouPedidoMesa(true);
+    marcarAlteracao();
     await atualizarPedidoMesa(novosItens);
     registrar({ area: "pedidos", acao: "Acrescentou na comanda", mesa: id, texto: `+${textoDoItem({ ...itemSelecionado, qtd: 1 })}`, valor: Number(itemSelecionado.preco || 0) });
   }
@@ -637,7 +639,7 @@ if (pedidosDaMesa.length === 0) {
     const tirar = doNome.find((item) => !donoDoItem(item)) || doNome[doNome.length - 1];
     if (tirar) tirar.qtd = Number(tirar.qtd || 0) - 1;
 
-    setAlterouPedidoMesa(true);
+    marcarAlteracao();
     await atualizarPedidoMesa(novosItens.filter((item) => Number(item.qtd || 0) > 0));
   }
 
@@ -737,10 +739,11 @@ if (pedidosDaMesa.length === 0) {
   }
 
   // destino: "cozinha" (comanda do pedido) ou "salao" (conta para o cliente), quando a loja tem duas impressoras.
-  async function imprimirComandaAgora(itensParaImprimir, totalParaImprimir, observacoes, destino = "cozinha") {
+  async function imprimirComandaAgora(itensParaImprimir, totalParaImprimir, observacoes, destino = "cozinha", titulo = "") {
     const html = gerarComandaHTML({
       numeroPedido: await numeroDoPedido(pedidoMesaId),
       mesa: id,
+      titulo,
       cliente: nomeCliente,
       itens: itensParaImprimir,
       total: totalParaImprimir,
@@ -751,19 +754,41 @@ if (pedidosDaMesa.length === 0) {
     return imprimir(html, configImpressora.larguraPapel, { destino });
   }
 
+  /** Comanda só com o que mudou na mesa: o que entrou e, se tiraram algo, o que cancelar. */
+  function imprimirAlteracao(p) {
+    const cancelar = (p.saiu || []).map((i) => `${i.qtd}x ${i.nome}`).join(", ");
+    return imprimirComandaAgora(p.itens, p.total, cancelar ? `CANCELAR: ${cancelar}` : "Acrescentado agora na mesa.", "cozinha", `MESA ${id} · ${p.itens.length ? "ACRÉSCIMO" : "CANCELAMENTO"}`);
+  }
+
   async function confirmarImpressaoCozinha() {
     const p = paraImprimir;
     setParaImprimir(null);
     if (!p) return;
-    const abriu = await imprimirComandaAgora(p.itens, p.total, p.alterado ? "PEDIDO ALTERADO: esta é a comanda completa da mesa." : "");
+    const abriu = p.alterado ? await imprimirAlteracao(p) : await imprimirComandaAgora(p.itens, p.total, "");
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
     else if (p.voltar) voltarAoPainel();
   }
 
+  function marcarAlteracao() {
+    if (!antesDaAlteracao.current) antesDaAlteracao.current = itensBrutosMesa.map((i) => ({ ...i }));
+    setAlterouPedidoMesa(true);
+  }
+
   function fecharPedidoMesa() {
     setMostrarPedidoMesa(false);
-    if (alterouPedidoMesa && configImpressora.habilitada && imprimirLigado && itensMesa.length > 0) {
-      setParaImprimir({ itens: itensMesa, total: totalMesa, alterado: true });
+    const antes = antesDaAlteracao.current;
+    antesDaAlteracao.current = null;
+    if (alterouPedidoMesa && configImpressora.habilitada && imprimirLigado) {
+      // Só o que mudou vai para a cozinha: o que entrou agora e, se tiraram algo, o que cancelar.
+      const ajuste = antes ? diferenca(antes, itensBrutosMesa) : [];
+      const entrou = ajuste.filter((i) => i.qtd > 0);
+      const saiu = ajuste.filter((i) => i.qtd < 0).map((i) => ({ ...i, qtd: -i.qtd }));
+      if (entrou.length || saiu.length) {
+        const p = { itens: entrou, total: totalDe(entrou), alterado: true, saiu };
+        // "Imprimir automaticamente" ligado: já manda; se o aparelho bloquear, pergunta.
+        if (configImpressora.autoImprimirPedido) imprimirAlteracao(p).then((ok) => !ok && setParaImprimir(p));
+        else setParaImprimir(p);
+      }
     }
     setAlterouPedidoMesa(false);
   }
@@ -1516,7 +1541,10 @@ if (pedidosDaMesa.length === 0) {
             <h2>{paraImprimir.alterado ? "Pedido alterado" : "Pedido salvo"}</h2>
             <p>
               {paraImprimir.alterado
-                ? "Imprimir a comanda completa da mesa para a cozinha?"
+                ? [
+                    paraImprimir.itens.length ? `Imprimir na cozinha só o que entrou: ${paraImprimir.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", ")}` : "",
+                    paraImprimir.saiu?.length ? `${paraImprimir.itens.length ? " e o que" : "Imprimir na cozinha o que"} saiu: ${paraImprimir.saiu.map((i) => `${i.qtd}x ${i.nome}`).join(", ")}` : "",
+                  ].join("") + "?"
                 : `Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}
             </p>
             <div className="modal-acoes">
