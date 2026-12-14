@@ -148,6 +148,9 @@ export default function WhatsAppAuto() {
   const [qr, setQr] = useState("");
   // Sem outro celular para ler o QR: conecta pelo número com um código de 8 letras.
   const [codigo, setCodigo] = useState("");
+  // Quando o código atual apareceu: o WhatsApp troca o código a cada ~45 s e o anterior deixa de valer.
+  const [codigoDesde, setCodigoDesde] = useState(0);
+  const [agora, setAgora] = useState(Date.now());
   const [peloNumero, setPeloNumero] = useState(false);
   const [numeroLoja, setNumeroLoja] = useState("");
   const [copiado, setCopiado] = useState("");
@@ -189,6 +192,28 @@ export default function WhatsAppAuto() {
     return () => clearInterval(espera.current);
   }, []);
 
+  async function conferir() {
+    const r = await mesasApi("_whatsapp", { op: "estado", ...(codigo ? { codigo: true } : {}) }).catch(() => null);
+    // O WhatsApp troca o código a cada ~45 s: mostra sempre o que vale agora e desde quando.
+    if (r?.codigo && !r.conectado)
+      setCodigo((c) => {
+        if (c !== r.codigo) setCodigoDesde(Date.now());
+        return r.codigo;
+      });
+    if (r?.conectado) {
+      clearInterval(espera.current);
+      aplicar(r);
+      setMsg("WhatsApp conectado! Os avisos já estão ligados.");
+    }
+  }
+
+  // Relógio do código (quanto tempo ele ainda vale).
+  useEffect(() => {
+    if (!codigo) return undefined;
+    const t = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [codigo]);
+
   // Enquanto o QR (ou o código) está na tela, confere a cada 3 s se o celular já conectou (até 3 minutos).
   useEffect(() => {
     clearInterval(espera.current);
@@ -202,20 +227,20 @@ export default function WhatsAppAuto() {
         setMsg("O código expirou. Toque em Conectar de novo.");
         return;
       }
-      const r = await mesasApi("_whatsapp", { op: "estado", ...(codigo ? { codigo: true } : {}) }).catch(() => null);
-      // O WhatsApp troca o código a cada ~20 s: mostra sempre o que vale agora.
-      if (r?.codigo && !r.conectado) setCodigo(r.codigo);
-      if (r?.conectado) {
-        clearInterval(espera.current);
-        aplicar(r);
-        setMsg("WhatsApp conectado! Os avisos já estão ligados.");
-      }
+      await conferir();
     }, 3000);
-    return () => clearInterval(espera.current);
+    // Voltou do WhatsApp para cá: confere na hora (o código pode ter trocado enquanto estava fora).
+    const voltou = () => document.visibilityState === "visible" && conferir();
+    document.addEventListener("visibilitychange", voltou);
+    return () => {
+      clearInterval(espera.current);
+      document.removeEventListener("visibilitychange", voltou);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qr, !!codigo]);
 
   if (!cfg || (!cfg.servidor && !cfg.pelaIftech)) return null;
+  const codigoResta = codigo ? Math.max(0, Math.round((codigoDesde + 42000 - agora) / 1000)) : 0;
 
   async function conectar() {
     const r = await chamar("conectar");
@@ -247,6 +272,7 @@ export default function WhatsAppAuto() {
     if (r?.codigo) {
       setQr("");
       setCodigo(r.codigo);
+      setCodigoDesde(Date.now());
     }
   }
   async function desconectar() {
@@ -295,13 +321,22 @@ export default function WhatsAppAuto() {
           </div>
         ) : codigo ? (
           <div className="wa-qr">
-            <p className="wa-codigo" aria-label="Código para conectar">{codigo}</p>
-            <button type="button" className="btn-verde" onClick={copiarCodigo}>{copiado === codigo ? "Código copiado" : "Copiar código"}</button>
             <ol>
-              <li>No celular da loja, abra o WhatsApp <b>do número que você digitou</b> (se o celular tem o WhatsApp normal e o Business, abra o do número da loja). Deve aparecer o aviso para <b>digitar o código</b>: toque nele.</li>
-              <li>Se não aparecer: ⋮ (ou Configurações) → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.</li>
-              <li>Digite o código acima. Ele muda sozinho a cada poucos segundos: use sempre o que está aparecendo agora. Depois de digitar, aqui muda sozinho para conectado.</li>
+              <li>
+                <b>Primeiro</b> abra o WhatsApp <b>do número que você digitou</b> (se o celular tem o WhatsApp normal e o Business, abra o do número da loja) e deixe na tela <b>Insira o código</b>: toque no aviso que chegou, ou ⋮ → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.
+              </li>
+              <li>Volte aqui, veja o código e digite lá <b>antes do tempo acabar</b>. Depois de digitar, aqui muda sozinho para conectado.</li>
             </ol>
+            {codigoResta >= 15 ? (
+              <>
+                <p className="wa-codigo" aria-label="Código para conectar">{codigo}</p>
+                <p className="wa-tempo">Vale por mais <b>{codigoResta} s</b></p>
+                <button type="button" className="btn-verde" onClick={copiarCodigo}>{copiado === codigo ? "Código copiado" : "Copiar código"}</button>
+              </>
+            ) : (
+              <p className="wa-tempo espera">Esse código vai trocar agora. Espere o próximo{codigoResta > 0 ? ` (${codigoResta} s)` : "…"} e digite o novo.</p>
+            )}
+            <p className="taxas-ajuda">O WhatsApp troca o código a cada 45 segundos e o anterior deixa de valer: se aparecer &quot;Não foi possível conectar&quot;, toque em OK e digite o código que está aqui agora.</p>
             <button type="button" className="wa-contorno" disabled={busy} onClick={pedirCodigo}>Gerar outro código</button>
           </div>
         ) : peloNumero ? (
