@@ -224,7 +224,7 @@ export default function WhatsAppAuto() {
             {respostas && !cfg.pelaIftech && (
               <>
                 <p className="taxas-ajuda">
-                  <b>Respostas automáticas.</b> Quando o cliente pergunta, o robô espera 20 segundos: se alguém da loja responder antes, ele não manda nada. Assim a equipe atende uns e o robô atende outros, sem responder em dobro.
+                  <b>Respostas automáticas.</b> Quando o cliente pergunta, o robô responde na hora. Se alguém da loja falou com esse cliente nos últimos 20 minutos, o robô fica quieto e deixa a equipe atender. Assim a equipe atende uns e o robô atende outros, sem responder em dobro.
                 </p>
                 {RESPOSTAS.map(([id, nome, quando]) => (
                   <div key={id} className="wa-aviso">
