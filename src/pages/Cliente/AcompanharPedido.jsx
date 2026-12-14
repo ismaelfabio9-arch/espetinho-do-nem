@@ -83,6 +83,13 @@ export default function AcompanharPedido({ pedidoId }) {
                   🛵 <strong>{dado.ifood.texto}</strong>
                   {dado.ifood.entregador ? ` · ${dado.ifood.entregador}` : ""}
                 </p>
+                {dado.ifood.codigoEntrega && (
+                  <p className="acomp-ifood-codigo">
+                    Código de entrega: <strong>{dado.ifood.codigoEntrega}</strong>
+                    <br />
+                    <small>Fale este código para o entregador quando ele chegar.</small>
+                  </p>
+                )}
                 {/^https:\/\//.test(dado.ifood.rastreio || "") && (
                   <a className="online-btn acomp-ifood-link" href={dado.ifood.rastreio} target="_blank" rel="noopener noreferrer">
                     Acompanhar o entregador

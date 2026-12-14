@@ -459,7 +459,7 @@ function Pedidos() {
           )}
           {pedido.modo === "entrega" && temIfood && (() => {
             const f = pedido.ifood && typeof pedido.ifood === "object" ? pedido.ifood : {};
-            const ativo = f.orderId && !["cancelada", "entregue"].includes(f.situacao);
+            const ativo = f.orderId && !["cancelada", "entregue", "falhou"].includes(f.situacao);
             const ocupado = ifoodOcupado === pedido.id;
             const msg = ifoodMsg[pedido.id] || (!ativo && f.erro) || "";
             return (
@@ -472,6 +472,7 @@ function Pedidos() {
                     {f.minMin && f.maxMin && ativo ? ` · ${f.minMin}-${f.maxMin} min` : ""}
                   </p>
                 )}
+                {ativo && f.codigoEntrega && <p className="pedido-ifood-status">Código de entrega: <strong>{f.codigoEntrega}</strong></p>}
                 {msg && <p className="pedido-ifood-erro">{msg}</p>}
                 <div className="pedido-ifood-acoes">
                   {!ativo && f.situacao !== "entregue" && (
@@ -482,7 +483,7 @@ function Pedidos() {
                   {ativo && f.rastreio && /^https:\/\//.test(f.rastreio) && (
                     <a className="pedido-ifood-link" href={f.rastreio} target="_blank" rel="noopener noreferrer">Ver no mapa</a>
                   )}
-                  {ativo && (
+                  {ativo && f.situacao !== "cancelando" && (
                     <button type="button" className="pedido-ifood-cancelar" disabled={ocupado} onClick={() => void ifoodOp(pedido, "cancelar")}>
                       Cancelar entregador
                     </button>
