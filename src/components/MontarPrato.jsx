@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cobraEscolhas, ehEscolhaDeTamanho, escolhaPadrao, escolhidas, grupoCortado, limparEscolha, maxDoGrupo, maxNaEscolha, nomeMontado, precoMontado, precoOpcao, sortear, tipoDe, tipoInfo } from "../utils/montagem";
 import "./MontarPrato.css";
 import { lerPeso, textoKg } from "./PesarItem";
+import { MAX_OPCOES, lembrarOpcao, limparOpcaoNova, opcaoIgual } from "../utils/lembrarOpcao";
 
 const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
 
@@ -58,7 +59,30 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   const alternar = (lista, valor) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor]);
   // Self-service dentro do tamanho ("No quilo"): o preço é o do quilo × o peso da balança (+ os adicionais).
   // O cliente (cardápio do QR ou de casa) não vê essa opção: quem pesa é a equipe.
-  const opcoesVisiveis = (g) => (claro ? (g.opcoes || []).filter((op) => !(g.kg || []).includes(op)) : g.opcoes || []);
+  // Sabor novo digitado pelo garçom (bolo de pote de maracujá): entra na lista e fica guardado no produto.
+  const [novas, setNovas] = useState({});
+  const [novoGrupo, setNovoGrupo] = useState(null);
+  const [novoTxt, setNovoTxt] = useState("");
+  const todasOpcoes = (g) => [...(g.opcoes || []), ...(novas[g.nome] || []).filter((o) => !(g.opcoes || []).includes(o))];
+  const opcoesVisiveis = (g) => (claro ? (g.opcoes || []).filter((op) => !(g.kg || []).includes(op)) : todasOpcoes(g));
+  // Só em grupo de sabor/recheio (não no "Ponto da carne" nem no tamanho).
+  const aprende = (g) =>
+    permitirOutros && !claro && !g.meio && !g.maxDe && !ehEscolhaDeTamanho(g) && !(g.kg || []).length && !!produto.id &&
+    (["sabor", "recheio"].includes(tipoDe(produto)) || /sabor|recheio|fruta|cobertura/i.test(g.nome || ""));
+  function porNova(g) {
+    const nome = limparOpcaoNova(novoTxt);
+    setNovoTxt("");
+    setNovoGrupo(null);
+    if (!nome) return;
+    const ja = opcaoIgual(todasOpcoes(g), nome);
+    if (!ja) {
+      if (todasOpcoes(g).length >= MAX_OPCOES) return;
+      setNovas((n) => ({ ...n, [g.nome]: [...(n[g.nome] || []), nome] }));
+      void lembrarOpcao(produto.id, g.nome, nome);
+    }
+    const op = ja || nome;
+    if (!escolhidas(escolha.escolhas[g.nome]).includes(op)) escolher(g, op);
+  }
   const [pesoTxt, setPesoTxt] = useState(() => (inicial?.pesoKg ? String(inicial.pesoKg).replace(".", ",") : ""));
   const grupoKg = (m.escolhas || []).find((g) => (g.kg || []).length && escolhidas(escolha.escolhas[g.nome]).some((op) => g.kg.includes(op)));
   const opKg = grupoKg ? escolhidas(escolha.escolhas[grupoKg.nome]).find((op) => grupoKg.kg.includes(op)) : null;
@@ -170,7 +194,20 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
               </button>
             );
           })}
+          {aprende(g) && novoGrupo !== g.nome && (
+            <button type="button" className="montar-op montar-outro" onClick={() => { setNovoGrupo(g.nome); setNovoTxt(""); }}>
+              + Outro {String(g.nome).toLowerCase()}
+            </button>
+          )}
         </div>
+        {aprende(g) && novoGrupo === g.nome && (
+          <form className="montar-outro-linha" onSubmit={(e) => { e.preventDefault(); porNova(g); }}>
+            <input autoFocus placeholder="Ex.: Maracujá" value={novoTxt} onChange={(e) => setNovoTxt(e.target.value)} maxLength={40} aria-label={`Novo ${String(g.nome).toLowerCase()}`} />
+            <button type="submit" className="montar-op escolhida" disabled={!novoTxt.trim()}>Pôr</button>
+            <button type="button" className="montar-op" onClick={() => setNovoGrupo(null)}>Cancelar</button>
+          </form>
+        )}
+        {aprende(g) && novoGrupo === g.nome && <small className="montar-dica">Fica salvo: da próxima vez já aparece na lista.</small>}
       </section>
     );
   };

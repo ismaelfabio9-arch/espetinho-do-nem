@@ -104,7 +104,7 @@ export function opcoesParaSalvar(tipo, ed) {
       const kg = i === ic ? [...new Set(g.opcoes.filter((o) => o.kg && limpa(o.nome)).map((o) => limpa(o.nome)))] : [];
       return {
         nome: limpa(g.nome),
-        opcoes: opcoes.slice(0, g.maxDe ? 20 : 12),
+        opcoes: opcoes.slice(0, g.maxDe ? 20 : 30),
         ...(kg.length ? { kg } : {}),
         ...(Object.keys(precos).length ? { precos } : {}),
         ...(max > 1 ? { max } : {}),
