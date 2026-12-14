@@ -298,7 +298,7 @@ export default function WhatsAppAuto() {
             <p className="wa-codigo" aria-label="Código para conectar">{codigo}</p>
             <button type="button" className="btn-verde" onClick={copiarCodigo}>{copiado === codigo ? "Código copiado" : "Copiar código"}</button>
             <ol>
-              <li>No celular da loja, abra o WhatsApp. Deve aparecer o aviso para <b>digitar o código</b>: toque nele.</li>
+              <li>No celular da loja, abra o WhatsApp <b>do número que você digitou</b> (se o celular tem o WhatsApp normal e o Business, abra o do número da loja). Deve aparecer o aviso para <b>digitar o código</b>: toque nele.</li>
               <li>Se não aparecer: ⋮ (ou Configurações) → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.</li>
               <li>Digite o código acima. Ele muda sozinho a cada poucos segundos: use sempre o que está aparecendo agora. Depois de digitar, aqui muda sozinho para conectado.</li>
             </ol>
