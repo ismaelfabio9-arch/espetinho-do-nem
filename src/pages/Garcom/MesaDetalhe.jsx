@@ -14,6 +14,7 @@ import {
   doc,
   setDoc,
   getDoc,
+  writeBatch,
 } from "../../firestore";
 import { auth, db } from "../../firebase";
 import { ordenarGruposPorCategoria, trocarOrdemCategorias } from "../../utils/categorias";
@@ -83,6 +84,8 @@ function MesaDetalhe() {
   // Partes da conta já pagas (mesas/<n>.pagamentos) e a janela da conta parcial.
   const [pagamentosMesa, setPagamentosMesa] = useState([]);
   const [contaParcial, setContaParcial] = useState(false);
+  // Trocar de mesa (lançou na mesa errada): { numero, erro, indo, ocupada }.
+  const [trocarMesa, setTrocarMesa] = useState(null);
   const [nomeClienteInput, setNomeClienteInput] = useState("");
   const [editandoNomeCliente, setEditandoNomeCliente] = useState(false);
   const [notificacao, setNotificacao] = useState("");
@@ -735,6 +738,45 @@ if (pedidosDaMesa.length === 0) {
     } finally {
       salvandoRef.current = false;
       setSalvandoPedido(false);
+    }
+  }
+
+  /**
+   * Passa a comanda inteira desta mesa para outra (lançou na mesa errada): os pedidos, o nome do cliente e
+   * o que já foi pago. Se a outra mesa já tem pedido aberto, pergunta antes e junta as duas.
+   */
+  async function trocarDeMesa(juntar = false) {
+    const novo = Number(String(trocarMesa?.numero || "").trim());
+    if (!Number.isInteger(novo) || novo < 1 || novo > 999) return setTrocarMesa({ ...trocarMesa, erro: "Digite o número da mesa certa." });
+    if (novo === Number(id)) return setTrocarMesa({ ...trocarMesa, erro: "Essa já é a mesa atual." });
+    setTrocarMesa({ ...trocarMesa, indo: true, erro: "" });
+    try {
+      const pedidosRef = collection(db, ...L(), "pedidos");
+      const [deste, doOutro] = await Promise.all([
+        getDocs(query(pedidosRef, where("tipo", "==", "mesa"), where("mesa", "==", Number(id)))),
+        getDocs(query(pedidosRef, where("tipo", "==", "mesa"), where("mesa", "==", novo))),
+      ]);
+      if (!doOutro.empty && !juntar) return setTrocarMesa({ numero: String(novo), ocupada: novo, indo: false, erro: "" });
+      const [snapA, snapB] = await Promise.all([getDoc(doc(db, ...L(), "mesas", String(id))), getDoc(doc(db, ...L(), "mesas", String(novo)))]);
+      const a = snapA.exists() ? snapA.data() : {};
+      const b = snapB.exists() ? snapB.data() : {};
+      const pagA = Array.isArray(a.pagamentos) ? a.pagamentos : [];
+      const pagB = Array.isArray(b.pagamentos) ? b.pagamentos : [];
+      const lote = writeBatch(db);
+      deste.docs.forEach((d) => lote.update(d.ref, { mesa: novo, titulo: `Mesa ${novo}` }));
+      lote.set(
+        doc(db, ...L(), "mesas", String(novo)),
+        { numero: novo, ...(pagA.length ? { pagamentos: [...pagB, ...pagA] } : {}), ...(!b.cliente && a.cliente ? { cliente: a.cliente } : {}) },
+        { merge: true }
+      );
+      lote.set(doc(db, ...L(), "mesas", String(id)), { cliente: "", pagamentos: [] }, { merge: true });
+      await lote.commit();
+      registrar({ area: "pedidos", acao: doOutro.empty ? "Trocou de mesa" : "Juntou mesas", mesa: id, texto: `Mesa ${id} → Mesa ${novo}`, valor: totalGeralMesa });
+      setTrocarMesa(null);
+      navigate(`/mesa/${novo}`, { replace: true });
+    } catch (erro) {
+      console.error("Erro ao trocar de mesa:", erro);
+      setTrocarMesa((t) => (t ? { ...t, indo: false, erro: "Não deu para trocar agora. Tente de novo." } : t));
     }
   }
 
@@ -1594,6 +1636,51 @@ if (pedidosDaMesa.length === 0) {
         <button className="btn-imprimir-comanda" onClick={imprimirComandaManual} data-atalho="F1">
           Imprimir comanda
         </button>
+      )}
+
+      {totalItensMesa > 0 && (
+        <button type="button" className="btn-imprimir-comanda" onClick={() => setTrocarMesa({ numero: "", erro: "", indo: false, ocupada: null })}>
+          Trocar de mesa
+        </button>
+      )}
+
+      {trocarMesa && (
+        <div className="modal-overlay">
+          <div className="modal-card">
+            <div className="modal-icon">🔁</div>
+            {trocarMesa.ocupada ? (
+              <>
+                <h2>Mesa {trocarMesa.ocupada} já está aberta</h2>
+                <p>Juntar a comanda da Mesa {id} com a da Mesa {trocarMesa.ocupada}? Tudo fica na Mesa {trocarMesa.ocupada}.</p>
+              </>
+            ) : (
+              <>
+                <h2>Trocar de mesa</h2>
+                <p>Lançou na mesa errada? Tudo o que está na Mesa {id} (pedidos, nome e o que já foi pago) passa para a mesa certa.</p>
+                <input
+                  className="input-cliente-mesa"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  placeholder="Número da mesa certa"
+                  value={trocarMesa.numero}
+                  onChange={(e) => setTrocarMesa({ ...trocarMesa, numero: e.target.value, erro: "" })}
+                  onKeyDown={(e) => e.key === "Enter" && !trocarMesa.indo && trocarDeMesa()}
+                  autoFocus
+                />
+              </>
+            )}
+            {trocarMesa.erro && <p style={{ color: "#b91c1c", fontWeight: 700 }}>{trocarMesa.erro}</p>}
+            <div className="modal-acoes">
+              <button type="button" className="modal-btn cancelar" onClick={() => setTrocarMesa(null)} disabled={trocarMesa.indo}>
+                Cancelar
+              </button>
+              <button type="button" className="modal-btn confirmar" onClick={() => trocarDeMesa(!!trocarMesa.ocupada)} disabled={trocarMesa.indo}>
+                {trocarMesa.indo ? "Trocando…" : trocarMesa.ocupada ? "Juntar" : "Trocar"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {contaParcial && (
