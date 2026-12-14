@@ -135,7 +135,7 @@ export default function WhatsAppAuto() {
   useEffect(() => {
     clearInterval(espera.current);
     if (!qr && !codigo) return;
-    const ate = Date.now() + 180000;
+    const ate = Date.now() + 300000;
     espera.current = setInterval(async () => {
       if (Date.now() > ate) {
         clearInterval(espera.current);
@@ -144,7 +144,9 @@ export default function WhatsAppAuto() {
         setMsg("O código expirou. Toque em Conectar de novo.");
         return;
       }
-      const r = await mesasApi("_whatsapp", { op: "estado" }).catch(() => null);
+      const r = await mesasApi("_whatsapp", { op: "estado", ...(codigo ? { codigo: true } : {}) }).catch(() => null);
+      // O WhatsApp troca o código a cada ~20 s: mostra sempre o que vale agora.
+      if (r?.codigo && !r.conectado) setCodigo(r.codigo);
       if (r?.conectado) {
         clearInterval(espera.current);
         aplicar(r);
@@ -152,7 +154,8 @@ export default function WhatsAppAuto() {
       }
     }, 3000);
     return () => clearInterval(espera.current);
-  }, [qr, codigo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qr, !!codigo]);
 
   if (!cfg || (!cfg.servidor && !cfg.pelaIftech)) return null;
 
@@ -223,7 +226,7 @@ export default function WhatsAppAuto() {
             <ol>
               <li>No celular da loja, abra o WhatsApp. Deve aparecer o aviso para <b>digitar o código</b>: toque nele.</li>
               <li>Se não aparecer: ⋮ (ou Configurações) → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.</li>
-              <li>Digite o código acima. Pronto, aqui muda sozinho para conectado.</li>
+              <li>Digite o código acima. Ele muda sozinho a cada poucos segundos: use sempre o que está aparecendo agora. Depois de digitar, aqui muda sozinho para conectado.</li>
             </ol>
             <button type="button" className="wa-contorno" disabled={busy} onClick={pedirCodigo}>Gerar outro código</button>
           </div>
