@@ -93,6 +93,7 @@ export default function WhatsAppAuto() {
   const [codigo, setCodigo] = useState("");
   const [peloNumero, setPeloNumero] = useState(false);
   const [numeroLoja, setNumeroLoja] = useState("");
+  const [copiado, setCopiado] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [avisos, setAvisos] = useState(null);
@@ -166,6 +167,21 @@ export default function WhatsAppAuto() {
       else setMsg("Não veio o código. Toque em Conectar de novo.");
     }
   }
+  async function copiarCodigo() {
+    const texto = codigo.replace("-", "");
+    try {
+      await navigator.clipboard.writeText(texto);
+    } catch {
+      // Navegador sem acesso à área de transferência: seleciona para copiar na mão.
+      const el = document.createElement("textarea");
+      el.value = texto;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      el.remove();
+    }
+    setCopiado(codigo);
+  }
   async function pedirCodigo() {
     const d = numeroLoja.replace(/\D/g, "");
     if (d.length < 10) return setMsg("Digite o número do WhatsApp da loja com DDD.");
@@ -223,6 +239,7 @@ export default function WhatsAppAuto() {
         ) : codigo ? (
           <div className="wa-qr">
             <p className="wa-codigo" aria-label="Código para conectar">{codigo}</p>
+            <button type="button" className="btn-verde" onClick={copiarCodigo}>{copiado === codigo ? "Código copiado" : "Copiar código"}</button>
             <ol>
               <li>No celular da loja, abra o WhatsApp. Deve aparecer o aviso para <b>digitar o código</b>: toque nele.</li>
               <li>Se não aparecer: ⋮ (ou Configurações) → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.</li>
