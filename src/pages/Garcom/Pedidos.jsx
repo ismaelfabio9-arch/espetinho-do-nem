@@ -474,6 +474,14 @@ function Pedidos() {
             const msg = ifoodMsg[pedido.id] || (!ativo && f.erro) || "";
             return (
               <div className="pedido-ifood">
+                {!f.orderId && pedido.entregaPor === "loja" && (
+                  <p className="pedido-ifood-status">Entrega da loja: o iFood não tinha entregador para este endereço na hora do pedido.</p>
+                )}
+                {!f.orderId && pedido.entregaPor === "ifood" && (
+                  <p className="pedido-ifood-status">
+                    <strong>Entrega pelo iFood:</strong> o cliente pagou R$ {formatarMoeda(pedido.taxaEntrega)} de entrega.
+                  </p>
+                )}
                 {f.orderId && (
                   <p className="pedido-ifood-status">
                     <strong>iFood:</strong> {f.texto || "Entregador chamado"}

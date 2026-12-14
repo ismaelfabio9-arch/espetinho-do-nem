@@ -79,6 +79,9 @@ export default function CardapioOnline() {
   const [local, setLocal] = useState(null);
   const [geoMsg, setGeoMsg] = useState("");
   const [pegandoLocal, setPegandoLocal] = useState(false);
+  // iFood Entrega: cotação do iFood para o ponto do cliente (o servidor cota de novo no envio).
+  const [cotIfood, setCotIfood] = useState(null); // null | { carregando } | { ifood, taxa, minMin, maxMin, chave }
+  const [recotar, setRecotar] = useState(0);
   // iFood Entrega: busca rua, bairro e cidade pelo CEP (ViaCEP), sem apagar o que o cliente já escreveu.
   const [cepMsg, setCepMsg] = useState("");
   async function buscarCep(valor) {
@@ -158,8 +161,12 @@ export default function CardapioOnline() {
   const distancia = ehKm && entrega.loja && local ? distanciaKm(entrega.loja, local) : null;
   const taxaKm = distancia === null ? null : taxaPorDistancia(entrega.faixas, distancia);
   const precisaLocal = modo === "entrega" && (ehKm || ehIfood) && !local; // ainda não compartilhou a localização
-  const foraDeArea = modo === "entrega" && ehKm && distancia !== null && taxaKm === null; // além da última faixa
-  const taxaEntrega = modo !== "entrega" ? 0 : ehKm ? (taxaKm ?? 0) : entrega.taxa;
+  // Entrega pelo iFood: taxa da cotação e pagamento só Pix online. Sem iFood para o endereço, entrega da loja.
+  const chaveCot = ehIfood && modo === "entrega" && local ? `${local.lat},${local.lng},${recotar}` : "";
+  const cotando = !!chaveCot && (!cotIfood || cotIfood.chave !== chaveCot || cotIfood.carregando);
+  const peloIfood = !!chaveCot && !cotando && cotIfood?.ifood === true;
+  const foraDeArea = modo === "entrega" && ehKm && !peloIfood && !cotando && distancia !== null && taxaKm === null; // além da última faixa
+  const taxaEntrega = modo !== "entrega" ? 0 : peloIfood ? cotIfood.taxa : ehKm ? (taxaKm ?? 0) : entrega.taxa;
   const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
   // Pix pelo QR Code: quando a loja repassa a taxa, o cliente paga o total mais a taxa do Pix.
   const ehPix = form.pagamento === "Pix";
@@ -171,7 +178,25 @@ export default function CardapioOnline() {
     avisoCartao || avisoPix
       ? `${avisoCartao ? "No cartão tem o acréscimo da taxa da maquininha. " : ""}${avisoPix ? "No Pix tem o acréscimo da taxa do Pix. " : ""}Dinheiro sem acréscimo.`.trim()
       : null;
-  const bloqueiaEnvio = precisaLocal || foraDeArea;
+  const bloqueiaEnvio = precisaLocal || foraDeArea || cotando;
+  const pagamentos = peloIfood ? ["Pix"] : modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS;
+
+  useEffect(() => {
+    if (!chaveCot) return;
+    let vivo = true;
+    setCotIfood({ carregando: true, chave: chaveCot });
+    mesasApi("ifood-cotar", { loja: getLoja(), lat: local.lat, lng: local.lng }, false)
+      .then((r) => vivo && setCotIfood({ ifood: r?.ifood === true, taxa: Number(r?.taxa) || 0, minMin: r?.minMin ?? null, maxMin: r?.maxMin ?? null, chave: chaveCot }))
+      .catch(() => vivo && setCotIfood({ ifood: false, chave: chaveCot }));
+    return () => {
+      vivo = false;
+    };
+  }, [chaveCot]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Entrega pelo iFood é só com Pix: já deixa o Pix escolhido.
+  useEffect(() => {
+    if (peloIfood && form.pagamento !== "Pix") setForm((f) => ({ ...f, pagamento: "Pix", troco: "" }));
+  }, [peloIfood, form.pagamento]);
   const porProduto = useMemo(() => {
     const m = {};
     linhas.forEach((l) => (m[l.produtoId] = (m[l.produtoId] || 0) + l.quantidade));
@@ -270,6 +295,7 @@ export default function CardapioOnline() {
       setEtapa("feito");
     } catch (e) {
       setErro({ texto: e.message || "Não foi possível enviar o pedido. Tente de novo.", campo: e.field || "" });
+      if (ehIfood && e.field === "pagamento") setRecotar((n) => n + 1); // a entrega pode ter mudado (iFood/loja)
     }
     setEnviando(false);
   }
@@ -333,7 +359,7 @@ export default function CardapioOnline() {
           }
           selos={[
             aberta ? { texto: "Aberto para pedidos", tom: "verde" } : { texto: fechadoPorHorario ? "Fechado agora" : "Pedidos pausados", tom: "laranja" },
-            aberta ? { texto: `Entrega R$ ${moeda(entrega.taxa)}` } : null,
+            aberta ? { texto: ehIfood ? "Entrega calculada pelo endereço" : `Entrega R$ ${moeda(entrega.taxa)}` } : null,
             aberta && temRetirada ? { texto: "Retirada grátis" } : null,
           ]}
           aviso={aberta ? avisoTaxas : null}
@@ -441,7 +467,7 @@ export default function CardapioOnline() {
 
           {temRetirada && (
             <div className="online-opcoes" role="radiogroup" aria-label="Entrega ou retirada">
-              {[["entrega", ehKm ? "Entrega (calcular pela distância)" : `Entrega (R$ ${moeda(entrega.taxa)})`], ["retirada", "Retirar no balcão"]].map(([v, t]) => (
+              {[["entrega", ehIfood ? "Entrega (calcular pelo endereço)" : ehKm ? "Entrega (calcular pela distância)" : `Entrega (R$ ${moeda(entrega.taxa)})`], ["retirada", "Retirar no balcão"]].map(([v, t]) => (
                 <button type="button" key={v} className={modo === v ? "ativo" : ""} aria-pressed={modo === v} onClick={() => setForm({ ...form, modo: v, pagamento: v === "entrega" && form.pagamento === "Cartão" ? "" : form.pagamento })}>
                   {t}
                 </button>
@@ -511,7 +537,17 @@ export default function CardapioOnline() {
                     {pegandoLocal ? "Pegando sua localização…" : local ? "Localização confirmada ✓ (tocar pra refazer)" : ehKm ? "Usar minha localização para calcular a entrega" : "Usar minha localização (para o entregador achar você)"}
                   </button>
                   {geoMsg && <p className="online-geo-msg">{geoMsg}</p>}
-                  {local && !foraDeArea && distancia !== null && (
+                  {ehIfood && local && cotando && <p className="online-geo-msg">Calculando a entrega…</p>}
+                  {peloIfood && (
+                    <p className="online-geo-ok">
+                      Entrega pelo iFood · R$ {moeda(taxaEntrega)}
+                      {cotIfood.minMin && cotIfood.maxMin ? ` · entregador em ${cotIfood.minMin}-${cotIfood.maxMin} min depois de pronto` : ""}. Pagamento só por Pix, aqui no cardápio.
+                    </p>
+                  )}
+                  {ehIfood && local && !cotando && !peloIfood && !foraDeArea && (
+                    <p className="online-geo-ok">Entrega feita pela própria loja · R$ {moeda(taxaEntrega)}</p>
+                  )}
+                  {!ehIfood && local && !foraDeArea && distancia !== null && (
                     <p className="online-geo-ok">Cerca de {moeda(distancia)} km · entrega R$ {moeda(taxaEntrega)}</p>
                   )}
                   {foraDeArea && (
@@ -522,10 +558,10 @@ export default function CardapioOnline() {
               )}
             </>
           )}
-          <p className={`online-rotulo ${erro.campo === "pagamento" ? "erro" : ""}`}>Pagamento na {modo === "entrega" ? "entrega" : "retirada"}</p>
+          <p className={`online-rotulo ${erro.campo === "pagamento" ? "erro" : ""}`}>{peloIfood ? "Pagamento (Pix aqui no cardápio)" : `Pagamento na ${modo === "entrega" ? "entrega" : "retirada"}`}</p>
           <div className="online-opcoes">
             {/* Cartão só na retirada (com a maquininha de verdade do balcão): na entrega não tem como passar o cartão. */}
-            {(modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS).map((p) => (
+            {pagamentos.map((p) => (
               <button type="button" key={p} className={form.pagamento === p ? "ativo" : ""} aria-pressed={form.pagamento === p} onClick={() => { setForm({ ...form, pagamento: p }); if (erro.campo === "pagamento") setErro({ texto: "", campo: "" }); }}>
                 {p}
               </button>
@@ -548,7 +584,7 @@ export default function CardapioOnline() {
             {modo === "entrega" && (
               <>
                 <span>Entrega</span>
-                <span>{precisaLocal ? "a calcular" : foraDeArea ? "fora de área" : `R$ ${moeda(taxaEntrega)}`}</span>
+                <span>{precisaLocal || cotando ? "a calcular" : foraDeArea ? "fora de área" : `R$ ${moeda(taxaEntrega)}`}</span>
               </>
             )}
             {ehPix && pixInfo.taxa > 0 && !bloqueiaEnvio && (
@@ -566,6 +602,8 @@ export default function CardapioOnline() {
               <><span className="girando" aria-hidden="true" />Enviando…</>
             ) : precisaLocal ? (
               "Compartilhe sua localização para continuar"
+            ) : cotando ? (
+              "Calculando a entrega…"
             ) : foraDeArea ? (
               "Fora da área de entrega"
             ) : (
