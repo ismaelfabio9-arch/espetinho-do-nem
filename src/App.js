@@ -61,6 +61,7 @@ function App() {
   return (
 
     <BrowserRouter basename={MULTI ? "/mesas" : undefined}>
+      {MULTI && <BarraNoFim />}
       <VersaoNova />
       <SemInternet />
       <Routes>
@@ -73,6 +74,20 @@ function App() {
       </Routes>
     </BrowserRouter>
   );
+}
+
+/**
+ * O Painel fica em "/mesas" (sem a barra no fim) e o app instalado no computador só considera seu o
+ * que começa com "/mesas/": fora disso o Chrome mostra uma faixa branca com o endereço. Põe a barra.
+ */
+function BarraNoFim() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (window.location.pathname === "/mesas") {
+      window.history.replaceState(window.history.state, "", "/mesas/" + window.location.search + window.location.hash);
+    }
+  }, [pathname]);
+  return null;
 }
 
 /** Cardápio da mesa numa loja do site da IFTech (sem login). */
