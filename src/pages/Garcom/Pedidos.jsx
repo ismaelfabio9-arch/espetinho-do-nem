@@ -149,6 +149,8 @@ function Pedidos() {
   // Igual ao encerrar mesa: primeiro pergunta se quer comprovante, depois a forma de pagamento.
   const [etapaPagar, setEtapaPagar] = useState("opcoes");
   const [comprovantePagar, setComprovantePagar] = useState(true);
+  // Balcão e entrega: nome de quem está pegando o pedido (pergunta antes do comprovante).
+  const [quemPega, setQuemPega] = useState("");
   useEffect(() => {
     const m = window.matchMedia?.("(min-width: 1000px)");
     if (!m) return;
@@ -301,6 +303,7 @@ function Pedidos() {
     setPartesPagar(escolhida ? { [escolhida]: Number(pedido.total || 0).toFixed(2).replace(".", ",") } : {});
     setEtapaPagar("opcoes");
     setComprovantePagar(true);
+    setQuemPega(pedido.tipo === "mesa" ? "" : String(pedido.cliente || "").trim());
     setPagarPedido(pedido);
   }
 
@@ -321,7 +324,7 @@ function Pedidos() {
         : pedido.tipo === "entrega"
           ? `${pedido.modo === "retirada" ? "RETIRADA" : "ENTREGA"}${pedido.numero ? ` #${pedido.numero}` : ""}`
           : `BALCÃO${n ? ` · PEDIDO ${n}` : ""}`;
-    const cliente = pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : pedido.cliente || "";
+    const cliente = pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : pedido.retiradoPor || pedido.cliente || "";
     const forma = (lista || []).map((x) => (lista.length > 1 ? `${x.forma} R$ ${formatarMoeda(x.valor)}` : x.forma)).join(" + ");
     const html = gerarComprovanteHTML({
       titulo,
@@ -346,7 +349,8 @@ function Pedidos() {
       formaPagamento: forma || pedido.pagamento || "",
       ...(lista && lista.length > 1 ? { pagamentos: lista } : {}),
       mesa: pedido.mesa || null,
-      cliente: clienteMesa,
+      cliente: clienteMesa || pedido.cliente || pedido.retiradoPor || "",
+      ...(pedido.retiradoPor ? { retiradoPor: pedido.retiradoPor } : {}),
       titulo: tituloPedido(pedido),
       itens: pedido.itens || [],
       total: pedido.total || 0,
@@ -629,6 +633,12 @@ function Pedidos() {
   );
 
   const fecharPagar = () => setPagarPedido(null);
+  const faltaQuemPega = !!pagarPedido && pagarPedido.tipo !== "mesa" && !quemPega.trim();
+  function irParaPagamento() {
+    if (faltaQuemPega) return;
+    if (pagarPedido.tipo !== "mesa") setPagarPedido({ ...pagarPedido, retiradoPor: quemPega.trim().slice(0, 40) });
+    setEtapaPagar("pagamento");
+  }
   const modalPagamento = pagarPedido && (etapaPagar === "opcoes" ? (
     <div className="modal-overlay" onClick={fecharPagar}>
       <div className="modal-card" role="dialog" aria-label="Finalizar pedido" onClick={(e) => e.stopPropagation()}>
@@ -643,13 +653,28 @@ function Pedidos() {
             {pagarPedido.troco ? ` (troco para R$ ${formatarMoeda(pagarPedido.troco)})` : ""}
           </p>
         )}
+        {pagarPedido.tipo !== "mesa" && (
+          <label className="pagar-quem">
+            Nome de quem está pegando
+            <input
+              className="input-cliente-mesa"
+              type="text"
+              value={quemPega}
+              onChange={(e) => setQuemPega(e.target.value)}
+              placeholder="Ex.: Maria"
+              maxLength={40}
+              autoFocus
+            />
+          </label>
+        )}
         <div className="modal-acoes coluna">
           <button
             type="button"
             className="modal-btn confirmar"
+            disabled={faltaQuemPega}
             onClick={() => {
               setComprovantePagar(true);
-              setEtapaPagar("pagamento");
+              irParaPagamento();
             }}
           >
             🖨️ Emitir comprovante
@@ -657,9 +682,10 @@ function Pedidos() {
           <button
             type="button"
             className="modal-btn secundario"
+            disabled={faltaQuemPega}
             onClick={() => {
               setComprovantePagar(false);
-              setEtapaPagar("pagamento");
+              irParaPagamento();
             }}
           >
             Finalizar sem comprovante

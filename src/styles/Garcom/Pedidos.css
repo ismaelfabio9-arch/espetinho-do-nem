@@ -215,3 +215,10 @@ html body .pc2 .pc2-entregue { background: var(--c-box); color: var(--c-mute); }
 .ifood-motivos { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 50vh; overflow-y: auto; text-align: left; }
 .ifood-motivos label { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; cursor: pointer; }
 .ifood-motivos label.ativo { border-color: #ea1d2c; background: rgba(234, 29, 44, 0.08); }
+
+/* Finalizar balcão/entrega: nome de quem está pegando. */
+.pagar-quem { display: block; text-align: left; font-weight: 700; font-size: 14px; margin: 10px 0 4px; }
+.pagar-quem .input-cliente-mesa { margin-top: 6px; width: 100%; box-sizing: border-box; }
+.pagar-quem input { padding: 13px 14px; border-radius: 12px; border: 1px solid #d1d5db; background: #fff; color: #111827; font-size: 15px; outline: none; }
+.pagar-quem input:focus { border-color: #22c55e; }
+body.dark .pagar-quem input { background: #111827; color: #fff; border-color: #374151; }
