@@ -101,15 +101,25 @@ function Pedidos() {
   // iFood Entrega: pedido em que o botão está trabalhando e a mensagem de erro de cada pedido.
   const [ifoodOcupado, setIfoodOcupado] = useState("");
   const [ifoodMsg, setIfoodMsg] = useState({});
-  async function ifoodOp(pedido, op) {
-    if (op === "cancelar" && !window.confirm("Cancelar o entregador do iFood deste pedido?")) return;
+  // Cancelar o entregador: a loja escolhe um dos motivos que o iFood aceita agora.
+  const [cancelarIfood, setCancelarIfood] = useState(null); // { pedido, motivos, codigo }
+  const ACAO_IFOOD = { chamar: "Chamou entregador iFood", cancelar: "Cancelou entregador iFood", endereco: "Respondeu mudança de endereço iFood" };
+  async function ifoodOp(pedido, op, extra = {}) {
     setIfoodOcupado(pedido.id);
     setIfoodMsg((m) => ({ ...m, [pedido.id]: "" }));
     try {
-      await mesasApi("_ifood", { op, pedidoId: pedido.id });
-      registrar({ area: "pedidos", acao: op === "chamar" ? "Chamou entregador iFood" : "Cancelou entregador iFood", texto: tituloPedido(pedido) });
+      if (op === "motivos") {
+        const r = await mesasApi("_ifood", { op, pedidoId: pedido.id });
+        if (!r.motivos?.length) throw new Error("O iFood não permite mais cancelar esta entrega.");
+        setCancelarIfood({ pedido, motivos: r.motivos, codigo: "" });
+        return;
+      }
+      await mesasApi("_ifood", { op, pedidoId: pedido.id, ...extra });
+      registrar({ area: "pedidos", acao: ACAO_IFOOD[op] || op, texto: tituloPedido(pedido) });
+      if (op === "cancelar") setCancelarIfood(null);
     } catch (e) {
       setIfoodMsg((m) => ({ ...m, [pedido.id]: e.message || "Não foi possível falar com o iFood agora." }));
+      if (op === "cancelar") setCancelarIfood(null);
     } finally {
       setIfoodOcupado("");
     }
@@ -473,6 +483,23 @@ function Pedidos() {
                   </p>
                 )}
                 {ativo && f.codigoEntrega && <p className="pedido-ifood-status">Código de entrega: <strong>{f.codigoEntrega}</strong></p>}
+                {ativo && f.mudancaEndereco?.status === "pedida" && (
+                  <div className="pedido-ifood-endereco">
+                    <p>
+                      <strong>O cliente pediu para entregar em outro endereço:</strong> {f.mudancaEndereco.texto || "(endereço não informado)"}
+                    </p>
+                    <div className="pedido-ifood-acoes">
+                      <button type="button" className="pedido-ifood-btn" disabled={ocupado} onClick={() => void ifoodOp(pedido, "endereco", { aceitar: true })}>
+                        Aceitar novo endereço
+                      </button>
+                      <button type="button" className="pedido-ifood-cancelar" disabled={ocupado} onClick={() => void ifoodOp(pedido, "endereco", { aceitar: false })}>
+                        Recusar
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {f.mudancaEndereco?.status === "aceita" && <p className="pedido-ifood-status">Novo endereço aceito.</p>}
+                {f.mudancaEndereco?.status === "recusada" && <p className="pedido-ifood-status">Mudança de endereço recusada.</p>}
                 {msg && <p className="pedido-ifood-erro">{msg}</p>}
                 <div className="pedido-ifood-acoes">
                   {!ativo && f.situacao !== "entregue" && (
@@ -484,7 +511,7 @@ function Pedidos() {
                     <a className="pedido-ifood-link" href={f.rastreio} target="_blank" rel="noopener noreferrer">Ver no mapa</a>
                   )}
                   {ativo && f.situacao !== "cancelando" && (
-                    <button type="button" className="pedido-ifood-cancelar" disabled={ocupado} onClick={() => void ifoodOp(pedido, "cancelar")}>
+                    <button type="button" className="pedido-ifood-cancelar" disabled={ocupado} onClick={() => void ifoodOp(pedido, "motivos")}>
                       Cancelar entregador
                     </button>
                   )}
@@ -534,6 +561,31 @@ function Pedidos() {
     );
   };
 
+  const modalCancelarIfood = cancelarIfood && (
+    <div className="modal-overlay" onClick={() => setCancelarIfood(null)}>
+      <div className="modal-card" role="dialog" aria-label="Cancelar entregador do iFood" onClick={(e) => e.stopPropagation()}>
+        <h2>Cancelar entregador do iFood</h2>
+        <p className="modal-total-encerrar">{tituloPedido(cancelarIfood.pedido)} · Qual o motivo?</p>
+        <div className="ifood-motivos">
+          {cancelarIfood.motivos.map((m) => (
+            <label key={m.codigo} className={cancelarIfood.codigo === m.codigo ? "ativo" : ""}>
+              <input type="radio" name="motivo-ifood" checked={cancelarIfood.codigo === m.codigo} onChange={() => setCancelarIfood({ ...cancelarIfood, codigo: m.codigo })} />
+              {m.descricao || `Motivo ${m.codigo}`}
+            </label>
+          ))}
+        </div>
+        <div className="modal-acoes">
+          <button type="button" className="modal-btn cancelar" onClick={() => setCancelarIfood(null)}>
+            Voltar
+          </button>
+          <button type="button" className="modal-btn confirmar" disabled={!cancelarIfood.codigo || ifoodOcupado === cancelarIfood.pedido.id} onClick={() => void ifoodOp(cancelarIfood.pedido, "cancelar", { codigo: cancelarIfood.codigo })}>
+            {ifoodOcupado === cancelarIfood.pedido.id ? "Cancelando…" : "Cancelar entregador"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   const modalPagamento = pagarPedido && (
     <div className="modal-overlay" onClick={() => setPagarPedido(null)}>
       <div className="modal-card pagar-card" role="dialog" aria-label="Como foi pago?" onClick={(e) => e.stopPropagation()}>
@@ -574,6 +626,7 @@ function Pedidos() {
   return (
     <div className="container pedidos-pagina">
       {modalPagamento}
+      {modalCancelarIfood}
       <Link to="/" className="voltar">
         ← Voltar
       </Link>

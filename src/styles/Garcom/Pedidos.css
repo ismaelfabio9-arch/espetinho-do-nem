@@ -211,3 +211,7 @@ html body .pc2 .pc2-entregue { background: var(--c-box); color: var(--c-mute); }
 .pedido-ifood-btn:disabled, .pedido-ifood-cancelar:disabled { opacity: 0.6; cursor: default; }
 .pedido-ifood-cancelar { background: transparent; color: #dc2626; border: 1px solid #dc2626; border-radius: 8px; padding: 7px 12px; font-weight: 700; cursor: pointer; }
 .pedido-ifood-link { align-self: center; color: #ea1d2c; font-weight: 700; }
+.pedido-ifood-endereco { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4); }
+.ifood-motivos { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 50vh; overflow-y: auto; text-align: left; }
+.ifood-motivos label { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; cursor: pointer; }
+.ifood-motivos label.ativo { border-color: #ea1d2c; background: rgba(234, 29, 44, 0.08); }
