@@ -95,7 +95,7 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
   function imprimirResumo() {
     if (onImprimir) return onImprimir();
     const cfg = nomeImpressao ? { ...configImpressora, nomeEstabelecimento: nomeImpressao, endereco: "", telefone: "" } : configImpressora;
-    imprimir(gerarResumoDiaHTML(r, cfg), configImpressora?.larguraPapel || "58mm");
+    imprimir(gerarResumoDiaHTML(r, cfg), configImpressora?.larguraPapel || "58mm", { destino: "salao" });
   }
   return (
     <div className="rd-fundo" role="dialog" aria-modal="true" aria-label="Resumo do dia">

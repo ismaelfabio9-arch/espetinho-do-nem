@@ -273,32 +273,54 @@ export function gerarComprovanteHTML({ mesa, cliente, itens, total, formaPagamen
 // sinal de vida pela última vez (estacaoImpressao/pc).
 // ------------------------------------------------------------
 let mandarParaPc = false;
-let sinalPcMs = 0;
+// Último sinal de cada aparelho que imprime: "tudo" (um só aparelho para tudo), "cozinha" (comandas),
+// "salao" (contas) e "pc" (o sinal das versões antigas, que valia para tudo).
+let sinais = {};
 export const SEM_SINAL_PC_MS = 3 * 60 * 1000;
 
 export function configurarImpressaoRemota(ligado) {
   mandarParaPc = Boolean(ligado);
 }
 
-export function registrarSinalPc(ms) {
-  sinalPcMs = Number(ms) || 0;
+export function registrarSinalPc(papel, ms) {
+  sinais = { ...sinais, [papel]: Number(ms) || 0 };
+}
+
+/** Último sinal do aparelho que imprime este destino (0 = nenhum). */
+export function sinalDoDestino(destino) {
+  const s = sinais;
+  return Math.max(s.tudo || 0, s[destino] || 0, s.cozinha || s.salao ? 0 : s.pc || 0);
 }
 
 function chaveEstePc() {
   return "impressora_neste_pc_" + (getLoja() || "loja");
 }
 
-export function esteAparelhoImprime() {
+/** O que este aparelho imprime da fila da loja: "tudo", "cozinha", "salao" ou null (não imprime a fila). */
+export function papelEsteAparelho() {
   try {
-    return localStorage.getItem(chaveEstePc()) === "1";
+    const v = localStorage.getItem(chaveEstePc());
+    if (v === "1" || v === "tudo") return "tudo";
+    return v === "cozinha" || v === "salao" ? v : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
+export function esteAparelhoImprime() {
+  return papelEsteAparelho() !== null;
+}
+
+/** Este aparelho imprime a fila deste destino? */
+export function esteAparelhoCobre(destino) {
+  const papel = papelEsteAparelho();
+  return papel === "tudo" || papel === destino;
+}
+
+/** ligado: true/"tudo", "cozinha", "salao" ou false. */
 export function definirEsteAparelhoImprime(ligado) {
   try {
-    if (ligado) localStorage.setItem(chaveEstePc(), "1");
+    if (ligado) localStorage.setItem(chaveEstePc(), ligado === true ? "tudo" : ligado);
     else localStorage.removeItem(chaveEstePc());
   } catch {
     // sem localStorage: fica só nesta abertura
@@ -322,23 +344,27 @@ function aviso(texto, cor) {
   }
 }
 
-function enviarParaPc(conteudoHTML, larguraPapel) {
+function enviarParaPc(conteudoHTML, larguraPapel, destino) {
   // Não espera o servidor: sem internet o Firebase guarda e manda quando voltar.
   addDoc(collection(db, ...L(), "impressoes"), {
     status: "pendente",
     html: conteudoHTML,
     larguraPapel,
+    destino,
     criadoMs: Date.now(),
     criadoEm: serverTimestamp(),
   }).catch((erro) => {
     console.error("Erro ao mandar para o computador:", erro);
     aviso("Não deu para mandar para o computador. Tente de novo.", "#b91c1c");
   });
-  if (Date.now() - sinalPcMs < SEM_SINAL_PC_MS) {
+  // Loja com duas impressoras (cozinha e salão): o aviso diz para qual foi.
+  const separado = Boolean(sinais.cozinha || sinais.salao);
+  const qual = separado ? (destino === "salao" ? " do salão" : " da cozinha") : "";
+  if (Date.now() - sinalDoDestino(destino) < SEM_SINAL_PC_MS) {
     const nome = getTenant().loja?.name;
-    aviso(nome ? `🖨️ Enviado para a impressora da ${nome}` : "🖨️ Enviado para a impressora do computador", "#15803d");
+    aviso(separado ? `🖨️ Enviado para a impressora${qual}` : nome ? `🖨️ Enviado para a impressora da ${nome}` : "🖨️ Enviado para a impressora do computador", "#15803d");
   } else {
-    aviso("⚠️ O computador da impressora está sem sinal. A comanda sai quando o sistema estiver aberto nele.", "#b45309");
+    aviso(`⚠️ O aparelho da impressora${qual} está sem sinal. Sai quando o sistema estiver aberto nele.`, "#b45309");
   }
   return true;
 }
@@ -352,6 +378,7 @@ export function mandarParaPcDaLoja(banco, lojaId, nomeLoja, conteudoHTML, largur
     status: "pendente",
     html: conteudoHTML,
     larguraPapel,
+    destino: "salao",
     criadoMs: Date.now(),
     criadoEm: serverTimestamp(),
   }).catch((erro) => {
@@ -368,9 +395,13 @@ export function mandarParaPcDaLoja(banco, lojaId, nomeLoja, conteudoHTML, largur
  * (e este aparelho não é ele); senão abre a impressão aqui mesmo.
  * soAqui: imprime neste aparelho (Bluetooth ou a impressão do aparelho), sem mandar para o computador.
  */
-export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = false } = {}) {
+export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = false, destino = "cozinha" } = {}) {
+  // Aparelho que imprime só a cozinha (ou só o salão) manda o outro destino para a fila da loja.
+  const papel = papelEsteAparelho();
+  const saiAqui = papel !== null && esteAparelhoCobre(destino);
+  const outroDestino = papel !== null && !saiAqui && !soAqui;
   // Impressora Bluetooth ligada neste aparelho: imprime direto nela (não precisa de internet nem de computador).
-  if (btConectada() || btNomeSalvo()) {
+  if (!outroDestino && (btConectada() || btNomeSalvo())) {
     try {
       await btImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel));
       aviso("Impresso na impressora Bluetooth", "#15803d");
@@ -382,11 +413,11 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   }
   // Sem internet a comanda não chega ao computador: imprime aqui mesmo (impressora do aparelho).
   if (soAqui) return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
-  if (mandarParaPc && !esteAparelhoImprime() && typeof navigator !== "undefined" && navigator.onLine === false) {
+  if (mandarParaPc && !saiAqui && typeof navigator !== "undefined" && navigator.onLine === false) {
     aviso("Sem internet: imprimindo neste aparelho", "#b45309");
     return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
   }
-  if (mandarParaPc && !esteAparelhoImprime()) return enviarParaPc(conteudoHTML, larguraPapel);
+  if (mandarParaPc && !saiAqui) return enviarParaPc(conteudoHTML, larguraPapel, destino);
   // Computador e notebook: imprime num quadro escondido, sem abrir janela (a janela de impressão ficava
   // aberta e, no app instalado, aparecia com a barra branca do endereço).
   return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());

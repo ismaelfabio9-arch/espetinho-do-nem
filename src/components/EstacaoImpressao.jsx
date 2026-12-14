@@ -6,8 +6,8 @@ import { useConfigImpressora } from "../hooks/useConfigImpressora";
 import {
   configurarImpressaoRemota,
   cupomEmCanvas,
-  esteAparelhoImprime,
   imprimirAqui,
+  papelEsteAparelho,
   registrarSinalPc,
 } from "../utils/print";
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "../utils/impressoraBt";
@@ -28,10 +28,11 @@ let diferencaRelogio = null;
 export default function EstacaoImpressao() {
   const config = useConfigImpressora();
   const ligadoNaLoja = Boolean(config.habilitada && config.imprimirNoPc);
-  const [estePc, setEstePc] = useState(esteAparelhoImprime());
+  // O que este aparelho imprime da fila: "tudo", "cozinha" (comandas), "salao" (contas) ou null.
+  const [papel, setPapel] = useState(papelEsteAparelho());
 
   useEffect(() => {
-    const atualizar = () => setEstePc(esteAparelhoImprime());
+    const atualizar = () => setPapel(papelEsteAparelho());
     window.addEventListener("estacao-impressao", atualizar);
     return () => window.removeEventListener("estacao-impressao", atualizar);
   }, []);
@@ -40,17 +41,17 @@ export default function EstacaoImpressao() {
     configurarImpressaoRemota(ligadoNaLoja);
   }, [ligadoNaLoja]);
 
-  // Sinal de vida do computador (todo aparelho lê, para avisar se ele está fechado).
+  // Sinal de vida dos aparelhos que imprimem (todo aparelho lê, para avisar se estão fechados).
   useEffect(() => {
     if (!ligadoNaLoja) return undefined;
     return onSnapshot(
-      doc(db, ...L(), "estacaoImpressao", "pc"),
-      (snap) => registrarSinalPc(snap.exists() ? snap.data().vistoMs : 0),
+      collection(db, ...L(), "estacaoImpressao"),
+      (snap) => snap.docs.forEach((d) => registrarSinalPc(d.id, d.data().vistoMs)),
       () => {}
     );
   }, [ligadoNaLoja]);
 
-  const imprimeAqui = ligadoNaLoja && estePc;
+  const imprimeAqui = ligadoNaLoja && papel !== null;
 
   // Não deixa a tela apagar sozinha por inatividade neste celular enquanto ele for a estação de
   // impressão (com a tela apagada o Android pausa o Bluetooth e os pedidos param de sair). Não
@@ -89,8 +90,13 @@ export default function EstacaoImpressao() {
   useEffect(() => {
     if (!imprimeAqui) return undefined;
 
-    const refSinal = doc(db, ...L(), "estacaoImpressao", "pc");
-    const darSinal = () => setDoc(refSinal, { vistoMs: Date.now(), vistoEm: serverTimestamp() }).catch(() => {});
+    const refSinal = doc(db, ...L(), "estacaoImpressao", papel);
+    // "pc": o sinal que as telas antigas (e o Painel do Dono) leem.
+    const refPc = doc(db, ...L(), "estacaoImpressao", "pc");
+    const darSinal = () => {
+      setDoc(refSinal, { vistoMs: Date.now(), vistoEm: serverTimestamp() }).catch(() => {});
+      setDoc(refPc, { vistoMs: Date.now(), vistoEm: serverTimestamp() }).catch(() => {});
+    };
     darSinal();
     // Acerta a diferença de relógio com a hora que o servidor gravou no sinal.
     const cancelarRelogio = onSnapshot(refSinal, (snap) => {
@@ -106,6 +112,9 @@ export default function EstacaoImpressao() {
       (snap) => {
         snap.docChanges().forEach((mudanca) => {
           if (mudanca.type !== "added") return;
+          // Comanda (cozinha) ou conta (salão): cada aparelho pega só o que é dele. Sem destino = cozinha.
+          const destino = mudanca.doc.data().destino === "salao" ? "salao" : "cozinha";
+          if (papel !== "tudo" && papel !== destino) return;
           const ref = mudanca.doc.ref;
           fila = fila.then(() => pegarEImprimir(ref)).catch((erro) => console.error("Impressão do celular:", erro));
         });
@@ -118,7 +127,7 @@ export default function EstacaoImpressao() {
       cancelar();
       cancelarRelogio();
     };
-  }, [imprimeAqui]);
+  }, [imprimeAqui, papel]);
 
   if (!imprimeAqui) return null;
   return (
@@ -140,7 +149,7 @@ export default function EstacaoImpressao() {
         pointerEvents: "none",
       }}
     >
-      🖨️ Imprimindo os pedidos dos celulares
+      {papel === "cozinha" ? "🖨️ Imprimindo as comandas da cozinha" : papel === "salao" ? "🖨️ Imprimindo as contas do salão" : "🖨️ Imprimindo os pedidos dos celulares"}
     </div>
   );
 }

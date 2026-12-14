@@ -2,7 +2,7 @@ import { CartaoImpressoraBt } from "../../components/ImpressoraBt";
 import { L } from "../../loja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { doc, onSnapshot, setDoc } from "../../firestore";
+import { collection, doc, onSnapshot, setDoc } from "../../firestore";
 import { db } from "../../firebase";
 import {
   CONFIG_IMPRESSORA_PADRAO,
@@ -10,8 +10,9 @@ import {
 import {
   definirEsteAparelhoImprime,
   ehCelular,
-  esteAparelhoImprime,
   gerarComandaHTML,
+  gerarComprovanteHTML,
+  papelEsteAparelho,
   imprimir,
   SEM_SINAL_PC_MS,
 } from "../../utils/print";
@@ -22,14 +23,17 @@ function ConfiguracaoImpressora() {
   const [config, setConfig] = useState(CONFIG_IMPRESSORA_PADRAO);
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState("");
-  const [estePc, setEstePc] = useState(esteAparelhoImprime());
-  const [sinalPc, setSinalPc] = useState(0);
+  // O que este aparelho imprime da fila da loja: "tudo", "cozinha" (comandas), "salao" (contas) ou null.
+  const [papel, setPapel] = useState(papelEsteAparelho());
+  const estePc = papel !== null;
+  // Último sinal de cada aparelho que imprime (pc, tudo, cozinha, salao).
+  const [sinais, setSinais] = useState({});
   const [agora, setAgora] = useState(Date.now());
 
   useEffect(() => {
     const cancelar = onSnapshot(
-      doc(db, ...L(), "estacaoImpressao", "pc"),
-      (snap) => setSinalPc(snap.exists() ? Number(snap.data().vistoMs) || 0 : 0),
+      collection(db, ...L(), "estacaoImpressao"),
+      (snap) => setSinais(Object.fromEntries(snap.docs.map((d) => [d.id, Number(d.data().vistoMs) || 0]))),
       () => {}
     );
     const relogio = setInterval(() => setAgora(Date.now()), 30 * 1000);
@@ -39,6 +43,17 @@ function ConfiguracaoImpressora() {
     };
   }, []);
 
+  const vivo = (ms) => agora - (ms || 0) < SEM_SINAL_PC_MS;
+  const separado = vivo(sinais.cozinha) || vivo(sinais.salao);
+  const sinalDe = (destino) => Math.max(sinais.tudo || 0, sinais[destino] || 0, separado ? 0 : sinais.pc || 0);
+
+  /** Cozinha, salão ou tudo neste aparelho (quando a loja tem duas impressoras). */
+  function mudarPapel(novo) {
+    definirEsteAparelhoImprime(novo);
+    setPapel(novo);
+    mostrarMensagem(novo === "cozinha" ? "Pronto. Aqui saem só as comandas da cozinha." : novo === "salao" ? "Pronto. Aqui saem só as contas do salão." : "Pronto. Aqui sai tudo.");
+  }
+
   /** Liga/desliga "este computador imprime": vale na hora (não precisa tocar em Salvar). */
   async function mudarEstePc(ligado) {
     // Celular: ligar aqui faz ele imprimir sozinho (abre a impressão do Android) em vez de mandar ao computador.
@@ -46,12 +61,19 @@ function ConfiguracaoImpressora() {
     // Desligar num celular vale só para ele: não desliga o computador da impressora da loja.
     if (!ligado && ehCelular()) {
       definirEsteAparelhoImprime(false);
-      setEstePc(false);
+      setPapel(null);
       mostrarMensagem("Pronto. Este celular volta a mandar a impressão para o computador.");
       return;
     }
+    // Desligar aqui com o outro aparelho (cozinha ou salão) ainda imprimindo: a loja continua mandando para ele.
+    const outro = papel === "cozinha" ? "salao" : papel === "salao" ? "cozinha" : null;
+    const outroVivo = !ligado && outro && vivo(sinais[outro]);
     definirEsteAparelhoImprime(ligado);
-    setEstePc(ligado);
+    setPapel(ligado ? "tudo" : null);
+    if (outroVivo) {
+      mostrarMensagem(`Pronto. Este aparelho parou; a impressão ${outro === "salao" ? "do salão" : "da cozinha"} continua no outro.`);
+      return;
+    }
     try {
       if (ligado) {
         await setDoc(doc(db, ...L(), "configuracoes", "impressora"), { imprimirNoPc: true }, { merge: true });
@@ -118,7 +140,19 @@ function ConfiguracaoImpressora() {
       config,
     });
 
-    await imprimir(html, config.larguraPapel);
+    await imprimir(html, config.larguraPapel, { destino: "cozinha" });
+  }
+
+  async function imprimirTesteConta() {
+    const html = gerarComprovanteHTML({
+      mesa: "1",
+      cliente: "",
+      itens: [{ nome: "Coca-Cola", qtd: 1, preco: 6 }],
+      total: 6,
+      formaPagamento: "Teste",
+      config,
+    });
+    await imprimir(html, config.larguraPapel, { destino: "salao" });
   }
 
   return (
@@ -155,9 +189,29 @@ function ConfiguracaoImpressora() {
             neste computador (Windows 10 ou 11 com Bluetooth). Os celulares conectam nela em "Impressora Bluetooth neste
             aparelho" e imprimem aqui pelo Bluetooth, mesmo sem internet.
           </p>
-          {config.imprimirNoPc && !estePc && (
-            <p style={{ fontWeight: 700, color: agora - sinalPc < SEM_SINAL_PC_MS ? "#15803d" : "#b45309" }}>
-              {agora - sinalPc < SEM_SINAL_PC_MS
+          <p>
+            Duas impressoras (cozinha e salão)? Ligue esta opção nos dois aparelhos e escolha em cada um o que sai nele:
+            as comandas vão para a cozinha e as contas para o salão.
+          </p>
+          {estePc && config.imprimirNoPc && (
+            <div className="impressora-papel" role="radiogroup" aria-label="O que sai neste aparelho">
+              {[["tudo", "Tudo"], ["cozinha", "Só cozinha (comandas)"], ["salao", "Só salão (contas)"]].map(([v, t]) => (
+                <button type="button" key={v} className={papel === v ? "ativo" : ""} aria-pressed={papel === v} onClick={() => mudarPapel(v)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+          {config.imprimirNoPc && !estePc && separado && (
+            <p style={{ fontWeight: 700 }}>
+              <span style={{ color: vivo(sinalDe("cozinha")) ? "#15803d" : "#b45309" }}>{vivo(sinalDe("cozinha")) ? "✅ Cozinha aberta" : "⚠️ Cozinha sem sinal"}</span>
+              {" · "}
+              <span style={{ color: vivo(sinalDe("salao")) ? "#15803d" : "#b45309" }}>{vivo(sinalDe("salao")) ? "✅ Salão aberto" : "⚠️ Salão sem sinal"}</span>
+            </p>
+          )}
+          {config.imprimirNoPc && !estePc && !separado && (
+            <p style={{ fontWeight: 700, color: vivo(sinalDe("cozinha")) ? "#15803d" : "#b45309" }}>
+              {vivo(sinalDe("cozinha"))
                 ? "✅ Este aparelho manda a impressão para o computador, que está aberto agora."
                 : "⚠️ Este aparelho manda a impressão para o computador, mas ele está sem sinal (sistema fechado ou sem internet)."}
             </p>
@@ -276,8 +330,11 @@ function ConfiguracaoImpressora() {
       </div>
 
       <div className="impressora-acoes">
+        <button className="btn-cinza" onClick={imprimirTesteConta} disabled={!config.habilitada}>
+          🧾 Testar conta (salão)
+        </button>
         <button className="btn-cinza" onClick={imprimirTeste} disabled={!config.habilitada}>
-          🖨️ Testar impressão
+          🖨️ Testar comanda (cozinha)
         </button>
 
         <button className="btn-verde" onClick={salvar} disabled={salvando}>

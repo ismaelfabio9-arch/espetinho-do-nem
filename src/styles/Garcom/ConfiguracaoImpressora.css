@@ -65,3 +65,26 @@ body.dark .impressora-campo select {
   color: #ffffff !important;
   border-color: #374151 !important;
 }
+
+/* Duas impressoras: o que sai neste aparelho (tudo, cozinha ou salão). */
+.impressora-papel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.impressora-papel button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #1e293b;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.impressora-papel button.ativo {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}

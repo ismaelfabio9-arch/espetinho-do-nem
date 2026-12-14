@@ -737,7 +737,8 @@ if (pedidosDaMesa.length === 0) {
     }
   }
 
-  async function imprimirComandaAgora(itensParaImprimir, totalParaImprimir, observacoes) {
+  // destino: "cozinha" (comanda do pedido) ou "salao" (conta para o cliente), quando a loja tem duas impressoras.
+  async function imprimirComandaAgora(itensParaImprimir, totalParaImprimir, observacoes, destino = "cozinha") {
     const html = gerarComandaHTML({
       numeroPedido: await numeroDoPedido(pedidoMesaId),
       mesa: id,
@@ -748,7 +749,7 @@ if (pedidosDaMesa.length === 0) {
       config: configImpressora,
     });
 
-    return imprimir(html, configImpressora.larguraPapel);
+    return imprimir(html, configImpressora.larguraPapel, { destino });
   }
 
   async function confirmarImpressaoCozinha() {
@@ -992,7 +993,7 @@ if (pedidosDaMesa.length === 0) {
         // Mesa sem nenhum item: não imprime um comprovante em branco (R$ 0,00).
         if (!todosItens.length) mostrarNotificacao("A mesa estava sem itens: o comprovante não foi impresso.");
         else if (configImpressora.habilitada) {
-          await imprimir(html, configImpressora.larguraPapel);
+          await imprimir(html, configImpressora.larguraPapel, { destino: "salao" });
         }
       }
 
@@ -1586,7 +1587,7 @@ if (pedidosDaMesa.length === 0) {
           podeImprimir={configImpressora.habilitada}
           onFechar={() => setContaParcial(false)}
           onImprimir={async () => {
-            const abriu = await imprimirComandaAgora(itensMesa, totalMesa, `CONTA PARCIAL (a mesa continua aberta)${pagamentosMesa.length ? ` · Já pago R$ ${formatarMoeda(totalPagoMesa(pagamentosMesa))} · Falta R$ ${formatarMoeda(faltaDaConta(totalMesa, pagamentosMesa))}` : ""}`);
+            const abriu = await imprimirComandaAgora(itensMesa, totalMesa, `CONTA PARCIAL (a mesa continua aberta)${pagamentosMesa.length ? ` · Já pago R$ ${formatarMoeda(totalPagoMesa(pagamentosMesa))} · Falta R$ ${formatarMoeda(faltaDaConta(totalMesa, pagamentosMesa))}` : ""}`, "salao");
             if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
           }}
           onReceber={async (partes, troco) => {
