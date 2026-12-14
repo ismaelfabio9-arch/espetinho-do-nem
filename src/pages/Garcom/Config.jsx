@@ -28,6 +28,7 @@ import { useCaixaAberto } from "../../components/AvisoCaixa";
 import "../../styles/Garcom/AvisoCaixa.css";
 import WhatsLojaConfig from "../../components/WhatsLojaConfig";
 import WhatsAppAuto from "../../components/WhatsAppAuto";
+import { ConfigNotaFiscal } from "../../components/NotaFiscal";
 import MotoboyConfig from "../../components/MotoboyConfig";
 import SonsConfig from "../../components/SonsConfig";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
@@ -61,6 +62,7 @@ function Config() {
   const dinheiroCompleto = useRecurso("dinheiro-completo");
   // Loja com "valores-so-dono": o resumo não aparece no aparelho da loja; o dono vê e imprime no Painel do Dono.
   const valoresSoDono = useRecurso("valores-so-dono");
+  const notaFiscal = useRecurso("nota-fiscal");
   const whatsappAuto = useRecurso("whatsapp-auto");
   // Nessa loja a equipe também encerra o dia (sem ver valor nenhum); o fechamento fica no Painel do Dono.
   const equipeEncerra = valoresSoDono && !souDono && !dinheiroCompleto;
@@ -377,6 +379,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
 
       {souDono && <WhatsLojaConfig />}
       {MULTI && souDono && whatsappAuto && <WhatsAppAuto />}
+      {MULTI && notaFiscal && <ConfigNotaFiscal souDono={souDono} />}
       {souDono && <MotoboyConfig />}
       <SenhaDonaConfig />
       {souDono && <TaxasMaquininha />}

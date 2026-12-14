@@ -1,4 +1,4 @@
-import { L } from "../../loja";
+import { L, MULTI } from "../../loja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -17,6 +17,8 @@ import "../../styles/Garcom/Historico.css";
 import AbasTipo from "../../components/AbasTipo";
 import { TIPOS_VENDA, contarPorTipo, moeda, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 import { partesDoItem } from "../../utils/montagem";
+import { useRecurso } from "../../recursos";
+import { EmitirNota, abrirArquivoNota, useNotasDasVendas } from "../../components/NotaFiscal";
 
 // semValores: funcionário da loja com "Equipe não vê valores": vê as mesas fechadas hoje (para restaurar) com o
 // valor de cada mesa (para achar a mesa sem nome), mas sem o total do dia nem o preço de cada item.
@@ -24,6 +26,10 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
   const [historico, setHistorico] = useState([]);
   const [mensagem, setMensagem] = useState("");
   const [tipo, setTipo] = useState("mesa");
+  // Nota fiscal (só nas lojas que pediram): botão "Emitir nota" em cada pedido finalizado.
+  const notaLigada = useRecurso("nota-fiscal") && MULTI && !semValores && !emRelatorio;
+  const notasPorVenda = useNotasDasVendas(notaLigada);
+  const [notaDe, setNotaDe] = useState(null);
 
   function formatarData(data) {
     if (!data) return "";
@@ -165,6 +171,19 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
               </div>
               )}
 
+              {notaLigada &&
+                (notasPorVenda[mesa.id] ? (
+                  <button type="button" className="hist-nota feita" onClick={() => notasPorVenda[mesa.id].status === "issued" ? abrirArquivoNota(notasPorVenda[mesa.id].id).catch((e) => mostrarMensagem(e.message)) : setNotaDe(mesa)}>
+                    {notasPorVenda[mesa.id].status === "issued"
+                      ? `🧾 ${notasPorVenda[mesa.id].modelo === 55 ? "NF-e" : "NFC-e"} nº ${notasPorVenda[mesa.id].numero} · abrir PDF`
+                      : "🧾 Nota sendo enviada…"}
+                  </button>
+                ) : (
+                  <button type="button" className="hist-nota" onClick={() => setNotaDe(mesa)}>
+                    🧾 Emitir nota
+                  </button>
+                ))}
+
               {tipo === "mesa" && (
                 <button
                   className="btn-verde"
@@ -181,6 +200,7 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
           ))}
         </div>
       )}
+      {notaDe && <EmitirNota venda={notaDe} onFechar={() => setNotaDe(null)} />}
     </div>
   );
 }
