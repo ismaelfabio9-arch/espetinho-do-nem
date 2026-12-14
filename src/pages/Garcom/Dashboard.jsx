@@ -1,7 +1,7 @@
 import { AvisoImpressoraBt } from "../../components/ImpressoraBt";
 import { liquidar } from "../../utils/itensMesa";
 import { useRecurso } from "../../recursos";
-import { L } from "../../loja";
+import { L, MULTI } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -46,6 +46,7 @@ function Dashboard() {
   const souDono = useSouDono();
   const financasDaLoja = useRecurso("financas");
   const dinheiroCompleto = useRecurso("dinheiro-completo");
+  const notaFiscal = useRecurso("nota-fiscal") && MULTI;
   const caixaLigado = financasDaLoja && dinheiroCompleto;
   const financasLigadoBase = financasDaLoja;
   const financasLigado = financasLigadoBase && souDono;
@@ -597,6 +598,13 @@ function Dashboard() {
               <Link to="/dinheiro" onClick={() => setMenuAberto(false)}>
                 💰
                 <span>Dinheiro <small>{dinheiroCompleto ? "hoje, caixa, pedidos, relatório" : "lucro, despesas e compras"}</small></span>
+              </Link>
+            )}
+
+            {notaFiscal && (
+              <Link to="/nota" onClick={() => setMenuAberto(false)}>
+                🧾
+                <span>Nota fiscal <small>emitir, clientes, notas</small></span>
               </Link>
             )}
 

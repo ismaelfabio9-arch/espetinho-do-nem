@@ -26,6 +26,7 @@ import Atalhos from "./components/Atalhos";
 import NovoPedido from "./pages/Garcom/NovoPedido";
 import PainelDono from "./pages/Garcom/PainelDono";
 import SeLigado from "./components/SeLigado";
+import { NotaFiscalArea } from "./components/NotaFiscal";
 import EstacaoImpressao from "./components/EstacaoImpressao";
 import AvisosSom from "./components/AvisosSom";
 import AutoImpressaoEntrega from "./components/AutoImpressaoEntrega";
@@ -159,6 +160,7 @@ function TelasEquipe() {
       <Route path="/financas" element={<Para to="/dinheiro" />} />
       <Route path="/mesa/:id" element={<MesaDetalhe />} />
       <Route path="/viagem" element={<SeLigado recurso="viagem"><Viagem /></SeLigado>} />
+      {MULTI && <Route path="/nota" element={<SeLigado recurso="nota-fiscal"><NotaFiscalArea /></SeLigado>} />}
       <Route path="/qrcodes" element={<QrCodes />} />
       <Route path="/novo" element={<NovoPedido />} />
       {MULTI && <Route path="/dono" element={<PainelDono />} />}

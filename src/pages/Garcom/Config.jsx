@@ -379,7 +379,7 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
 
       {souDono && <WhatsLojaConfig />}
       {MULTI && souDono && whatsappAuto && <WhatsAppAuto />}
-      {MULTI && notaFiscal && <ConfigNotaFiscal souDono={souDono} />}
+      {MULTI && notaFiscal && <ConfigNotaFiscal />}
       {souDono && <MotoboyConfig />}
       <SenhaDonaConfig />
       {souDono && <TaxasMaquininha />}

@@ -55,8 +55,7 @@
 .nf-buscar { height: 44px; padding: 0 16px; border-radius: 10px; border: none; background: #16a34a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .nf-buscar:disabled { opacity: .5; }
 .nf-itens { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border, #e5e7eb); padding-top: 10px; }
-.nf-item { display: grid; grid-template-columns: 1fr 104px; gap: 8px; align-items: center; font-size: 14px; }
-.nf-item input { height: 38px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--border, #d1d5db); background: var(--card, #fff); color: inherit; padding: 0 8px; font: inherit; font-size: 14px; }
+.nf-item input, .nf-qtd input, .nf-preco input { height: 38px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--border, #d1d5db); background: var(--card, #fff); color: inherit; padding: 0 8px; font: inherit; font-size: 14px; }
 .nf-resultado { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .nf-resultado h3 { margin: 0; font-size: 18px; }
 .nf-resultado .nf-acoes { width: 100%; }
@@ -71,3 +70,65 @@ body.dark .nf-abas button.ativo { background: #16a34a; color: #fff; }
 body.dark .nf-msg { color: #4ade80 !important; }
 body.dark .nf-msg.erro, body.dark .nf-motivo, body.dark .nf-falta { color: #f87171 !important; }
 body.dark .hist-nota.feita { color: #e5e7eb; border-color: var(--border, #2a2a2a); }
+
+/* Área Nota fiscal (/nota) e tela de emitir */
+.nf-pagina { padding-top: 12px; padding-bottom: 96px; max-width: 640px; }
+.nf-caixa { background: var(--card, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 16px; padding: 14px; margin-top: 0; }
+.nf-titulo { margin: 0; font-size: 17px; }
+.nf-form { display: flex; flex-direction: column; gap: 12px; }
+.nf-pagina .nf-form, .nf-pagina > .nf-resultado { background: var(--card, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 16px; padding: 14px; }
+.nf-secao { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border, #e5e7eb); padding-top: 12px; }
+.nf-secao h3 { margin: 0; font-size: 15px; font-weight: 800; }
+.nf-link { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #16a34a; color: #16a34a; background: transparent; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; width: auto; margin: 0; }
+.nf-link.ativo { background: #16a34a; color: #fff; }
+.nf-link.cinza { border-color: var(--border, #d1d5db); color: inherit; }
+.nf-etiqueta { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(37, 99, 235, .12); color: #1d4ed8; }
+.nf-sugestao { display: block; margin-top: 4px; border: none; background: rgba(22, 163, 74, .12); color: #15803d; border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; width: auto; }
+.nf-produto-nome { white-space: normal; }
+.nf-procura { position: relative; }
+.nf-lista-escolha { margin-top: 6px; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; overflow: hidden; }
+.nf-lista-escolha button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: none; border-bottom: 1px solid var(--border, #e5e7eb); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; margin: 0; }
+.nf-lista-escolha button:last-child { border-bottom: none; }
+.nf-lista-escolha small { opacity: .7; font-size: 12px; }
+.nf-escolher { display: flex; flex-direction: column; gap: 8px; }
+.nf-escolher .nf-busca { flex: 1; }
+.nf-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; max-height: 300px; overflow: auto; padding: 2px; }
+.nf-grade button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 58px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border, #e5e7eb); background: var(--card-2, #f9fafb); color: inherit; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; margin: 0; width: auto; }
+.nf-grade button:active { border-color: #16a34a; background: rgba(22, 163, 74, .1); }
+.nf-grade small { font-weight: 500; font-size: 12px; opacity: .7; }
+.nf-escolher-rodape { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.nf-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border, #e5e7eb); font-size: 14px; }
+.nf-item:last-of-type { border-bottom: none; }
+.nf-item-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.nf-item-nome { font-weight: 700; }
+.nf-tirar { border: none; background: var(--card-2, #f3f4f6); color: inherit; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; flex: 0 0 auto; margin: 0; }
+.nf-item-linha { display: flex; gap: 6px; align-items: center; }
+.nf-qtd { flex: 0 0 auto; display: flex; align-items: center; border: 1px solid var(--border, #d1d5db); border-radius: 10px; overflow: hidden; }
+.nf-qtd button { width: 30px; height: 38px; border: none; background: transparent; color: inherit; font-size: 18px; font-weight: 700; cursor: pointer; margin: 0; }
+.nf-qtd input { width: 40px; border: none !important; border-radius: 0 !important; text-align: center; padding: 0 2px !important; }
+.nf-preco { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; flex: 1 1 0; min-width: 0; }
+.nf-preco input { width: 100%; min-width: 0; }
+.nf-ncm { flex: 1 1 0; min-width: 0; width: auto; max-width: 120px; }
+.nf-item-nome, .nf-grade button span { color: var(--text, #111827); }
+body.dark .nf-item-nome, body.dark .nf-grade button span { color: #f3f4f6; }
+.nf-st-chip { height: 38px; min-width: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border, #d1d5db); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; margin: 0; width: auto; }
+.nf-st-chip.alto { height: 44px; }
+.nf-st-chip.ativo { background: #16a34a; border-color: #16a34a; color: #fff; }
+.nf-dica { font-size: 12px; color: #15803d; }
+.nf-dica.erro { color: #dc2626; }
+.nf-formas { display: flex; flex-wrap: wrap; gap: 6px; }
+.nf-formas button { border: 1px solid var(--border, #d1d5db); background: transparent; color: inherit; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; margin: 0; width: auto; }
+.nf-formas button.ativo { background: #16a34a; border-color: #16a34a; color: #fff; }
+.nf-acoes button.verde { background: #16a34a; border-color: #16a34a; color: #fff; }
+.nf-folha .nf-form .nf-secao:first-of-type { border-top: none; padding-top: 0; }
+
+body.dark .nf-caixa, body.dark .nf-pagina .nf-form, body.dark .nf-pagina > .nf-resultado { background: var(--card, #111); border-color: var(--border, #2a2a2a); color: #f3f4f6; }
+body.dark .nf-grade button { background: var(--card-2, #181818); border-color: var(--border, #2a2a2a); }
+body.dark .nf-qtd input, body.dark .nf-preco input { background: var(--card-2, #181818); border-color: var(--border, #2a2a2a); color: #f3f4f6; }
+body.dark .nf-qtd, body.dark .nf-st-chip, body.dark .nf-formas button, body.dark .nf-lista-escolha, body.dark .nf-lista-escolha button, body.dark .nf-secao, body.dark .nf-item { border-color: var(--border, #2a2a2a); }
+body.dark .nf-tirar { background: var(--card-3, #222); }
+body.dark .nf-link { color: #4ade80; border-color: #22c55e; }
+body.dark .nf-link.ativo { color: #fff; background: #16a34a; }
+body.dark .nf-dica, body.dark .nf-sugestao { color: #4ade80; }
+body.dark .nf-dica.erro { color: #f87171; }
+body.dark .nf-etiqueta { color: #93c5fd; background: rgba(59, 130, 246, .18); }
