@@ -22,7 +22,7 @@ import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
-import { imprimirPedidoEntrega } from "../../utils/print";
+import { gerarComprovanteHTML, imprimir, imprimirPedidoEntrega } from "../../utils/print";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import useNomeLoja from "../../hooks/useNomeLoja";
@@ -146,6 +146,9 @@ function Pedidos() {
   // Finalizar pedido sem forma de pagamento (balcão, mesa): pergunta como foi pago (Caixa e Finanças).
   const [pagarPedido, setPagarPedido] = useState(null);
   const [partesPagar, setPartesPagar] = useState({});
+  // Igual ao encerrar mesa: primeiro pergunta se quer comprovante, depois a forma de pagamento.
+  const [etapaPagar, setEtapaPagar] = useState("opcoes");
+  const [comprovantePagar, setComprovantePagar] = useState(true);
   useEffect(() => {
     const m = window.matchMedia?.("(min-width: 1000px)");
     if (!m) return;
@@ -296,10 +299,41 @@ function Pedidos() {
     // (se pagou de outro jeito na hora, é só trocar).
     const escolhida = FORMAS.find((f) => f.toLowerCase() === String(pedido.pagamento || "").toLowerCase());
     setPartesPagar(escolhida ? { [escolhida]: Number(pedido.total || 0).toFixed(2).replace(".", ",") } : {});
+    setEtapaPagar("opcoes");
+    setComprovantePagar(true);
     setPagarPedido(pedido);
   }
 
   // pagamento: forma única ("Pix") ou a lista de formas [{ forma, valor }] quando pagou em mais de uma.
+  /** Comprovante de consumo do cliente (impressora do salão), como no encerrar mesa. */
+  async function imprimirComprovante(pedido, lista, troco) {
+    if (!configImpressora.habilitada) return;
+    const itens = liquidar(pedido.itens || []);
+    if (!itens.length) return;
+    const total = Number(pedido.total || 0);
+    const somaItens = itens.reduce((t, i) => t + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0);
+    const taxa = Math.round((total - somaItens) * 100) / 100;
+    const linhas = pedido.tipo === "entrega" && taxa > 0 ? [...itens, { nome: "Taxa de entrega", qtd: 1, preco: taxa }] : itens;
+    const n = numeros[pedido.id] || numeros[pedido.numero];
+    const titulo =
+      pedido.tipo === "mesa"
+        ? `MESA ${pedido.mesa}`
+        : pedido.tipo === "entrega"
+          ? `${pedido.modo === "retirada" ? "RETIRADA" : "ENTREGA"}${pedido.numero ? ` #${pedido.numero}` : ""}`
+          : `BALCÃO${n ? ` · PEDIDO ${n}` : ""}`;
+    const cliente = pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : pedido.cliente || "";
+    const forma = (lista || []).map((x) => (lista.length > 1 ? `${x.forma} R$ ${formatarMoeda(x.valor)}` : x.forma)).join(" + ");
+    const html = gerarComprovanteHTML({
+      titulo,
+      cliente,
+      itens: linhas,
+      total: Math.max(total, somaItens),
+      formaPagamento: forma + (troco > 0 ? ` · Troco R$ ${formatarMoeda(troco)}` : ""),
+      config: configImpressora,
+    });
+    await imprimir(html, configImpressora.larguraPapel, { destino: "salao" }).catch(() => {});
+  }
+
   async function removerPedido(pedido, pagamento) {
     const lista = Array.isArray(pagamento) ? pagamento : null;
     const forma = lista ? (lista.length === 1 ? lista[0].forma : "Dividido") : pagamento;
@@ -594,13 +628,14 @@ function Pedidos() {
     </div>
   );
 
-  const modalPagamento = pagarPedido && (
-    <div className="modal-overlay" onClick={() => setPagarPedido(null)}>
-      <div className="modal-card pagar-card" role="dialog" aria-label="Como foi pago?" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-icon">💳</div>
-        <h2>Como foi pago?</h2>
+  const fecharPagar = () => setPagarPedido(null);
+  const modalPagamento = pagarPedido && (etapaPagar === "opcoes" ? (
+    <div className="modal-overlay" onClick={fecharPagar}>
+      <div className="modal-card" role="dialog" aria-label="Finalizar pedido" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-icon">{pagarPedido.tipo === "mesa" ? "🍽️" : pagarPedido.tipo === "entrega" ? "🛵" : "🛍️"}</div>
+        <h2>Finalizar {tituloPedido(pagarPedido)}?</h2>
         <p className="modal-total-encerrar">
-          {tituloPedido(pagarPedido)} · Total: <strong>R$ {formatarMoeda(pagarPedido.total)}</strong>
+          Total: <strong>R$ {formatarMoeda(pagarPedido.total)}</strong>
         </p>
         {pagarPedido.pagamento && (
           <p className="modal-total-encerrar">
@@ -608,10 +643,45 @@ function Pedidos() {
             {pagarPedido.troco ? ` (troco para R$ ${formatarMoeda(pagarPedido.troco)})` : ""}
           </p>
         )}
+        <div className="modal-acoes coluna">
+          <button
+            type="button"
+            className="modal-btn confirmar"
+            onClick={() => {
+              setComprovantePagar(true);
+              setEtapaPagar("pagamento");
+            }}
+          >
+            🖨️ Emitir comprovante
+          </button>
+          <button
+            type="button"
+            className="modal-btn secundario"
+            onClick={() => {
+              setComprovantePagar(false);
+              setEtapaPagar("pagamento");
+            }}
+          >
+            Finalizar sem comprovante
+          </button>
+          <button type="button" className="modal-btn cancelar" onClick={fecharPagar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div className="modal-overlay" onClick={fecharPagar}>
+      <div className="modal-card pagar-card" role="dialog" aria-label="Forma de pagamento" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-icon">💳</div>
+        <h2>Forma de pagamento</h2>
+        <p className="modal-total-encerrar">
+          {tituloPedido(pagarPedido)} · Total: <strong>R$ {formatarMoeda(pagarPedido.total)}</strong>
+        </p>
         <FormasPagamento valor={Number(pagarPedido.total || 0)} partes={partesPagar} onChange={setPartesPagar} />
         <div className="modal-acoes">
-          <button type="button" className="modal-btn cancelar" onClick={() => setPagarPedido(null)}>
-            Cancelar
+          <button type="button" className="modal-btn cancelar" onClick={() => setEtapaPagar("opcoes")}>
+            Voltar
           </button>
           <button
             type="button"
@@ -620,16 +690,20 @@ function Pedidos() {
               const r = resolverPartes(Number(pagarPedido.total || 0), partesPagar, null);
               if (!r.ok) return window.alert(r.erro);
               const p = pagarPedido;
+              const lista = r.lista.map(({ forma, valor }) => ({ forma, valor }));
               setPagarPedido(null);
-              void removerPedido(p, r.lista.map(({ forma, valor }) => ({ forma, valor })));
+              void (async () => {
+                if (comprovantePagar) await imprimirComprovante(p, lista, r.troco || 0);
+                await removerPedido(p, lista);
+              })();
             }}
           >
-            Confirmar
+            {comprovantePagar ? "Imprimir e finalizar" : "Confirmar e finalizar"}
           </button>
         </div>
       </div>
     </div>
-  );
+  ));
 
   return (
     <div className="container pedidos-pagina">

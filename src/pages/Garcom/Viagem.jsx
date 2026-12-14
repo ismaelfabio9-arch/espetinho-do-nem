@@ -66,6 +66,7 @@ function Viagem({ modo = "balcao", topo = null }) {
   const [nomeCliente, setNomeCliente] = useState("");
   const [nomeClienteInput, setNomeClienteInput] = useState("");
   const [editandoNomeCliente, setEditandoNomeCliente] = useState(false);
+  const nomeClienteAtual = nomeCliente;
 
   useEffect(() => {
     const cancelar = onSnapshot(collection(db, ...L(), "categorias"), (snapshot) => {
@@ -215,9 +216,11 @@ function Viagem({ modo = "balcao", topo = null }) {
     setDadosEntrega(null);
   }
 
-  function salvarNomeCliente() {
-    setNomeCliente(nomeClienteInput.trim());
+  // Balcão sem nome: pergunta para quem é antes de salvar (para chamar quem veio buscar).
+  function salvarComNome(nome) {
     setEditandoNomeCliente(false);
+    setNomeCliente(nome);
+    void salvarPedidoViagem(nome);
   }
 
   function mostrarNotificacao(texto) {
@@ -413,9 +416,15 @@ function Viagem({ modo = "balcao", topo = null }) {
 
   const salvar = () => (ehEntrega ? abrirDadosEntrega() : salvarPedidoViagem());
 
-  async function salvarPedidoViagem() {
+  async function salvarPedidoViagem(nomeInformado) {
     if (itensPedido.length === 0) {
       mostrarNotificacao("Adicione pelo menos 1 item antes de salvar.");
+      return;
+    }
+    const nomeCliente = String(nomeInformado ?? nomeClienteAtual).trim();
+    if (!nomeCliente && nomeInformado === undefined) {
+      setNomeClienteInput("");
+      setEditandoNomeCliente(true);
       return;
     }
     // Dois toques seguidos lançavam o pedido duas vezes.
@@ -484,104 +493,36 @@ function Viagem({ modo = "balcao", topo = null }) {
 
       {editandoNomeCliente && (
         <div className="modal-overlay">
-          <div className="modal-card">
-            <div className="modal-icon">✏️</div>
-
-            <h2>Nome do cliente</h2>
-
-            <p>Identifique o pedido viagem.</p>
-
+          <form
+            className="modal-card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (nomeClienteInput.trim()) salvarComNome(nomeClienteInput.trim());
+            }}
+          >
+            <div className="modal-icon">🛍️</div>
+            <h2>Para quem é o pedido?</h2>
+            <p>O nome sai na comanda e aparece em Pedidos, para chamar quem veio buscar.</p>
             <input
               className="input-cliente-mesa"
               type="text"
-              placeholder="Ex: Allan"
+              placeholder="Nome do cliente"
               value={nomeClienteInput}
               onChange={(e) => setNomeClienteInput(e.target.value)}
               autoFocus
             />
-
             <div className="modal-acoes">
-              <button
-                type="button"
-                className="modal-btn cancelar"
-                onClick={() => {
-                  setEditandoNomeCliente(false);
-                  setNomeClienteInput(nomeCliente);
-                }}
-              >
-                Cancelar
+              <button type="button" className="modal-btn cancelar" onClick={() => setEditandoNomeCliente(false)}>
+                Voltar
               </button>
-
-              <button
-                type="button"
-                className="modal-btn confirmar"
-                onClick={salvarNomeCliente}
-              >
-                Salvar
+              <button type="button" className="modal-btn secundario" onClick={() => salvarComNome("")}>
+                Salvar sem nome
+              </button>
+              <button type="submit" className="modal-btn confirmar" disabled={!nomeClienteInput.trim()}>
+                Salvar pedido
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {dadosEntrega?.aberto && (() => {
-        const d = dadosEntrega;
-        const muda = (campo) => (e) => setDadosEntrega({ ...d, [campo]: e.target.value, erro: "" });
-        const taxa = numeroDe(d.taxa);
-        return (
-          <div className="modal-overlay" onClick={() => !d.salvando && setDadosEntrega({ ...d, aberto: false })}>
-            <div className="modal-card entrega-dados" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Dados da entrega">
-              <h2>🛵 Dados da entrega</h2>
-              <label>Nome do cliente<input value={d.cliente} onChange={muda("cliente")} maxLength={60} autoFocus /></label>
-              <label>Telefone / WhatsApp<input value={d.telefone} onChange={muda("telefone")} inputMode="tel" maxLength={20} placeholder="(81) 9 9999-9999" /></label>
-              <label>Endereço (rua, número e bairro)<input value={d.endereco} onChange={muda("endereco")} maxLength={140} /></label>
-              <label>Ponto de referência (opcional)<input value={d.referencia} onChange={muda("referencia")} maxLength={100} /></label>
-              <label>Taxa de entrega (R$)<input value={d.taxa} onChange={muda("taxa")} inputMode="decimal" placeholder="0,00" /></label>
-              <div className="entrega-pagamento" role="radiogroup" aria-label="Pagamento na entrega">
-                {PAGAMENTOS.map((f) => (
-                  <button type="button" key={f} className={d.pagamento === f ? "ativo" : ""} aria-pressed={d.pagamento === f} onClick={() => setDadosEntrega({ ...d, pagamento: f, erro: "" })}>
-                    {f}
-                  </button>
-                ))}
-              </div>
-              {d.pagamento === "Dinheiro" && (
-                <label>Troco para quanto? (opcional)<input value={d.troco} onChange={muda("troco")} inputMode="decimal" placeholder="Ex.: 100" /></label>
-              )}
-              <label>Observação (opcional)<input value={d.obs} onChange={muda("obs")} maxLength={200} /></label>
-              <div className="entrega-totais">
-                <span>Itens</span><strong>R$ {moeda(total)}</strong>
-                <span>Entrega</span><strong>R$ {moeda(taxa)}</strong>
-                <span>Total</span><strong>R$ {moeda(total + taxa)}</strong>
-              </div>
-              {d.erro && <p className="entrega-erro">{d.erro}</p>}
-              <div className="modal-acoes">
-                <button type="button" className="modal-btn cancelar" onClick={() => setDadosEntrega({ ...d, aberto: false })}>
-                  Voltar
-                </button>
-                <button type="button" className="modal-btn confirmar" disabled={d.salvando} onClick={salvarPedidoEntrega} data-atalho="F8">
-                  {d.salvando ? <><span className="girando" aria-hidden="true" />Salvando…</> : "Salvar entrega"}
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {paraImprimir && (
-        <div className="modal-overlay">
-          <div className="modal-card">
-            <div className="modal-icon">🖨️</div>
-            <h2>{paraImprimir.titulo === "ENTREGA" ? "Entrega salva" : "Pedido viagem salvo"}</h2>
-            <p>{`Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}</p>
-            <div className="modal-acoes">
-              <button type="button" className="modal-btn cancelar" onClick={() => setParaImprimir(null)}>
-                Agora não
-              </button>
-              <button type="button" className="modal-btn confirmar" onClick={confirmarImpressaoCozinha} data-atalho="F1">
-                Imprimir na cozinha
-              </button>
-            </div>
-          </div>
+          </form>
         </div>
       )}
 
@@ -601,8 +542,18 @@ function Viagem({ modo = "balcao", topo = null }) {
               {nomeCliente ? ` - ${nomeCliente}` : ""}
             </h1>
 
-            {!ehEntrega && <button onClick={() => setEditandoNomeCliente(true)}>✏️</button>}
           </div>
+          {!ehEntrega && (
+            <input
+              className="input-cliente-mesa viagem-nome"
+              type="text"
+              placeholder="Nome de quem vai buscar"
+              aria-label="Nome do cliente"
+              value={nomeCliente}
+              onChange={(e) => setNomeCliente(e.target.value)}
+              maxLength={40}
+            />
+          )}
         </div>
 
         <div className="mesa-total">

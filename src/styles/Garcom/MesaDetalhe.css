@@ -1217,3 +1217,9 @@ body.dark .pixqr-bolha {
   background: #374151;
   color: #9aa4b2;
 }
+
+/* Balcão: nome de quem vai buscar, sempre à vista no topo. */
+.input-cliente-mesa.viagem-nome {
+  margin-top: 8px;
+  max-width: 320px;
+}

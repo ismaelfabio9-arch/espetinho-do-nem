@@ -230,12 +230,12 @@ export function gerarResumoDiaHTML(r, config) {
 }
 
 /** Documento 2 — Comprovante de consumo (entregue ao cliente). */
-export function gerarComprovanteHTML({ mesa, cliente, itens, total, formaPagamento, config, taxaCartao = 0, taxaPct = 0 }) {
+export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, formaPagamento, config, taxaCartao = 0, taxaPct = 0 }) {
   const agora = new Date();
   return `
     ${cabecalho(config)}
     <div class="linha-central negrito grande">COMPROVANTE DE CONSUMO</div>
-    <div class="linha-central negrito">MESA ${escapeHtml(mesa)}</div>
+    <div class="linha-central negrito">${escapeHtml(titulo || `MESA ${mesa}`)}</div>
     ${cliente ? `<div class="linha-central">Cliente: ${escapeHtml(cliente)}</div>` : ""}
     <div class="separador"></div>
     ${linhasDeItens(itens)}
