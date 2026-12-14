@@ -5,7 +5,64 @@ import { mesasApi } from "../tenant";
 import { mostrarFone } from "../utils/contato";
 import { lerHorarios, salvarHorarios, useEntrega } from "../utils/entrega";
 
-const VARIAVEIS = "{cliente} {loja} {pedido} {total} {itens} {endereco} {link}";
+// O que dá para pôr na mensagem: o dono toca no botão e o sistema põe o código certo no lugar do
+// cursor (ninguém precisa saber digitar as chaves). O exemplo mostra como o cliente vai receber.
+const VARIAVEIS = [
+  ["cliente", "Nome do cliente", "Maria"],
+  ["loja", "Nome da loja", "Sua Loja"],
+  ["pedido", "Nº do pedido", "#12"],
+  ["total", "Total", "R$ 45,90"],
+  ["itens", "Itens do pedido", "2x Espetinho de carne, 1x Refrigerante"],
+  ["endereco", "Endereço de entrega", "Rua das Flores, 120 - Centro"],
+  ["link", "Link", "https://iftechpe.com.br/..."],
+];
+const SO_CARDAPIO = ["cliente", "loja", "link"];
+
+function exemploDe(texto, chaves) {
+  const ex = Object.fromEntries(VARIAVEIS.filter(([k]) => chaves.includes(k)).map(([k, , v]) => [k, v]));
+  return String(texto || "").replace(/\{(\w+)\}/g, (todo, k) => (k in ex ? ex[k] : todo));
+}
+
+/** Caixa da mensagem com os botões "Nome do cliente", "Nº do pedido"... e o exemplo de como fica. */
+function CampoMensagem({ rotulo, valor, mudar, chaves = VARIAVEIS.map(([k]) => k) }) {
+  const ref = useRef(null);
+  function por(k) {
+    const el = ref.current;
+    const t = String(valor || "");
+    const ini = el ? el.selectionStart ?? t.length : t.length;
+    const fim = el ? el.selectionEnd ?? t.length : t.length;
+    const antes = t.slice(0, ini);
+    const pedaco = (antes && !/\s$/.test(antes) ? " " : "") + `{${k}}`;
+    const novo = (antes + pedaco + t.slice(fim)).slice(0, 1000);
+    mudar(novo);
+    requestAnimationFrame(() => {
+      if (!ref.current) return;
+      const pos = Math.min(novo.length, antes.length + pedaco.length);
+      ref.current.focus();
+      ref.current.setSelectionRange(pos, pos);
+    });
+  }
+  const exemplo = exemploDe(valor, chaves);
+  return (
+    <div className="wa-campo">
+      <textarea ref={ref} aria-label={rotulo} rows={3} maxLength={1000} value={valor || ""} onChange={(x) => mudar(x.target.value)} />
+      <div className="wa-chips" aria-label="Pôr na mensagem">
+        <span>Tocar para pôr:</span>
+        {VARIAVEIS.filter(([k]) => chaves.includes(k)).map(([k, nome]) => (
+          <button key={k} type="button" className="wa-chip" onClick={() => por(k)}>
+            + {nome}
+          </button>
+        ))}
+      </div>
+      {exemplo.trim() && (
+        <div className="wa-exemplo">
+          <small>Como o cliente recebe:</small>
+          <p>{exemplo}</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Respostas automáticas do robô (o servidor monta o texto com o que está no sistema).
 const RESPOSTAS = [
@@ -275,17 +332,15 @@ export default function WhatsAppAuto() {
                 <label>
                   <input type="checkbox" checked={!!avisos[e.id]?.on} onChange={(x) => mudar(e.id, "on", x.target.checked)} /> <b>{e.nome}</b> <span>({e.quando})</span>
                 </label>
-                {avisos[e.id]?.on && <textarea aria-label={`Mensagem: ${e.nome}`} rows={2} maxLength={1000} value={avisos[e.id]?.texto || ""} onChange={(x) => mudar(e.id, "texto", x.target.value)} />}
+                {avisos[e.id]?.on && <CampoMensagem rotulo={`Mensagem: ${e.nome}`} valor={avisos[e.id]?.texto} mudar={(v) => mudar(e.id, "texto", v)} />}
               </div>
             ))}
-            <small>Pode usar: {VARIAVEIS}</small>
             {resposta && !cfg.pelaIftech && (
               <div className="wa-aviso">
                 <label>
                   <input type="checkbox" checked={!!resposta.on} onChange={(x) => setResposta({ ...resposta, on: x.target.checked })} /> <b>Mandar o cardápio</b> <span>(quando o cliente pergunta "o que tem?", "cardápio", "preço")</span>
                 </label>
-                {resposta.on && <textarea aria-label="Mensagem: mandar o cardápio" rows={2} maxLength={1000} value={resposta.texto || ""} onChange={(x) => setResposta({ ...resposta, texto: x.target.value })} />}
-                {resposta.on && <small>Pode usar: {"{cliente} {loja} {link}"}</small>}
+                {resposta.on && <CampoMensagem rotulo="Mensagem: mandar o cardápio" valor={resposta.texto} mudar={(v) => setResposta({ ...resposta, texto: v })} chaves={SO_CARDAPIO} />}
               </div>
             )}
             {respostas && !cfg.pelaIftech && (
