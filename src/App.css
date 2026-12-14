@@ -618,3 +618,9 @@ html, body { margin: 0; padding: 0; }
 body > #root { min-height: 100vh; }
 /* Conta da mesa no tema claro: Pix, Débito e Crédito claros (não pretos) */
 html body:not(.dark) .cp-receber .formas-pagamento button:not(.ativo) { background: #fff !important; border: 1px solid #d1d5db !important; color: #111827 !important; }
+
+/* Caixinhas de marcar do sistema: verdes e do tamanho do dedo (zero especificidade: quem tiver
+   estilo próprio continua mandando). */
+:where(input[type="checkbox"], input[type="radio"]) { accent-color: #16a34a; width: 20px; height: 20px; flex-shrink: 0; cursor: pointer; vertical-align: middle; }
+:where(label) > :where(input[type="checkbox"], input[type="radio"]):first-child { margin: 0 10px 0 0; }
+body.dark :where(input[type="checkbox"], input[type="radio"]) { accent-color: #22c55e; }

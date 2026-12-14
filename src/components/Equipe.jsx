@@ -65,9 +65,9 @@ export default function Equipe() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="e-mail Google do garçom"
-            style={{ flex: 1, minWidth: 0, height: 40, borderRadius: 8, border: "1px solid #ccc", padding: "0 10px" }}
+            className="equipe-email"
           />
-          <button disabled={busy} style={{ height: 40, padding: "0 14px", borderRadius: 8, border: "none", background: "#e11d48", color: "#fff", fontWeight: 600 }}>
+          <button disabled={busy} className="equipe-add">
             Adicionar
           </button>
         </form>

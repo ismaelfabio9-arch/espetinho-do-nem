@@ -148,3 +148,42 @@ body.dark .taxas-divisor {
 body.dark .loc-btn { color: var(--green, #22c55e); border-color: var(--green, #22c55e); }
 .loc-ok { margin: 0; font-size: 14px; color: #16a34a; font-weight: 600; }
 .loc-ok a { color: inherit; }
+
+/* ── Acabamento (cara do sistema) ── */
+.config-card { align-items: flex-start; }
+.config-card > div:not(.config-icon) { min-width: 0; }
+/* Linha de marcar: caixinha + texto alinhados, com espaço */
+.taxas-passar { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin: 10px 0 4px; cursor: pointer; line-height: 1.3; }
+.taxas-passar input { margin: 0 !important; }
+/* Taxa fixa / Por distância: botões de escolha do sistema */
+.taxas-form .online-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2, #f3f4f6); margin: 14px 0 10px; }
+.taxas-form .online-opcoes button { padding: 11px 8px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.taxas-form .online-opcoes button.ativo { background: #16a34a; border-color: #16a34a; color: #fff; }
+body.dark .taxas-form .online-opcoes { background: var(--card-3, #222); }
+body.dark .taxas-form .online-opcoes button.ativo { background: #16a34a; color: #fff; }
+.taxas-linha input[inputmode] { width: 140px; box-sizing: border-box; height: 44px; }
+.taxas-botoes { margin-top: 12px; }
+.taxas-botoes button, .taxas-botoes .online-abrir { min-height: 44px; font-size: 15px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.online-abrir { font-size: 15px; }
+/* Link curto: mesmo cartão do sistema (sem o azul), campo dentro da caixa e botão de altura certa */
+.online-apelido { padding: 14px; background: var(--card-2, #f9fafb); border: 1px solid var(--border, #e5e7eb); gap: 10px; }
+.online-apelido > strong { font-size: 15px; }
+.online-apelido .taxas-linha { flex-direction: column; align-items: stretch !important; gap: 10px !important; }
+.online-apelido .taxas-linha > label { width: 100%; min-width: 0; }
+.online-apelido-in { width: 100%; box-sizing: border-box; height: 46px; }
+.online-apelido-in input { height: 100%; font-size: 15px; }
+.online-apelido .btn-verde { width: 100%; min-height: 46px; padding: 0 14px; font-size: 15px; }
+.online-url { border-style: solid !important; background: var(--card, #fff); }
+body.dark .online-apelido { background: var(--card-2, #181818); border-color: var(--border, #2a2a2a); }
+body.dark .online-apelido-in { background: var(--card, #111); border-color: var(--border, #2a2a2a); }
+body.dark .online-url { background: var(--card, #111); border-color: var(--border, #2a2a2a); }
+.online-qr { display: block; margin-top: 6px; }
+/* Botão de contorno (Configurar, Fazer o cadastro...): do mesmo tamanho em todo lugar */
+.taxas-editar { font-size: 14px; padding: 8px 14px; }
+/* Equipe: campo e botão do sistema (verde, não vermelho) */
+.equipe-email { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--border, #d1d5db); padding: 0 12px; font: inherit; font-size: 15px; background: var(--card, #fff); color: inherit; }
+.equipe-add { height: 44px; padding: 0 16px; border-radius: 10px; border: none; background: #16a34a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.equipe-add:disabled { opacity: .6; }
+body.dark .equipe-email { background: var(--card-2, #181818); border-color: var(--border, #2a2a2a); }
+.online-apelido-in input { background: transparent !important; box-shadow: none !important; border: 0 !important; width: auto !important; margin: 0 !important; border-radius: 0 !important; }
+.online-apelido-in span { align-self: stretch; display: flex; align-items: center; }
