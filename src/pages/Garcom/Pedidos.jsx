@@ -499,7 +499,7 @@ function Pedidos() {
             </p>
           )}
           <p>
-            Paga na {pedido.modo === "entrega" ? "entrega" : "retirada"}: <strong>{pedido.pagamento}</strong>
+            {pedido.pago === true ? "Já pago online" : `Paga na ${pedido.modo === "entrega" ? "entrega" : "retirada"}`}: <strong>{pedido.pagamento}</strong>
             {pedido.troco ? ` · troco para R$ ${formatarMoeda(pedido.troco)}` : ""}
           </p>
           {pedido.obs && <p>Obs.: {pedido.obs}</p>}
