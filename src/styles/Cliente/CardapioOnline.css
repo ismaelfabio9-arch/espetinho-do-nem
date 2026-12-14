@@ -33,6 +33,11 @@ body.dark .online { --o-bg: #0b0b0b; --o-card: #151515; --o-txt: #f3f4f6; --o-mu
 .online-geo { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
 .online-geo-msg { margin: 0; font-size: 13px; color: var(--o-mut, #6b7280); }
 .online-geo-ok { margin: 0; font-size: 14px; font-weight: 700; color: #15803d; }
+.online-ifood-end { display: flex; flex-direction: column; gap: 10px; }
+.online-ifood-end.erro input { border-color: #dc2626; }
+.online-linha2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.online-linha2 label, .online-linha2 input { min-width: 0; }
+.online-linha2:has(.online-uf) { grid-template-columns: 1fr 90px; }
 .online-feito { text-align: center; align-items: center; }
 .online-feito-icone { font-size: 44px; }
 .online-feito p { margin: 0; color: var(--o-mut); }

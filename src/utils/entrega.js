@@ -109,6 +109,8 @@ export function lerEntrega(cfg) {
     endereco: String(e.endereco || "").trim().slice(0, 200),
     faixas: lerFaixas(e.faixas),
     horarios: lerHorarios(e),
+    // iFood Entrega ligado pela IFTech: o cardápio pede o endereço em partes (CEP, rua, número…) e o GPS.
+    ifood: cfg?.entregaIfood === true,
     carregado: !!cfg,
   };
 }

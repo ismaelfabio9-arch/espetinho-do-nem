@@ -68,7 +68,7 @@ export default function CardapioOnline() {
   const [querMais, setQuerMais] = useState(null); // sugestões guardadas ao abrir (o que o cliente toca não some)
   const [ofereceu, setOfereceu] = useState(false);
   const g = lerGuardado();
-  const [form, setForm] = useState({ modo: "entrega", cliente: g.cliente || "", telefone: g.telefone || "", endereco: g.endereco || "", referencia: g.referencia || "", pagamento: "", troco: "", obs: "" });
+  const [form, setForm] = useState({ modo: "entrega", cliente: g.cliente || "", telefone: g.telefone || "", endereco: g.endereco || "", referencia: g.referencia || "", cep: g.cep || "", rua: g.rua || "", numero: g.numero || "", complemento: g.complemento || "", bairro: g.bairro || "", cidade: g.cidade || "", uf: g.uf || "", pagamento: "", troco: "", obs: "" });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState({ texto: "", campo: "" });
   const [feito, setFeito] = useState(null);
@@ -79,6 +79,28 @@ export default function CardapioOnline() {
   const [local, setLocal] = useState(null);
   const [geoMsg, setGeoMsg] = useState("");
   const [pegandoLocal, setPegandoLocal] = useState(false);
+  // iFood Entrega: busca rua, bairro e cidade pelo CEP (ViaCEP), sem apagar o que o cliente já escreveu.
+  const [cepMsg, setCepMsg] = useState("");
+  async function buscarCep(valor) {
+    const cep = String(valor || "").replace(/\D/g, "");
+    if (cep.length !== 8) return;
+    setCepMsg("Buscando o CEP…");
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+      const d = r.ok ? await r.json() : null;
+      if (!d || d.erro) return setCepMsg("CEP não encontrado. Confira ou escreva o endereço.");
+      setForm((f) => ({
+        ...f,
+        rua: f.rua || String(d.logradouro || "").slice(0, 120),
+        bairro: f.bairro || String(d.bairro || "").slice(0, 80),
+        cidade: String(d.localidade || f.cidade || "").slice(0, 60),
+        uf: String(d.uf || f.uf || "").slice(0, 2).toUpperCase(),
+      }));
+      setCepMsg("");
+    } catch {
+      setCepMsg("Não deu pra buscar o CEP. Escreva o endereço.");
+    }
+  }
   function pegarMinhaLocal() {
     setPegandoLocal(true);
     setGeoMsg("Pegando sua localização…");
@@ -132,9 +154,10 @@ export default function CardapioOnline() {
   const temRetirada = entrega.retirada;
   const modo = temRetirada ? form.modo : "entrega";
   const ehKm = entrega.modoTaxa === "km";
+  const ehIfood = entrega.ifood === true; // entregador do iFood: endereço em partes + GPS
   const distancia = ehKm && entrega.loja && local ? distanciaKm(entrega.loja, local) : null;
   const taxaKm = distancia === null ? null : taxaPorDistancia(entrega.faixas, distancia);
-  const precisaLocal = modo === "entrega" && ehKm && !local; // ainda não compartilhou a localização
+  const precisaLocal = modo === "entrega" && (ehKm || ehIfood) && !local; // ainda não compartilhou a localização
   const foraDeArea = modo === "entrega" && ehKm && distancia !== null && taxaKm === null; // além da última faixa
   const taxaEntrega = modo !== "entrega" ? 0 : ehKm ? (taxaKm ?? 0) : entrega.taxa;
   const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
@@ -205,6 +228,12 @@ export default function CardapioOnline() {
     if (erro.campo === campo) setErro({ texto: "", campo: "" });
   };
 
+  const enderecoMontado = [[form.rua, form.numero].filter(Boolean).join(", "), form.complemento, form.bairro, [form.cidade, form.uf].filter(Boolean).join("/"), form.cep && `CEP ${form.cep}`]
+    .map((x) => String(x || "").trim())
+    .filter(Boolean)
+    .join(" - ")
+    .slice(0, 160);
+
   async function enviar() {
     setErro({ texto: "", campo: "" });
     setEnviando(true);
@@ -216,9 +245,12 @@ export default function CardapioOnline() {
           modo,
           cliente: form.cliente,
           telefone: form.telefone,
-          endereco: form.endereco,
+          endereco: ehIfood && modo === "entrega" ? enderecoMontado : form.endereco,
           referencia: form.referencia,
-          ...(modo === "entrega" && ehKm && local ? { lat: local.lat, lng: local.lng } : {}),
+          ...(modo === "entrega" && (ehKm || ehIfood) && local ? { lat: local.lat, lng: local.lng } : {}),
+          ...(modo === "entrega" && ehIfood
+            ? { enderecoIfood: { cep: form.cep.replace(/\D/g, ""), rua: form.rua, numero: form.numero, complemento: form.complemento, bairro: form.bairro, cidade: form.cidade, uf: form.uf, referencia: form.referencia } }
+            : {}),
           pagamento: form.pagamento,
           troco: form.pagamento === "Dinheiro" ? form.troco : "",
           obs: form.obs,
@@ -227,7 +259,7 @@ export default function CardapioOnline() {
         false
       );
       try {
-        localStorage.setItem(GUARDADO, JSON.stringify({ cliente: form.cliente, telefone: form.telefone, endereco: form.endereco, referencia: form.referencia }));
+        localStorage.setItem(GUARDADO, JSON.stringify({ cliente: form.cliente, telefone: form.telefone, endereco: form.endereco, referencia: form.referencia, cep: form.cep, rua: form.rua, numero: form.numero, complemento: form.complemento, bairro: form.bairro, cidade: form.cidade, uf: form.uf }));
       } catch {
         /* sem armazenamento */
       }
@@ -427,18 +459,56 @@ export default function CardapioOnline() {
           </label>
           {modo === "entrega" && (
             <>
-              <label className={erro.campo === "endereco" ? "erro" : ""}>
-                Endereço (rua, número e bairro)
-                <input value={form.endereco} onChange={muda("endereco")} maxLength={160} autoComplete="street-address" />
-              </label>
+              {ehIfood ? (
+                <div className={`online-ifood-end ${erro.campo === "endereco" ? "erro" : ""}`}>
+                  <label>
+                    CEP
+                    <input value={form.cep} onChange={(e) => { muda("cep")(e); buscarCep(e.target.value); }} onBlur={(e) => buscarCep(e.target.value)} inputMode="numeric" maxLength={9} autoComplete="postal-code" placeholder="00000-000" />
+                  </label>
+                  {cepMsg && <p className="online-geo-msg">{cepMsg}</p>}
+                  <label>
+                    Rua
+                    <input value={form.rua} onChange={muda("rua")} maxLength={120} autoComplete="address-line1" />
+                  </label>
+                  <div className="online-linha2">
+                    <label>
+                      Número
+                      <input value={form.numero} onChange={muda("numero")} maxLength={12} placeholder="Ex.: 120 ou S/N" />
+                    </label>
+                    <label>
+                      Complemento
+                      <input value={form.complemento} onChange={muda("complemento")} maxLength={60} placeholder="Apto, bloco…" autoComplete="address-line2" />
+                    </label>
+                  </div>
+                  <label>
+                    Bairro
+                    <input value={form.bairro} onChange={muda("bairro")} maxLength={80} />
+                  </label>
+                  <div className="online-linha2">
+                    <label>
+                      Cidade
+                      <input value={form.cidade} onChange={muda("cidade")} maxLength={60} autoComplete="address-level2" />
+                    </label>
+                    <label className="online-uf">
+                      UF
+                      <input value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value.toUpperCase().slice(0, 2) })} maxLength={2} autoComplete="address-level1" />
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <label className={erro.campo === "endereco" ? "erro" : ""}>
+                  Endereço (rua, número e bairro)
+                  <input value={form.endereco} onChange={muda("endereco")} maxLength={160} autoComplete="street-address" />
+                </label>
+              )}
               <label>
                 Ponto de referência (opcional)
                 <input value={form.referencia} onChange={muda("referencia")} maxLength={120} />
               </label>
-              {ehKm && (
+              {(ehKm || ehIfood) && (
                 <div className="online-geo">
                   <button type="button" className={local ? "online-abrir" : "online-btn"} onClick={pegarMinhaLocal} disabled={pegandoLocal}>
-                    {pegandoLocal ? "Pegando sua localização…" : local ? "Localização confirmada ✓ (tocar pra refazer)" : "Usar minha localização para calcular a entrega"}
+                    {pegandoLocal ? "Pegando sua localização…" : local ? "Localização confirmada ✓ (tocar pra refazer)" : ehKm ? "Usar minha localização para calcular a entrega" : "Usar minha localização (para o entregador achar você)"}
                   </button>
                   {geoMsg && <p className="online-geo-msg">{geoMsg}</p>}
                   {local && !foraDeArea && distancia !== null && (
@@ -447,7 +517,7 @@ export default function CardapioOnline() {
                   {foraDeArea && (
                     <p className="online-erro">Você está a cerca de {moeda(distancia)} km — fora da área de entrega desta loja. {temRetirada ? "Você pode escolher retirar no balcão." : ""}</p>
                   )}
-                  {precisaLocal && <p className="online-geo-msg">Precisamos da sua localização para calcular a taxa de entrega por distância.</p>}
+                  {precisaLocal && <p className="online-geo-msg">{ehKm ? "Precisamos da sua localização para calcular a taxa de entrega por distância." : "Precisamos da sua localização para o entregador do iFood chegar até você."}</p>}
                 </div>
               )}
             </>

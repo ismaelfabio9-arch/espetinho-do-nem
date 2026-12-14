@@ -77,6 +77,19 @@ export default function AcompanharPedido({ pedidoId }) {
               ))}
             </ol>
             <p className="acomp-situacao">{dado.texto}</p>
+            {dado.ifood?.texto && (
+              <div className="acomp-ifood">
+                <p>
+                  🛵 <strong>{dado.ifood.texto}</strong>
+                  {dado.ifood.entregador ? ` · ${dado.ifood.entregador}` : ""}
+                </p>
+                {/^https:\/\//.test(dado.ifood.rastreio || "") && (
+                  <a className="online-btn acomp-ifood-link" href={dado.ifood.rastreio} target="_blank" rel="noopener noreferrer">
+                    Acompanhar o entregador
+                  </a>
+                )}
+              </div>
+            )}
             {Array.isArray(dado.itens) && dado.itens.length > 0 && (
               <ul className="acomp-itens">
                 {dado.itens.map((i, k) => (

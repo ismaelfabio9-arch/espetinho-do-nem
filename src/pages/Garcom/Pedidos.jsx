@@ -29,6 +29,7 @@ import useNomeLoja from "../../hooks/useNomeLoja";
 import { mostrarFone, numeroWhats, propsWhatsEquipe, textoMotoboy, useAppWhats, useMotoboy } from "../../utils/contato";
 import FormasPagamento, { FORMAS, resolverPartes } from "../../components/FormasPagamento";
 import "../../components/QuerMais.css";
+import { useEntrega } from "../../utils/entrega";
 
 // Painel: separa os pedidos em Mesas, Balcão (viagem) e Entregas. No computador, uma coluna para cada.
 const GRUPOS = [
@@ -96,6 +97,23 @@ function Pedidos() {
   const nomeLoja = useNomeLoja();
   const motoboy = useMotoboy();
   const appWhats = useAppWhats();
+  const temIfood = useEntrega().ifood === true;
+  // iFood Entrega: pedido em que o botão está trabalhando e a mensagem de erro de cada pedido.
+  const [ifoodOcupado, setIfoodOcupado] = useState("");
+  const [ifoodMsg, setIfoodMsg] = useState({});
+  async function ifoodOp(pedido, op) {
+    if (op === "cancelar" && !window.confirm("Cancelar o entregador do iFood deste pedido?")) return;
+    setIfoodOcupado(pedido.id);
+    setIfoodMsg((m) => ({ ...m, [pedido.id]: "" }));
+    try {
+      await mesasApi("_ifood", { op, pedidoId: pedido.id });
+      registrar({ area: "pedidos", acao: op === "chamar" ? "Chamou entregador iFood" : "Cancelou entregador iFood", texto: tituloPedido(pedido) });
+    } catch (e) {
+      setIfoodMsg((m) => ({ ...m, [pedido.id]: e.message || "Não foi possível falar com o iFood agora." }));
+    } finally {
+      setIfoodOcupado("");
+    }
+  }
   const [pedidos, setPedidos] = useState([]);
   const [nomesMesas, setNomesMesas] = useState({});
   // Número curto do dia (1, 2, 3…) de cada pedido que já foi impresso, e o relógio para o "há X min".
@@ -439,6 +457,40 @@ function Pedidos() {
               🛵 Chamar motoboy
             </a>
           )}
+          {pedido.modo === "entrega" && temIfood && (() => {
+            const f = pedido.ifood && typeof pedido.ifood === "object" ? pedido.ifood : {};
+            const ativo = f.orderId && !["cancelada", "entregue"].includes(f.situacao);
+            const ocupado = ifoodOcupado === pedido.id;
+            const msg = ifoodMsg[pedido.id] || (!ativo && f.erro) || "";
+            return (
+              <div className="pedido-ifood">
+                {f.orderId && (
+                  <p className="pedido-ifood-status">
+                    <strong>iFood:</strong> {f.texto || "Entregador chamado"}
+                    {f.entregador ? ` · ${f.entregador}` : ""}
+                    {Number(f.valor) > 0 ? ` · R$ ${formatarMoeda(f.valor)}` : ""}
+                    {f.minMin && f.maxMin && ativo ? ` · ${f.minMin}-${f.maxMin} min` : ""}
+                  </p>
+                )}
+                {msg && <p className="pedido-ifood-erro">{msg}</p>}
+                <div className="pedido-ifood-acoes">
+                  {!ativo && f.situacao !== "entregue" && (
+                    <button type="button" className="pedido-ifood-btn" disabled={ocupado} onClick={() => void ifoodOp(pedido, "chamar")}>
+                      {ocupado ? "Chamando…" : f.orderId ? "Chamar entregador iFood de novo" : "Chamar entregador iFood"}
+                    </button>
+                  )}
+                  {ativo && f.rastreio && /^https:\/\//.test(f.rastreio) && (
+                    <a className="pedido-ifood-link" href={f.rastreio} target="_blank" rel="noopener noreferrer">Ver no mapa</a>
+                  )}
+                  {ativo && (
+                    <button type="button" className="pedido-ifood-cancelar" disabled={ocupado} onClick={() => void ifoodOp(pedido, "cancelar")}>
+                      Cancelar entregador
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
           {pedido.modo === "entrega" && (
             <p>
               {pedido.endereco}

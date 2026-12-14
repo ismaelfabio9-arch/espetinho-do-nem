@@ -201,3 +201,13 @@ html body .pc2 .pc2-entregue { background: var(--c-box); color: var(--c-mute); }
 }
 /* Item que entrou na mesa depois que a cozinha começou. */
 .pc2-novo { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-style: normal; font-weight: 800; text-transform: uppercase; vertical-align: 1px; }
+
+/* iFood Entrega: status do entregador e botões no pedido de casa */
+.pedido-ifood { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgba(234, 29, 44, 0.08); border: 1px solid rgba(234, 29, 44, 0.25); }
+.pedido-ifood p { margin: 0; }
+.pedido-ifood-erro { color: #dc2626; font-size: 13px; }
+.pedido-ifood-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.pedido-ifood-btn { background: #ea1d2c; color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+.pedido-ifood-btn:disabled, .pedido-ifood-cancelar:disabled { opacity: 0.6; cursor: default; }
+.pedido-ifood-cancelar { background: transparent; color: #dc2626; border: 1px solid #dc2626; border-radius: 8px; padding: 7px 12px; font-weight: 700; cursor: pointer; }
+.pedido-ifood-link { align-self: center; color: #ea1d2c; font-weight: 700; }
