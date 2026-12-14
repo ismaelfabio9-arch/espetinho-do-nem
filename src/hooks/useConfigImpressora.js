@@ -13,6 +13,8 @@ export const CONFIG_IMPRESSORA_PADRAO = {
   endereco: "",
   telefone: "",
   mensagemRodape: "Obrigado pela preferência!",
+  // Aviso em destaque nas contas do salão (não sai na comanda da cozinha). Em branco = não sai.
+  avisoConta: "PAGAMENTO: DIRIJA-SE AO CAIXA",
 };
 
 export function useConfigImpressora() {

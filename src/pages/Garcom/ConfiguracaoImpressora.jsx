@@ -327,6 +327,16 @@ function ConfiguracaoImpressora() {
             onChange={(e) => atualizarCampo("mensagemRodape", e.target.value)}
           />
         </label>
+
+        <label className="impressora-campo">
+          <span>Aviso em destaque na conta do salão (não sai na cozinha)</span>
+          <input
+            value={config.avisoConta}
+            onChange={(e) => atualizarCampo("avisoConta", e.target.value)}
+            placeholder="Em branco: não imprime aviso"
+            maxLength={60}
+          />
+        </label>
       </div>
 
       <div className="impressora-acoes">

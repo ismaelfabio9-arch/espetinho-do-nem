@@ -814,6 +814,7 @@ if (pedidosDaMesa.length === 0) {
       total: totalParaImprimir,
       observacoes,
       config: configImpressora,
+      avisoConta: destino === "salao",
     });
 
     return imprimir(html, configImpressora.larguraPapel, { destino });

@@ -135,7 +135,14 @@ function escapeHtml(texto) {
 }
 
 /** Documento 1 — Comanda/Pedido (uso interno: cozinha/atendimento). */
-export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, total, observacoes, config }) {
+/** Aviso em destaque nas contas do salão (ex.: "PAGAMENTO: DIRIJA-SE AO CAIXA"). Em branco = não sai. */
+export const AVISO_CONTA_PADRAO = "PAGAMENTO: DIRIJA-SE AO CAIXA";
+function avisoDaConta(config) {
+  const texto = String(config?.avisoConta ?? AVISO_CONTA_PADRAO).trim();
+  return texto ? `<div class="aviso-caixa linha-central negrito grande">${escapeHtml(texto)}</div>` : "";
+}
+
+export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, total, observacoes, config, avisoConta = false }) {
   const agora = new Date();
   return `
     ${cabecalho(config)}
@@ -151,6 +158,7 @@ export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, t
       <span>R$ ${formatarMoeda(total)}</span>
     </div>
     ${observacoes ? `<div class="separador"></div><div class="pequeno">Obs: ${escapeHtml(observacoes)}</div>` : ""}
+    ${avisoConta ? avisoDaConta(config) : ""}
     <div class="separador"></div>
     <div class="linha-central pequeno">
       ${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR")}
@@ -251,6 +259,7 @@ export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, form
       <span>R$ ${formatarMoeda(total + taxaCartao)}</span>
     </div>
     ${formaPagamento ? `<div class="linha-central">Pagamento: ${escapeHtml(formaPagamento)}</div>` : ""}
+    ${avisoDaConta(config)}
     <div class="separador"></div>
     <div class="linha-central pequeno">
       ${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR")}
@@ -486,6 +495,21 @@ export function desenharCupomCanvas(doc, largura, pontos) {
     }
     var px = tamanho(el);
     var alturaLinha = Math.round(px * 1.3);
+    if (el.classList.contains("aviso-caixa")) {
+      // Caixa com borda grossa e o texto no meio: chama a atenção sem mudar o resto do cupom.
+      var linhasAviso = quebrar(limpo(el), px, util - 16);
+      y += 8;
+      var topo = y;
+      y += 6;
+      for (var a = 0; a < linhasAviso.length; a++) {
+        comandos.push({ tipo: "texto", texto: linhasAviso[a], px: px, y: y, alinhar: "center" });
+        y += alturaLinha;
+      }
+      y += 6;
+      comandos.push({ tipo: "caixa", y: topo, h: y - topo });
+      y += 4;
+      continue;
+    }
     if (el.classList.contains("linha-item")) {
       var partes = el.children;
       var direita = partes.length > 1 ? limpo(partes[partes.length - 1]) : "";
@@ -524,6 +548,16 @@ export function desenharCupomCanvas(doc, largura, pontos) {
   ctx.textBaseline = "top";
   for (var c = 0; c < comandos.length; c++) {
     var cmd = comandos[c];
+    if (cmd.tipo === "caixa") {
+      var esp = Math.max(3, Math.round(3 * escala));
+      var x0 = Math.round(margem * escala), x1 = Math.round((largura - margem) * escala);
+      var y0 = Math.round(cmd.y * escala), y1 = Math.round((cmd.y + cmd.h) * escala);
+      ctx.fillRect(x0, y0, x1 - x0, esp);
+      ctx.fillRect(x0, y1 - esp, x1 - x0, esp);
+      ctx.fillRect(x0, y0, esp, y1 - y0);
+      ctx.fillRect(x1 - esp, y0, esp, y1 - y0);
+      continue;
+    }
     if (cmd.tipo === "tracejado") {
       var traco = 6 * escala;
       for (var x = margem * escala; x < (largura - margem) * escala; x += traco * 1.6) {
@@ -610,6 +644,7 @@ export function imprimirAqui(conteudoHTML, larguraPapel = "58mm", semJanela = fa
         ".pequeno { font-size: 12px; }" +
         ".separador { border-top: 2px dashed #000; margin: 8px 0; }" +
         ".detalhe { font-size: 14px; font-weight: 400; padding: 1px 0; }" +
+        ".aviso-caixa { border: 3px solid #000; padding: 6px 4px; margin: 8px 0 4px; }" +
         ".linha-item { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }" +
         ".cupom-imagem { display: block; width: " + largura + "px; margin: 0 auto; image-rendering: pixelated; }" +
         // Botão para sair da tela de impressão (no celular a janela fica por cima do sistema).
