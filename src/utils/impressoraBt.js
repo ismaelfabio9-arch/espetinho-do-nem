@@ -164,7 +164,9 @@ async function abrir(d) {
       // Tenta se reconectar sozinha neste mesmo aparelho (não precisa de toque: a permissão já foi
       // dada). "dispositivo === d" garante que não reconecta depois de a pessoa ter pedido para
       // esquecer a impressora (btDesconectar já zerou "dispositivo" antes desse evento chegar).
-      if (dispositivo === d) conectarUmaVezSo(d).catch(() => {});
+      // Com o sistema em segundo plano (saiu do app, tela apagou) o Chrome não deixa: reconecta
+      // sozinha assim que o sistema volta para a tela (ver vigiar abaixo).
+      if (dispositivo === d && !escondido()) religar();
     });
   }
   try {
@@ -232,6 +234,62 @@ export async function btReconectar() {
     return false;
   }
 }
+
+// ------------------------------------------------------------------ manter conectada
+// O Chrome do Android derruba o Bluetooth da página quando ela sai da tela (outro app, tela
+// apagada). Para a impressora não "sair sozinha": (1) a tela não apaga enquanto a impressora está
+// conectada no sistema; (2) ao voltar para o sistema, reconecta sozinha, sem toque; (3) enquanto o
+// sistema está na tela e ela caiu, tenta de novo de tempos em tempos.
+const escondido = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+let religando = false;
+/** Reconecta sem perguntar, algumas vezes seguidas (a impressora às vezes demora a aceitar). */
+async function religar() {
+  if (religando || btConectada() || !btNomeSalvo()) return;
+  religando = true;
+  try {
+    for (const pausa of [0, 1500, 4000]) {
+      if (pausa) await esperar(pausa);
+      if (btConectada() || escondido() || !btNomeSalvo()) break;
+      if (await btReconectar()) break;
+    }
+  } finally {
+    religando = false;
+  }
+}
+
+let travaTela = null;
+async function manterTelaLigada() {
+  try {
+    if (btConectada() && !escondido() && !travaTela && navigator.wakeLock?.request) {
+      travaTela = await navigator.wakeLock.request("screen");
+      travaTela.addEventListener?.("release", () => {
+        travaTela = null;
+      });
+    } else if (!btConectada() && !btNomeSalvo() && travaTela) {
+      await travaTela.release();
+      travaTela = null;
+    }
+  } catch {
+    travaTela = null; // economia de bateria ligada ou navegador sem suporte: segue sem
+  }
+}
+
+let vigiando = false;
+function vigiar() {
+  if (vigiando || typeof document === "undefined" || !btSuportado()) return;
+  vigiando = true;
+  document.addEventListener("visibilitychange", () => {
+    if (escondido()) return;
+    religar();
+    manterTelaLigada();
+  });
+  window.addEventListener("pageshow", () => religar());
+  setInterval(() => {
+    if (!escondido() && !btConectada() && !conexaoEmAndamento) religar();
+  }, 20000);
+  ouvintes.add(() => manterTelaLigada());
+}
+vigiar();
 
 export function btDesconectar() {
   try {
