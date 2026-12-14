@@ -125,8 +125,10 @@ export function ClienteTopo({ nome, selos = [], linha, acoes = [], aviso, childr
 function Produto({ item, n, off: esgotado, foto, emoji, montar, onTocar, posicao }) {
   // Self-service (por quilo): o cliente vê o preço do quilo; quem pesa e lança é a equipe, no balcão.
   const balcao = item.porKg === true;
-  const off = esgotado || balcao;
-  const precos = balcao ? null : precosDoCardapio(item);
+  // Preço a consultar: o cliente vê, mas pede ao atendente (o preço é combinado na hora).
+  const consultar = item.aConsultar === true;
+  const off = esgotado || balcao || consultar;
+  const precos = balcao || consultar ? null : precosDoCardapio(item);
   const escolhe = abreEscolha(item, montar);
   return (
     <button type="button" className={`cl-prod ${n ? "sel" : ""} ${off ? "off" : ""}`} onClick={() => onTocar(item)} disabled={off}>
@@ -147,10 +149,10 @@ function Produto({ item, n, off: esgotado, foto, emoji, montar, onTocar, posicao
             ))}
           </span>
         ) : (
-          <span className="cl-prod-preco">R$ {moeda(item.preco)}{balcao ? " o kg" : ""}</span>
+          <span className="cl-prod-preco">{consultar ? "Preço a consultar" : `R$ ${moeda(item.preco)}${balcao ? " o kg" : ""}`}</span>
         )}
         {item.peso > 0 && <span className="cl-prod-peso">Prato com {item.peso >= 1 ? `${String(Math.round(item.peso * 100) / 100).replace(".", ",")} kg` : `${Math.round(item.peso * 1000)} g`}</span>}
-        {esgotado ? <span className="cl-prod-esgotado">Esgotado</span> : balcao ? <span className="cl-prod-balcao">Self-service: monte e pese no balcão</span> : escolhe && <span className="cl-prod-montar">{{ prato: "Montar o prato", lanche: "Montar o lanche", sabor: "Escolher o sabor", recheio: "Escolher" }[tipoDe(item)] || "Escolher"} ›</span>}
+        {esgotado ? <span className="cl-prod-esgotado">Esgotado</span> : consultar ? <span className="cl-prod-balcao">Peça ao atendente</span> : balcao ? <span className="cl-prod-balcao">Self-service: monte e pese no balcão</span> : escolhe && <span className="cl-prod-montar">{{ prato: "Montar o prato", lanche: "Montar o lanche", sabor: "Escolher o sabor", recheio: "Escolher" }[tipoDe(item)] || "Escolher"} ›</span>}
       </span>
       <span className="cl-prod-foto">
         {foto ? <img src={foto} alt="" loading="lazy" /> : <span className="cl-prod-emoji" aria-hidden="true">{emoji}</span>}
@@ -174,7 +176,7 @@ export function CardapioCliente({ categorias: lista, contagem, onTocar, emoji, i
     const top = [];
     for (const v of vendidos) {
       const i = porNome.get(semAcentoNome(v.nome));
-      if (i && !(indisponivel && indisponivel(i)) && !top.some((t) => t.id === i.id)) top.push(i);
+      if (i && !i.aConsultar && !(indisponivel && indisponivel(i)) && !top.some((t) => t.id === i.id)) top.push(i);
       if (top.length === 3) break;
     }
     return top.length ? [{ categoria: MAIS_VENDIDOS, itens: top, destaque: true }, ...lista] : lista;

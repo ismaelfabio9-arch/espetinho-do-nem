@@ -19,7 +19,7 @@ import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
 import PedidoRapido from "../../components/PedidoRapido";
-import PesarItem, { linhaPesada } from "../../components/PesarItem";
+import PesarItem, { PrecoNaHora, linhaComPreco, linhaPesada } from "../../components/PesarItem";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { emojiCategoria, sugestoesBebida, abreEscolha } from "../../utils/montagem";
@@ -100,6 +100,7 @@ function Viagem({ modo = "balcao", topo = null }) {
           ordem: produto.ordem,
           montagem: produto.montagem || null,
           ...(produto.porKg ? { porKg: true } : {}),
+          ...(produto.aConsultar === true && !(Number(produto.preco) > 0) ? { aConsultar: true } : {}),
           tipo: produto.tipo || null,
         });
 
@@ -135,6 +136,8 @@ function Viagem({ modo = "balcao", topo = null }) {
   function tocarItem(item) {
     // Self-service (por quilo): pergunta o peso antes.
     if (item.porKg && porQuilo) return setPesando(item);
+    // Preço a consultar: o garçom digita quanto cobrou.
+    if (item.aConsultar) return setPrecificando(item);
     if (abreEscolha(item, montarLigado)) {
       if (linhasDoProduto(item.id).length) return setPerguntar(item);
       setEditando(null);
@@ -174,7 +177,14 @@ function Viagem({ modo = "balcao", topo = null }) {
   }
 
   const [pesando, setPesando] = useState(null); // produto vendido por quilo esperando o peso
+  const [precificando, setPrecificando] = useState(null); // produto com preço a consultar esperando o valor
   const porQuilo = useRecurso("por-quilo");
+  function adicionarComPreco(item, valor) {
+    const linha = linhaComPreco(item, valor);
+    setPedido((atual) => ({ ...atual, [linha.nome]: { ...linha, qtd: (atual[linha.nome]?.qtd || 0) + 1 } }));
+    setPrecificando(null);
+  }
+
   function adicionarPesado(item, kg) {
     const linha = linhaPesada(item, kg);
     setPedido((atual) => ({ ...atual, [linha.nome]: { ...linha, qtd: (atual[linha.nome]?.qtd || 0) + 1 } }));
@@ -682,6 +692,7 @@ function Viagem({ modo = "balcao", topo = null }) {
         />
       )}
       {pesando && <PesarItem item={pesando} onFechar={() => setPesando(null)} onConfirmar={(kg) => adicionarPesado(pesando, kg)} />}
+      {precificando && <PrecoNaHora item={precificando} onFechar={() => setPrecificando(null)} onConfirmar={(v) => adicionarComPreco(precificando, v)} />}
 
       {totalItens > 0 && (
         <div className="barra-pedido">

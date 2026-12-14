@@ -90,7 +90,7 @@ export default function PedidoRapido({ categorias, contagem, onTocar, emoji, ind
                         </span>
                       </>
                     ) : (
-                      <span className="rapido-preco">R$ {moeda(item.preco)}{item.porKg ? " o kg" : ""}</span>
+                      <span className="rapido-preco">{item.aConsultar ? "Preço a consultar" : `R$ ${moeda(item.preco)}${item.porKg ? " o kg" : ""}`}</span>
                     )}
                     {!off && abreEscolha(item, montar) && <span className="rapido-montar">{{ prato: "montar", lanche: "montar", sabor: "sabor", recheio: "escolher" }[tipoDe(item)] || "escolher"} ›</span>}
                   </span>

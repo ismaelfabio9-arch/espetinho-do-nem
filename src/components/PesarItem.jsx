@@ -71,3 +71,54 @@ export default function PesarItem({ item, onConfirmar, onFechar }) {
     </div>
   );
 }
+
+/** "12,50" → 12.5 (aceita "R$ 12,50" e "1.200,00"). */
+export function lerValor(txt) {
+  const t = String(txt || "").replace(/[^\d,.]/g, "");
+  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  return n > 0 ? Math.round(n * 100) / 100 : 0;
+}
+
+/** Linha do pedido de um item de preço a consultar: o valor combinado vai no nome (valores iguais somam na mesma linha). */
+export function linhaComPreco(item, valor) {
+  return { produtoId: item.id, nome: `${item.nome} · ${brl(valor)}`, nomeBase: item.nome, preco: valor, qtd: 1 };
+}
+
+/** Produto de preço a consultar: o garçom digita quanto vai cobrar antes de pôr no pedido. */
+export function PrecoNaHora({ item, onConfirmar, onFechar }) {
+  const [txt, setTxt] = useState("");
+  const valor = lerValor(txt);
+  const ok = valor > 0 && valor <= 100000;
+  return (
+    <div className="pesar-fundo" role="dialog" aria-modal="true" aria-label={`Preço de ${item.nome}`} onClick={onFechar}>
+      <form
+        className="pesar-caixa"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) onConfirmar(valor);
+        }}
+      >
+        <div className="pesar-topo">
+          <div>
+            <h2>{item.nome}</h2>
+            <small>Preço a consultar</small>
+          </div>
+          <button type="button" className="pesar-x" aria-label="Fechar" onClick={onFechar}>✕</button>
+        </div>
+        <label className="pesar-campo">
+          <span>Quanto vai cobrar?</span>
+          <div>
+            <b>R$</b>
+            <input autoFocus inputMode="decimal" placeholder="0,00" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Preço em reais" />
+          </div>
+          <small>O preço que você combinou com o cliente, só desta vez.</small>
+        </label>
+        <div className="pesar-botoes">
+          <button type="button" className="pesar-cancelar" onClick={onFechar}>Cancelar</button>
+          <button type="submit" className="pesar-ok" disabled={!ok}>Adicionar {ok ? brl(valor) : ""}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

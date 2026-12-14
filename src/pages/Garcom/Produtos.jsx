@@ -177,6 +177,7 @@ function Produtos() {
             ativo: true,
             ...(tipo ? { tipo } : {}),
             ...(item.montagem ? { montagem: item.montagem } : {}),
+            ...(item.aConsultar ? { aConsultar: true } : {}),
             criadoEm: serverTimestamp(),
           },
           { merge: true }
@@ -316,12 +317,12 @@ function Produtos() {
   }
 
   /** Cria o produto novo (e a categoria, se for nova). Devolve o produto salvo. */
-  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null }) {
+  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null, aConsultar = false }) {
     const produtoId = id || criarIdProduto(`${categoria}-${nome}`);
     const agora = new Date().toISOString();
     await setDoc(
       doc(db, ...L(), "produtos", produtoId),
-      { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), ...(combo && combo.length ? { combo } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
+      { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), ...(aConsultar ? { aConsultar: true } : {}), ...(combo && combo.length ? { combo } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
       { merge: true }
     );
     await setDoc(doc(db, ...L(), "estoque", produtoId), { nome, categoria, quantidade: 0, atualizadoEm: agora }, { merge: true });
@@ -386,7 +387,7 @@ function Produtos() {
 
   function abrirFicha(produto) {
     setNomesIngredientes(null);
-    setFicha({ id: produto.id, nome: produto.nome || "", porKg: produto.porKg === true, preco: String(produto.preco ?? ""), categoria: produto.categoria || "", tipo: tipoDe(produto), ed: opcoesParaEditar(produto), erro: "", salvando: false });
+    setFicha({ id: produto.id, nome: produto.nome || "", porKg: produto.porKg === true, aConsultar: produto.aConsultar === true && !(Number(produto.preco) > 0), preco: produto.aConsultar === true && !(Number(produto.preco) > 0) ? "" : String(produto.preco ?? ""), categoria: produto.categoria || "", tipo: tipoDe(produto), ed: opcoesParaEditar(produto), erro: "", salvando: false });
   }
 
   async function salvarFicha() {
@@ -396,9 +397,10 @@ function Produtos() {
     const nomeTratado = ficha.nome.trim();
     // Com o preço de cada opção (6 sabores R$ 13, 10 sabores R$ 16), o preço do produto é o menor deles.
     const precoOpcoes = precoPelasOpcoes(ficha.tipo, ficha.ed);
-    const preco = precoOpcoes ?? Number(String(ficha.preco).replace(",", "."));
+    const preco = ficha.aConsultar && precoOpcoes === null ? 0 : precoOpcoes ?? Number(String(ficha.preco).replace(",", "."));
     const categoria = ficha.categoria || produto.categoria;
     if (!nomeTratado) return setFicha({ ...ficha, erro: "O nome não pode ficar em branco." });
+    if (!ficha.aConsultar && precoOpcoes === null && String(ficha.preco).trim() === "") return setFicha({ ...ficha, erro: "Escreva o preço (ou marque Preço a consultar)." });
     if (!Number.isFinite(preco) || preco < 0) return setFicha({ ...ficha, erro: "Confira o preço." });
     const nomeJaExiste = produtos.some(
       (item) =>
@@ -421,6 +423,7 @@ function Produtos() {
       if (nomeTratado !== produto.nome) muda.nome = nomeTratado;
       if (preco !== Number(produto.preco)) muda.preco = preco;
       if (!!ficha.porKg !== (produto.porKg === true)) muda.porKg = !!ficha.porKg;
+      if (!!ficha.aConsultar !== (produto.aConsultar === true && !(Number(produto.preco) > 0))) muda.aConsultar = !!ficha.aConsultar;
       // Opções (o que vem, o que o cliente escolhe, adicionais) e o jeito de pedir.
       if (ficha.tipo !== tipoDe(produto) || JSON.stringify(montagem) !== JSON.stringify(produto.montagem ?? null)) {
         muda.tipo = ficha.tipo;
@@ -450,10 +453,10 @@ function Produtos() {
     const nomeTratado = ficha.nome.trim();
     const categoria = (ficha.categoria === NOVA_CATEGORIA ? ficha.novaCategoria : ficha.categoria).trim();
     const precoOpcoes = ficha.porKg ? null : precoPelasOpcoes(ficha.tipo, ficha.ed);
-    const preco = precoOpcoes ?? Number(String(ficha.preco).replace(",", "."));
+    const preco = ficha.aConsultar && precoOpcoes === null ? 0 : precoOpcoes ?? Number(String(ficha.preco).replace(",", "."));
     if (!nomeTratado) return setFicha({ ...ficha, erro: "Escreva o nome do produto." });
     if (!categoria) return setFicha({ ...ficha, erro: ficha.categoria === NOVA_CATEGORIA ? "Escreva o nome da categoria nova." : "Escolha a categoria." });
-    if (String(ficha.preco).trim() === "" && precoOpcoes === null) return setFicha({ ...ficha, erro: "Escreva o preço." });
+    if (String(ficha.preco).trim() === "" && precoOpcoes === null && !ficha.aConsultar) return setFicha({ ...ficha, erro: "Escreva o preço." });
     if (!Number.isFinite(preco) || preco < 0) return setFicha({ ...ficha, erro: "Confira o preço." });
     const nomeJaExiste = produtos.some((item) => (item.categoria || "").toLowerCase() === categoria.toLowerCase() && (item.nome || "").trim().toLowerCase() === nomeTratado.toLowerCase());
     if (nomeJaExiste) return setFicha({ ...ficha, erro: "Já existe um produto com esse nome nessa categoria." });
@@ -464,7 +467,7 @@ function Produtos() {
       // Prato e lanche: o que vem = os ingredientes postos aqui (uma lista só), como no editar.
       const comVem = ficha.tipo === "prato" || ficha.tipo === "lanche";
       const edSalvar = financasLigado && comVem && nomesIngredientes?.length ? { ...ficha.ed, vem: nomesIngredientes } : ficha.ed;
-      await criarProduto({ id: ficha.id, nome: nomeTratado, categoria, preco, tipo: ficha.tipo, montagem: opcoesParaSalvar(ficha.tipo, edSalvar), porKg: !!ficha.porKg });
+      await criarProduto({ id: ficha.id, nome: nomeTratado, categoria, preco, tipo: ficha.tipo, montagem: opcoesParaSalvar(ficha.tipo, edSalvar), porKg: !!ficha.porKg, aConsultar: !!ficha.aConsultar });
       setFicha(null);
     } catch (erro) {
       console.error("Erro ao criar produto:", erro);
@@ -1202,7 +1205,7 @@ function Produtos() {
                           ? precosDoCardapio(produto).map((x) => (
                               <span key={x.nome} className="prod-item-preco-op"><small>{x.nome}</small> R$ {formatarMoeda(x.preco)}</span>
                             ))
-                          : `R$ ${formatarMoeda(produto.preco)}${produto.porKg ? " o kg" : ""}`}
+                          : produto.aConsultar === true && !(Number(produto.preco) > 0) ? "a consultar" : `R$ ${formatarMoeda(produto.preco)}${produto.porKg ? " o kg" : ""}`}
                       </strong>
                     </button>
                   );
@@ -1240,9 +1243,18 @@ function Produtos() {
                 </span>
               </label>
               )}
+              {!ficha.porKg && (
+              <label className="prod-porkg">
+                <input type="checkbox" checked={!!ficha.aConsultar} onChange={(e) => setFicha({ ...ficha, aConsultar: e.target.checked, erro: "" })} />
+                <span>
+                  <b>Preço a consultar</b>
+                  <small>Sobremesa do dia, peixe, prato que muda de valor: no cardápio aparece &quot;Preço a consultar&quot; e o garçom digita o valor na hora de lançar.</small>
+                </span>
+              </label>
+              )}
               <div className="prod-ficha-dupla">
                 <label>
-                  {ficha.porKg ? "Preço do quilo (R$)" : "Preço (R$)"}
+                  {ficha.porKg ? "Preço do quilo (R$)" : ficha.aConsultar ? "Preço (deixe vazio)" : "Preço (R$)"}
                   {!ficha.porKg && precoPelasOpcoes(ficha.tipo, ficha.ed) !== null ? (
                     <>
                       <input type="text" readOnly value={String(precoPelasOpcoes(ficha.tipo, ficha.ed).toFixed(2)).replace(".", ",")} aria-describedby="prod-preco-op" />
