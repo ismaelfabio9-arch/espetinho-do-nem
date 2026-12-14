@@ -778,6 +778,23 @@ function Pedidos() {
           <h2>Nenhum pedido aberto</h2>
           <p>{busca.trim() ? "Tente buscar por mesa, cliente, item ou status." : "Os pedidos de mesa, balcão e entrega aparecem aqui."}</p>
         </div>
+      ) : pc && filtro === "todos" && !busca.trim() ? (
+        // Computador: uma coluna para cada tipo (Mesas, Balcão, Entregas), cada uma rola por dentro.
+        <div className="pedidos-colunas">
+          {GRUPOS.map((g) => {
+            const lista = pedidosFiltrados.filter((p) => grupoDe(p) === g.id);
+            return (
+              <section className="pedidos-coluna" key={g.id} aria-label={g.rotulo}>
+                <h2>
+                  {g.rotulo} <small>{lista.length}</small>
+                </h2>
+                <div className="pedidos-coluna-lista">
+                  {lista.length ? lista.map(cartao) : <p className="pedidos-coluna-vazia">Nenhum agora.</p>}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       ) : pc ? (
         // Computador: todos os pedidos numa grade só, usando a largura da tela (o tipo está no cartão).
         <div className="pedidos-grade">{pedidosFiltrados.map(cartao)}</div>

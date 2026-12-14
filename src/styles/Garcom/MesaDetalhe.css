@@ -1223,3 +1223,7 @@ body.dark .pixqr-bolha {
   margin-top: 8px;
   max-width: 320px;
 }
+
+/* Item da mesa para levar */
+html body .btn-viagem.on { color: #b45309 !important; font-weight: 800; }
+body.dark .btn-viagem.on { color: #fbbf24 !important; }

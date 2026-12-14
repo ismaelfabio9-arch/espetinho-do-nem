@@ -53,6 +53,8 @@ const donoDoItem = (item) => {
   return nome && nome.toLowerCase() !== "cliente" ? nome : "";
 };
 
+const MARCA_VIAGEM = " (p/ viagem)";
+
 function MesaDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -468,6 +470,7 @@ if (pedidosDaMesa.length === 0) {
       // Editando: a linha antiga sai e a nova fica com a mesma quantidade.
       const antiga = editando ? atual[editando] : null;
       if (antiga) delete novo[editando];
+      if (antiga?.viagem) prato = { ...prato, nome: `${prato.nome}${MARCA_VIAGEM}`, ...(prato.nomeBase ? { nomeBase: `${prato.nomeBase}${MARCA_VIAGEM}` } : {}), viagem: true };
       const ja = novo[prato.nome];
       const qtd = antiga ? antiga.qtd : quantos;
       novo[prato.nome] = { ...prato, qtd: ja ? ja.qtd + qtd : qtd };
@@ -479,6 +482,26 @@ if (pedidosDaMesa.length === 0) {
     });
     setMontando(null);
     setEditando(null);
+  }
+
+  // Cliente da mesa pede algo para levar: a linha ganha "(p/ viagem)" no nome (sai assim na comanda da
+  // cozinha e na conta) e continua na conta da mesa.
+  function alternarViagem(nome) {
+    setPedido((atual) => {
+      const it = atual[nome];
+      if (!it) return atual;
+      const tira = (t) => String(t || "").replace(MARCA_VIAGEM, "");
+      const viagem = !it.viagem;
+      const novoNome = viagem ? `${tira(it.nome)}${MARCA_VIAGEM}` : tira(it.nome);
+      const linha = { ...it, nome: novoNome, ...(it.nomeBase ? { nomeBase: viagem ? `${tira(it.nomeBase)}${MARCA_VIAGEM}` : tira(it.nomeBase) } : {}) };
+      if (viagem) linha.viagem = true;
+      else delete linha.viagem;
+      const novo = { ...atual };
+      delete novo[nome];
+      const ja = novo[novoNome];
+      novo[novoNome] = ja ? { ...ja, qtd: ja.qtd + it.qtd } : linha;
+      return novo;
+    });
   }
 
   function ajustarItemPedido(nome, delta) {
@@ -1626,6 +1649,7 @@ if (pedidosDaMesa.length === 0) {
         </div>
       </div>
 
+      <div className="md-acoes">
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setContaParcial(true)}>
           Conta parcial{pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalMesa, pagamentosMesa))}` : ""}
@@ -1643,6 +1667,7 @@ if (pedidosDaMesa.length === 0) {
           Trocar de mesa
         </button>
       )}
+      </div>
 
       {trocarMesa && (
         <div className="modal-overlay">
@@ -1745,6 +1770,9 @@ if (pedidosDaMesa.length === 0) {
                     Editar
                   </button>
                 )}
+                <button type="button" className={`resumo-editar btn-viagem${item.viagem ? " on" : ""}`} onClick={() => alternarViagem(item.nome)} aria-pressed={!!item.viagem}>
+                  {item.viagem ? "🛍️ Para viagem ✓" : "🛍️ Para viagem"}
+                </button>
               </span>
               <strong>R$ {formatarMoeda(item.preco * item.qtd)}</strong>
             </div>
@@ -1989,9 +2017,14 @@ if (pedidosDaMesa.length === 0) {
               <span className="md-com-txt">
                 <span className="md-com-nome">{item.qtd}× {partesItem(item).nome}</span>
                 {partesItem(item).detalhes.map((d, i) => <span key={i} className="md-com-det">{d}</span>)}
-                {item.montagem && produtoPorId(item.produtoId) && (
-                  <button type="button" className="md-com-link" onClick={() => editarLinha(item)}>Editar</button>
-                )}
+                <span className="md-com-links">
+                  {item.montagem && produtoPorId(item.produtoId) && (
+                    <button type="button" className="md-com-link" onClick={() => editarLinha(item)}>Editar</button>
+                  )}
+                  <button type="button" className={`md-com-link btn-viagem${item.viagem ? " on" : ""}`} onClick={() => alternarViagem(item.nome)} aria-pressed={!!item.viagem}>
+                    {item.viagem ? "🛍️ Para viagem ✓" : "🛍️ Para viagem"}
+                  </button>
+                </span>
               </span>
               <span className="md-com-qtd">
                 <button type="button" onClick={() => ajustarItemPedido(item.nome, -1)} aria-label={`Tirar 1 ${item.nome}`}>−</button>

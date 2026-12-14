@@ -488,7 +488,7 @@ function Viagem({ modo = "balcao", topo = null }) {
   }
 
   return (
-    <div className="mesa-page">
+    <div className="mesa-page vg-pagina">
       {notificacao && <div className="toast">✅ {notificacao}</div>}
 
       {editandoNomeCliente && (
@@ -593,6 +593,7 @@ function Viagem({ modo = "balcao", topo = null }) {
         </Link>
       )}
 
+      <div className="vg-lado">
       <div className="mesa-topo">
         <div>
           <span>Pedido</span>
@@ -660,6 +661,8 @@ function Viagem({ modo = "balcao", topo = null }) {
           ))}
         </div>
       )}
+
+      </div>
 
       <h2 className="titulo-secao">Adicionar pedido</h2>
 

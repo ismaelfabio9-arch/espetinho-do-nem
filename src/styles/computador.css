@@ -56,3 +56,77 @@
 .summary-text-ref .olho-linha { display: inline-flex !important; align-items: center; gap: 10px; }
 .summary-text-ref .olho-btn { flex: none; position: static !important; margin: 0 0 0 4px !important; width: 30px; height: 30px; min-width: 0; box-shadow: none; }
 .mesa-aberta-txt { color: #22c55e !important; }
+
+/* ============================================================
+   Tela cheia no computador: Painel, mesa, balcão e Pedidos cabem na janela. A página não rola;
+   só a lista que for maior (cardápio, mesas, colunas de pedidos) rola por dentro.
+   ============================================================ */
+@media (min-width: 1100px) and (min-height: 520px) {
+  /* ---------- Painel ---------- */
+  html body .app-ref { height: 100dvh; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding-top: 10px; padding-bottom: 72px; overflow: hidden; }
+  html body .app-ref > * { flex: none; }
+  html body .app-ref .header-ref { margin-bottom: 8px; }
+  html body .app-ref .header-ref h1 { font-size: 22px; }
+  html body .app-ref .summary-ref { display: grid; grid-template-columns: 1.2fr 2fr; align-items: stretch; margin-bottom: 8px; }
+  html body .app-ref .summary-main-ref { padding: 10px 16px; }
+  html body .app-ref .summary-main-ref h2 { font-size: 24px; }
+  html body .app-ref .summary-main-ref .icon-square-ref { display: none; }
+  html body .app-ref .summary-bottom-ref { border-top: 0; border-left: 1px solid var(--border, #e5e7eb); }
+  html body .app-ref .summary-mini-ref { padding: 10px 16px; }
+  html body .app-ref .novo-rapido-ref { margin-bottom: 8px; }
+  html body .app-ref .novo-rapido-ref a { flex-direction: row; gap: 8px; padding: 10px; min-height: 0; }
+  html body .app-ref .section-title-ref { margin: 2px 0 8px; }
+  html body .app-ref .tables-grid-ref { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); padding: 2px 4px 8px 2px; }
+  html body .app-ref .tables-grid-ref .table-card-ref { padding-top: 8px; padding-bottom: 8px; }
+
+  /* ---------- Mesa: cardápio à esquerda (rola por dentro), comanda fixa à direita ---------- */
+  html body .mesa-page.md-pagina { height: 100dvh; min-height: 0; box-sizing: border-box; overflow-y: auto; padding-top: 14px !important; padding-bottom: 14px !important; grid-template-rows: auto auto auto minmax(0, 1fr); align-items: stretch; }
+  html body .md-pagina > .md-topo { grid-row: 1; margin-bottom: 8px; }
+  html body .md-pagina > .md-acoes { grid-row: 2; display: flex; gap: 8px; margin-bottom: 4px; }
+  html body .md-pagina > .md-acoes:empty { display: none; }
+  html body .md-pagina > .md-acoes .btn-imprimir-comanda { flex: 1; margin: 0; padding-top: 9px; padding-bottom: 9px; }
+  html body .md-pagina > .titulo-secao-linha { grid-row: 3; margin-top: 4px; margin-bottom: 6px; }
+  html body .md-pagina > .titulo-secao-linha .titulo-secao { font-size: 18px; margin: 0; }
+  html body .md-pagina > .rapido { grid-row: 4; }
+  html body .md-pagina > .md-comanda { grid-row: 1 / -1 !important; position: static; height: auto; min-height: 0; }
+
+  /* ---------- Balcão e entrega: o mesmo jeito da mesa ---------- */
+  html body .mesa-page.vg-pagina { max-width: 1500px; height: 100dvh; min-height: 0; box-sizing: border-box; overflow-y: auto; padding-top: 12px; padding-bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 370px; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 24px; align-items: stretch; }
+  html body .vg-pagina > :not(.vg-lado):not(.toast):not(.modal-overlay) { grid-column: 1; }
+  html body .vg-pagina > .novo-topo, html body .vg-pagina > .voltar { grid-row: 1; margin-bottom: 6px; }
+  html body .vg-pagina > .titulo-secao { grid-row: 2; font-size: 18px; margin: 4px 0 6px; }
+  html body .vg-pagina > .rapido, html body .vg-pagina > .card-principal { grid-row: 3; }
+  html body .vg-pagina > .vg-lado { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; min-height: 0; background: var(--card, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 18px; overflow: hidden; }
+  html body .vg-lado > .mesa-topo { margin: 0; border-radius: 0; box-shadow: none; padding: 14px 16px; display: block; border-bottom: 1px solid var(--border, #e5e7eb); }
+  html body .vg-lado > .mesa-topo h1 { font-size: 22px; }
+  html body .vg-lado > .mesa-topo .viagem-nome { max-width: none; width: 100%; box-sizing: border-box; margin: 8px 0 0; }
+  html body .vg-lado > .mesa-topo .mesa-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+  html body .vg-lado > .resumo-pedido { order: 2; flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; border-radius: 0; box-shadow: none; border: 0; }
+  html body .vg-lado > .acoes-mesa { order: 3; margin: auto 0 0; padding: 12px 16px 16px; border-top: 1px solid var(--border, #e5e7eb); display: flex; gap: 8px; }
+  html body .vg-lado > .acoes-mesa button { margin: 0; }
+  html body .vg-lado > .acoes-mesa .btn-verde { flex: 2; }
+  html body .vg-lado > .acoes-mesa .btn-cinza { flex: 1; }
+
+  /* Cardápio (mesa e balcão): categorias e produtos rolam cada um por dentro */
+  html body :is(.md-pagina, .vg-pagina) > .rapido { min-height: 0; height: 100%; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
+  html body :is(.md-pagina, .vg-pagina) > .rapido .rapido-cats { position: static; min-height: 0; overflow-y: auto; margin-top: 8px; }
+  html body :is(.md-pagina, .vg-pagina) > .rapido .rapido-lista { min-height: 0; overflow-y: auto; padding-right: 4px; margin-top: 8px; }
+  html body :is(.md-pagina, .vg-pagina) > .rapido .rapido-titulo { margin-top: 0; }
+
+  /* ---------- Pedidos: uma coluna por tipo, cada uma rola por dentro ---------- */
+  html body .container.pedidos-pagina { height: 100dvh; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding-top: 10px; padding-bottom: 70px; overflow: hidden; }
+  html body .pedidos-pagina > * { flex: none; }
+  html body .pedidos-pagina > .voltar { display: none; }
+  html body .pedidos-pagina .pedidos-header { padding: 10px 16px; margin-bottom: 8px; }
+  html body .pedidos-pagina .pedidos-header span, html body .pedidos-pagina .pedidos-header p { display: none; }
+  html body .pedidos-pagina .pedidos-header h1 { font-size: 22px; margin: 0; }
+  html body .pedidos-pagina .pedidos-filtros { margin-bottom: 8px; }
+  html body .pedidos-pagina .campo-busca { margin-bottom: 10px; }
+  html body .pedidos-pagina > :is(.pedidos-colunas, .pedidos-grade, .lista-pedidos) { flex: 1 1 auto; min-height: 0; padding-bottom: 6px; }
+  html body .pedidos-pagina > :is(.pedidos-grade, .lista-pedidos) { overflow-y: auto; }
+  html body .pedidos-pagina > .pedidos-colunas { align-items: stretch; }
+  html body .pedidos-coluna { display: flex; flex-direction: column; min-height: 0; }
+  html body .pedidos-coluna h2 { flex: none; }
+  html body .pedidos-coluna-lista > * { flex: none; }
+  html body .pedidos-coluna-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 4px 4px 0; }
+}
