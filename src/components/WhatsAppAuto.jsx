@@ -225,7 +225,7 @@ export default function WhatsAppAuto() {
               <li>Se não aparecer: ⋮ (ou Configurações) → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b> → <b>Conectar com número de telefone</b>.</li>
               <li>Digite o código acima. Pronto, aqui muda sozinho para conectado.</li>
             </ol>
-            <button type="button" className="wa-link" disabled={busy} onClick={pedirCodigo}>Gerar outro código</button>
+            <button type="button" className="wa-contorno" disabled={busy} onClick={pedirCodigo}>Gerar outro código</button>
           </div>
         ) : peloNumero ? (
           <div className="wa-numero">
@@ -233,14 +233,19 @@ export default function WhatsAppAuto() {
               Número do WhatsApp da loja (com DDD)
               <input type="tel" inputMode="numeric" placeholder="81 99999-9999" value={numeroLoja} onChange={(e) => setNumeroLoja(e.target.value)} />
             </label>
-            <button type="button" className="btn-verde" disabled={busy} onClick={pedirCodigo}>{busy ? "Gerando…" : "Receber código"}</button>
-            <button type="button" className="wa-link" disabled={busy} onClick={() => setPeloNumero(false)}>Voltar para o QR Code</button>
+            <div className="wa-opcoes">
+              <button type="button" className="btn-verde" disabled={busy} onClick={pedirCodigo}>{busy ? "Gerando…" : "Receber código"}</button>
+              <button type="button" className="wa-contorno" disabled={busy} onClick={() => setPeloNumero(false)}>Voltar</button>
+            </div>
           </div>
         ) : (
-          <>
-            <button type="button" className="btn-verde" disabled={busy} onClick={conectar}>{busy ? "Abrindo…" : "Conectar WhatsApp"}</button>
-            <button type="button" className="wa-link" disabled={busy} onClick={() => setPeloNumero(true)}>Não tenho outro celular para ler o QR: conectar pelo número</button>
-          </>
+          <div className="wa-opcoes">
+            <button type="button" className="btn-verde" disabled={busy} onClick={conectar}>{busy ? "Abrindo…" : "Conectar com QR Code"}</button>
+            <button type="button" className="wa-contorno" disabled={busy} onClick={() => setPeloNumero(true)}>
+              Conectar pelo número
+              <small>Sem outro celular para ler o QR Code</small>
+            </button>
+          </div>
         )}
 
         {(cfg.conectado || cfg.pelaIftech) && avisos && (

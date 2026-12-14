@@ -39,9 +39,14 @@ html body .quermais-folha .quermais-continuar span { color: #fff; }
 .wa-qr img { width: 240px; max-width: 100%; aspect-ratio: 1; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--border, #d1d5db); }
 .wa-qr ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
 .wa-codigo { margin: 4px 0; font: 700 32px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 4px; user-select: all; }
-.wa-numero { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }
+.wa-numero { display: grid; gap: 10px; margin-top: 8px; }
+.wa-opcoes { display: grid; gap: 8px; margin-top: 8px; width: 100%; max-width: 360px; }
+.wa-opcoes .btn-verde { width: 100%; }
+.wa-contorno { display: grid; gap: 2px; width: 100%; max-width: 360px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border, #d1d5db); background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: center; cursor: pointer; }
+.wa-contorno small { font-weight: 400; font-size: 13px; opacity: .7; }
+.wa-contorno:disabled { opacity: .6; cursor: default; }
 .wa-numero label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
-.wa-numero input { font-size: 18px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border, #d1d5db); width: 220px; max-width: 100%; }
+.wa-numero input { font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border, #d1d5db); background: transparent; color: inherit; width: 100%; max-width: 360px; box-sizing: border-box; }
 .wa-link { border: none; background: none; padding: 0; color: var(--primary, #e11d48); text-decoration: underline; font: inherit; cursor: pointer; }
 .wa-ok { margin: 8px 0; }
 .wa-avisos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
