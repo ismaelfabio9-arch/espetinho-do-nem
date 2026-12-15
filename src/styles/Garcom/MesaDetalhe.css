@@ -1227,3 +1227,14 @@ body.dark .pixqr-bolha {
 /* Item da mesa para levar */
 html body .btn-viagem.on { color: #b45309 !important; font-weight: 800; }
 body.dark .btn-viagem.on { color: #fbbf24 !important; }
+
+/* Desconto na mesa */
+.md-com-desconto { color: #dc2626 !important; font-weight: 700; }
+.md-com-desconto button { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; }
+.pm-desconto strong { color: #dc2626 !important; font-size: 17px !important; }
+.md-desconto-tipo { display: flex; gap: 8px; justify-content: center; margin: 4px 0 10px; }
+.md-desconto-tipo button { min-width: 70px; padding: 9px 14px; border-radius: 10px; border: 2px solid var(--d-linha, #e5e7eb); background: transparent; color: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+.md-desconto-tipo button.ativo { border-color: var(--d-verde, #16a34a); background: var(--d-verde, #16a34a); color: #fff; }
+.md-desconto .input-cliente-mesa + .input-cliente-mesa { margin-top: 8px; }
+.md-desconto-previa { margin: 10px 0 0; font-size: 14px; }
+.md-desconto .modal-acoes { flex-wrap: wrap; }

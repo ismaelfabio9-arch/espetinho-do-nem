@@ -276,12 +276,13 @@ export default function FechamentoDia({ onCancelar, onConfirmar, encerrando }) {
               {f.acabou.length === 0 ? <p className="fd-vazio">Nada acabou.</p> : f.acabou.map((a, i) => (
                 <div key={i} className="fd-ln"><span>{a.nome}</span><span className="fd-mute">{hora(a.em)}</span></div>
               ))}
-              {(f.mexido.tirados > 0 || f.mexido.saiuDiferente > 0 || f.mexido.cortesias > 0) && (
+              {(f.mexido.tirados > 0 || f.mexido.saiuDiferente > 0 || f.mexido.cortesias > 0 || f.descontos?.qtd > 0) && (
                 <>
                   <h3 className="fd-h3b">Nas comandas</h3>
                   {f.mexido.tirados > 0 && <div className="fd-ln"><span>Itens tirados</span><span>{f.mexido.tirados} · {R(f.mexido.tiradosValor)}</span></div>}
                   {f.mexido.saiuDiferente > 0 && <div className="fd-ln"><span>Saiu diferente (cliente ficou)</span><span>{f.mexido.saiuDiferente}</span></div>}
                   {f.mexido.cortesias > 0 && <div className="fd-ln"><span>Cortesias</span><span>{f.mexido.cortesias} · {R(f.mexido.cortesiasValor)}</span></div>}
+                  {f.descontos?.qtd > 0 && <div className="fd-ln"><span>Descontos</span><span>{f.descontos.qtd} · {R(f.descontos.valor)}</span></div>}
                 </>
               )}
             </section>

@@ -26,6 +26,9 @@ export function calcularResumoDia(vendas) {
       produtos[n].total += Number(i.preco || 0) * qtd(i);
     })
   );
+  // Descontos dados nas contas (mesa): quantos e quanto deixou de entrar.
+  const comDesconto = vendas.filter((v) => Number(v.desconto) > 0);
+  const descontos = { qtd: comDesconto.length, valor: Math.round(comDesconto.reduce((s, v) => s + Number(v.desconto), 0) * 100) / 100 };
   const formas = {};
   vendas.forEach((v) => {
     const lista = Array.isArray(v.pagamentos) && v.pagamentos.length ? v.pagamentos : [{ forma: v.formaPagamento || "Não informado", valor: Number(v.total || 0) }];
@@ -67,6 +70,7 @@ export function calcularResumoDia(vendas) {
     ticket: pedidos ? Math.round((total / pedidos) * 100) / 100 : 0,
     produtos: Object.values(produtos).sort((a, b) => b.total - a.total || b.qtd - a.qtd),
     mesasDia,
+    descontos,
     formas: Object.entries(formas).map(([forma, valor]) => ({ forma, valor: Math.round(valor * 100) / 100 })).sort((a, b) => b.valor - a.valor),
   };
 }
@@ -183,12 +187,13 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             ))}
           </div>
         )}
-        {r.mexido && (r.mexido.tirados || r.mexido.saiuDiferente || r.mexido.cortesias) ? (
+        {(r.mexido && (r.mexido.tirados || r.mexido.saiuDiferente || r.mexido.cortesias)) || r.descontos?.qtd ? (
           <div className="rd-card rd-formas">
             <h3>Nas comandas</h3>
-            {r.mexido.tirados > 0 && <div className="rd-fp"><span>Itens tirados ({r.mexido.tirados})</span><b>{R(r.mexido.tiradosValor)}</b></div>}
-            {r.mexido.saiuDiferente > 0 && <div className="rd-fp"><span>Saiu diferente</span><b>{r.mexido.saiuDiferente}</b></div>}
-            {r.mexido.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
+            {r.mexido?.tirados > 0 && <div className="rd-fp"><span>Itens tirados ({r.mexido.tirados})</span><b>{R(r.mexido.tiradosValor)}</b></div>}
+            {r.mexido?.saiuDiferente > 0 && <div className="rd-fp"><span>Saiu diferente</span><b>{r.mexido.saiuDiferente}</b></div>}
+            {r.mexido?.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
+            {r.descontos?.qtd > 0 && <div className="rd-fp"><span>Descontos ({r.descontos.qtd})</span><b>{R(r.descontos.valor)}</b></div>}
           </div>
         ) : null}
         {(r.mesasDia || []).length > 0 && (

@@ -35,6 +35,7 @@ import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
 import FechamentoDia from "../../components/FechamentoDia";
 import { SenhaDonaConfig, useComSenha } from "../../components/SenhaDona";
+import { FundoLojaConfig } from "../../components/FundoLoja";
 import { isoDia } from "../../utils/financas";
 import { movCaixaLoja } from "../../utils/caixaLoja";
 import { auth } from "../../firebase";
@@ -446,6 +447,8 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
           <strong>Versão 2.0</strong>
         </div>
       </div>
+
+      <FundoLojaConfig />
 
       <div className="config-card">
         <div className="config-icon">🌙</div>

@@ -1,0 +1,16 @@
+.fundo-loja { position: fixed; inset: 0; z-index: -1; background-position: center; background-size: cover; background-repeat: no-repeat; pointer-events: none; }
+.fundo-loja::after { content: ""; position: absolute; inset: 0; background: var(--bg, #f5f6f8); opacity: var(--veu, 0.78); }
+body.com-fundo,
+body.com-fundo .container,
+body.com-fundo .app-ref,
+body.com-fundo .md-pagina { background: transparent !important; }
+html:has(body.com-fundo) { background: var(--bg, #f5f6f8); }
+
+.fundo-previa { margin: 10px 0 4px; width: 100%; max-width: 260px; aspect-ratio: 16 / 9; border-radius: 12px; background-size: cover; background-position: center; border: 1px solid var(--border, #e5e7eb); }
+.fundo-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fundo-btn { display: inline-flex; align-items: center; padding: 10px 14px; border-radius: 10px; border: 0; background: var(--green, #16a34a); color: #fff !important; font: inherit; font-weight: 800; cursor: pointer; }
+.fundo-btn-tirar { background: transparent; color: #dc2626 !important; border: 1px solid #dc2626; }
+.fundo-veus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fundo-veus button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border, #e5e7eb); background: transparent; color: var(--text, #111827) !important; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.fundo-veus button.ativo { border-color: var(--green, #16a34a); background: var(--green, #16a34a); color: #fff !important; }
+.fundo-msg { margin: 8px 0 0; font-weight: 700; }

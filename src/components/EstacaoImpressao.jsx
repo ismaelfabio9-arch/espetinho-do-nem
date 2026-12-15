@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { collection, doc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
@@ -26,6 +27,7 @@ let diferencaRelogio = null;
  *   uma de cada vez, e dá sinal de vida a cada minuto.
  */
 export default function EstacaoImpressao() {
+  const noPainel = useLocation().pathname === "/";
   const config = useConfigImpressora();
   const ligadoNaLoja = Boolean(config.habilitada && config.imprimirNoPc);
   // O que este aparelho imprime da fila: "tudo", "cozinha" (comandas), "salao" (contas) ou null.
@@ -129,7 +131,9 @@ export default function EstacaoImpressao() {
     };
   }, [imprimeAqui, papel]);
 
-  if (!imprimeAqui) return null;
+  // O aviso só aparece no Painel: nas outras telas ficava por cima das categorias e dos botões
+  // (a impressão continua igual em qualquer tela).
+  if (!imprimeAqui || !noPainel) return null;
   return (
     <div
       className="no-print"

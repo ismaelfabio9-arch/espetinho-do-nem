@@ -41,3 +41,15 @@ export function diferenca(antes, depois) {
 
 export const totalDe = (itens) => Math.round((itens || []).reduce((s, i) => s + Number(i.preco || 0) * qtdDe(i), 0) * 100) / 100;
 export const qtdTotal = (itens) => (itens || []).reduce((s, i) => s + qtdDe(i), 0);
+
+/** Desconto da conta ({ tipo: "pct" | "valor", valor, motivo }): quanto sai em reais (nunca passa do total). */
+export function valorDoDesconto(desc, base) {
+  const v = Number(desc?.valor) || 0;
+  const b = Math.max(0, Number(base) || 0);
+  if (!(v > 0) || !(b > 0)) return 0;
+  const r = desc.tipo === "pct" ? (b * Math.min(v, 100)) / 100 : v;
+  return Math.round(Math.min(r, b) * 100) / 100;
+}
+
+/** "Desconto (10%)" ou "Desconto". */
+export const textoDoDesconto = (desc) => (desc?.tipo === "pct" ? `Desconto (${String(Number(desc.valor) || 0).replace(".", ",")}%)` : "Desconto");

@@ -35,7 +35,8 @@ import PratoNoPedido from "../../components/PratoNoPedido";
 import { totalNoCartao, useTaxas } from "../../utils/taxas";
 import { useRecurso } from "../../recursos";
 import ContaParcial from "../../components/ContaParcial";
-import { diferenca, liquidar, qtdTotal, totalDe } from "../../utils/itensMesa";
+import { diferenca, liquidar, qtdTotal, textoDoDesconto, totalDe, valorDoDesconto } from "../../utils/itensMesa";
+import { useComSenha } from "../../components/SenhaDona";
 import FormasPagamento, { FORMAS, moeda as moedaFP, resolverPartes } from "../../components/FormasPagamento";
 import { ajustarPartes, falta as faltaDaConta, textoPagamentos, totalPago as totalPagoMesa } from "../../utils/conta";
 import { MONTAGEM_ALMOCO, detalhesMontagem, nomeMeioAMeio, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
@@ -85,6 +86,10 @@ function MesaDetalhe() {
   const [nomeCliente, setNomeCliente] = useState("");
   // Partes da conta já pagas (mesas/<n>.pagamentos) e a janela da conta parcial.
   const [pagamentosMesa, setPagamentosMesa] = useState([]);
+  // Desconto na conta da mesa (mesas/<n>.desconto): { tipo: "pct" | "valor", valor, motivo }.
+  const [descontoMesa, setDescontoMesa] = useState(null);
+  const [janelaDesconto, setJanelaDesconto] = useState(null);
+  const [pedirSenha, janelaSenha] = useComSenha();
   const [contaParcial, setContaParcial] = useState(false);
   // Trocar de mesa (lançou na mesa errada): { numero, erro, indo, ocupada }.
   const [trocarMesa, setTrocarMesa] = useState(null);
@@ -130,8 +135,10 @@ function MesaDetalhe() {
         setNomeCliente(cliente);
         setNomeClienteInput(cliente);
         setPagamentosMesa(Array.isArray(documento.data().pagamentos) ? documento.data().pagamentos : []);
+        setDescontoMesa(documento.data().desconto?.valor > 0 ? documento.data().desconto : null);
       } else {
         setPagamentosMesa([]);
+        setDescontoMesa(null);
         setNomeCliente("");
         setNomeClienteInput("");
       }
@@ -562,7 +569,46 @@ if (pedidosDaMesa.length === 0) {
     0
   );
 
-  const totalGeralMesa = totalMesa + total;
+  // Desconto sobre o que já está na comanda; a conta (o que o cliente paga) já sai com ele.
+  const descontoValor = valorDoDesconto(descontoMesa, totalMesa);
+  const totalContaMesa = Math.round((totalMesa - descontoValor) * 100) / 100;
+  const totalGeralMesa = totalContaMesa + total;
+
+  /** Aplica (ou tira, com null) o desconto da mesa. */
+  async function salvarDesconto(novo) {
+    try {
+      await setDoc(doc(db, ...L(), "mesas", String(id)), { numero: Number(id), desconto: novo }, { merge: true });
+      setJanelaDesconto(null);
+      if (novo) {
+        const v = valorDoDesconto(novo, totalMesa);
+        mostrarNotificacao(`Desconto de R$ ${formatarMoeda(v)} aplicado.`);
+        registrar({ area: "dinheiro", acao: "Deu desconto na mesa", mesa: id, texto: `Mesa ${id}: ${textoDoDesconto(novo)} · R$ ${formatarMoeda(v)}`, valor: -v, motivo: novo.motivo || "" });
+      } else {
+        mostrarNotificacao("Desconto tirado.");
+        registrar({ area: "dinheiro", acao: "Tirou o desconto da mesa", mesa: id, texto: `Mesa ${id}: ${textoDoDesconto(descontoMesa)} · R$ ${formatarMoeda(descontoValor)}`, valor: descontoValor });
+      }
+    } catch {
+      mostrarNotificacao("Não deu para salvar o desconto. Tente de novo.");
+    }
+  }
+
+  function abrirDesconto() {
+    setJanelaDesconto({
+      tipo: descontoMesa?.tipo || "valor",
+      valor: descontoMesa ? String(descontoMesa.valor).replace(".", ",") : "",
+      motivo: descontoMesa?.motivo || "",
+      erro: "",
+    });
+  }
+
+  function confirmarDesconto() {
+    const j = janelaDesconto;
+    const valor = Math.round(Number(String(j.valor).replace(",", ".")) * 100) / 100;
+    if (!(valor > 0)) return setJanelaDesconto({ ...j, erro: "Digite o valor do desconto." });
+    if (j.tipo === "pct" && valor > 100) return setJanelaDesconto({ ...j, erro: "O desconto não pode passar de 100%." });
+    if (j.tipo === "valor" && valor > totalMesa) return setJanelaDesconto({ ...j, erro: `O desconto não pode passar do total (R$ ${formatarMoeda(totalMesa)}).` });
+    salvarDesconto({ tipo: j.tipo, valor, motivo: String(j.motivo || "").trim().slice(0, 80), por: auth.currentUser?.email || "", em: new Date().toISOString() });
+  }
 
   /** Aviso na lista da equipe (sem som: pedido feito pela equipe não toca). */
   function avisarEquipe(som, mensagem) {
@@ -591,6 +637,7 @@ if (pedidosDaMesa.length === 0) {
       for (const pedidoId of todosPedidosIds) {
         await deleteDoc(doc(db, ...L(), "pedidos", pedidoId));
       }
+      if (descontoMesa) setDoc(doc(db, ...L(), "mesas", String(id)), { desconto: null }, { merge: true }).catch(() => {});
       setMostrarPedidoMesa(false);
       mostrarNotificacao("Pedido da mesa removido.");
       return;
@@ -789,10 +836,10 @@ if (pedidosDaMesa.length === 0) {
       deste.docs.forEach((d) => lote.update(d.ref, { mesa: novo, titulo: `Mesa ${novo}` }));
       lote.set(
         doc(db, ...L(), "mesas", String(novo)),
-        { numero: novo, ...(pagA.length ? { pagamentos: [...pagB, ...pagA] } : {}), ...(!b.cliente && a.cliente ? { cliente: a.cliente } : {}) },
+        { numero: novo, ...(pagA.length ? { pagamentos: [...pagB, ...pagA] } : {}), ...(!b.cliente && a.cliente ? { cliente: a.cliente } : {}), ...(a.desconto?.valor > 0 && !(b.desconto?.valor > 0) ? { desconto: a.desconto } : {}) },
         { merge: true }
       );
-      lote.set(doc(db, ...L(), "mesas", String(id)), { cliente: "", pagamentos: [] }, { merge: true });
+      lote.set(doc(db, ...L(), "mesas", String(id)), { cliente: "", pagamentos: [], desconto: null }, { merge: true });
       await lote.commit();
       registrar({ area: "pedidos", acao: doOutro.empty ? "Trocou de mesa" : "Juntou mesas", mesa: id, texto: `Mesa ${id} → Mesa ${novo}`, valor: totalGeralMesa });
       setTrocarMesa(null);
@@ -815,6 +862,7 @@ if (pedidosDaMesa.length === 0) {
       observacoes,
       config: configImpressora,
       avisoConta: destino === "salao",
+      ...(destino === "salao" && descontoValor > 0 ? { desconto: descontoValor, descontoTexto: textoDoDesconto(descontoMesa) } : {}),
     });
 
     return imprimir(html, configImpressora.larguraPapel, { destino });
@@ -875,7 +923,7 @@ if (pedidosDaMesa.length === 0) {
     setEtapaEncerrar("opcoes");
     // O cliente já disse como vai pagar pelo QR: começa marcado (no dinheiro, com o valor que ele vai dar).
     const pc = pedidoMesa?.pedidoConta;
-    const falta = pagamentosMesa.length ? faltaDaConta(totalMesa, pagamentosMesa) : totalGeralMesa;
+    const falta = pagamentosMesa.length ? faltaDaConta(totalContaMesa, pagamentosMesa) : totalGeralMesa;
     if (pc && FORMAS.includes(pc.forma) && falta > 0 && !(pc.forma !== "Dinheiro" && pagamentosMesa.length)) {
       const valor = pc.forma === "Dinheiro" && Number(pc.pagaCom) > falta ? Number(pc.pagaCom) : falta;
       setPartesEncerrar({ [pc.forma]: moedaFP(valor) });
@@ -896,7 +944,7 @@ if (pedidosDaMesa.length === 0) {
   }
 
   // O que ainda vai ser pago ao encerrar (sem as partes já recebidas na conta parcial).
-  const valorAPagarEncerrar = pagamentosMesa.length ? faltaDaConta(totalMesa, pagamentosMesa) : totalGeralMesa;
+  const valorAPagarEncerrar = pagamentosMesa.length ? faltaDaConta(totalContaMesa, pagamentosMesa) : totalGeralMesa;
 
   // Pix pelo QR Code (paggpix): abre a tela de escolha (conta inteira ou dividida).
   function abrirPixQr() {
@@ -1032,7 +1080,8 @@ if (pedidosDaMesa.length === 0) {
       const totalTodos = resultado.docs.reduce((s, d) => s + (d.data().itens || []).reduce((t, i) => t + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0), 0);
       // Partes já pagas (conta parcial): cobra só o que falta, na forma escolhida agora.
       const parciais = pagamentosMesa;
-      const restante = faltaDaConta(totalTodos, parciais);
+      const descontoVenda = valorDoDesconto(descontoMesa, totalTodos);
+      const restante = faltaDaConta(Math.round((totalTodos - descontoVenda) * 100) / 100, parciais);
       // O que falta, pago agora em uma ou mais formas (cada forma com a sua taxa de cartão).
       const agora = ajustarPartes(partes, restante).map((p) => {
         const vezes = p.forma === "Crédito" ? parcelas : 1;
@@ -1072,6 +1121,8 @@ if (pedidosDaMesa.length === 0) {
           config: configImpressora,
           taxaCartao: taxaTotal,
           taxaPct: pagamentosFinal ? 0 : cartao.taxaPct,
+          desconto: valorDoDesconto(descontoMesa, totalComprovante),
+          descontoTexto: textoDoDesconto(descontoMesa),
         });
 
         // Mesa sem nenhum item: não imprime um comprovante em branco (R$ 0,00).
@@ -1085,8 +1136,8 @@ if (pedidosDaMesa.length === 0) {
         area: "dinheiro",
         acao: "Encerrou a mesa",
         mesa: id,
-        texto: `Mesa ${id}${nomeCliente ? ` (${nomeCliente})` : ""}: R$ ${formatarMoeda(totalTodos)} · ${pagamentosFinal ? textoPagamentos(pagamentosFinal) : formaPagamento || "sem forma"}${troco > 0 ? ` · troco R$ ${formatarMoeda(troco)}` : ""}${taxaTotal ? ` · taxa do cartão R$ ${formatarMoeda(taxaTotal)}` : ""}`,
-        valor: totalTodos,
+        texto: `Mesa ${id}${nomeCliente ? ` (${nomeCliente})` : ""}: R$ ${formatarMoeda(totalTodos - descontoVenda)}${descontoVenda ? ` (desconto R$ ${formatarMoeda(descontoVenda)})` : ""} · ${pagamentosFinal ? textoPagamentos(pagamentosFinal) : formaPagamento || "sem forma"}${troco > 0 ? ` · troco R$ ${formatarMoeda(troco)}` : ""}${taxaTotal ? ` · taxa do cartão R$ ${formatarMoeda(taxaTotal)}` : ""}`,
+        valor: totalTodos - descontoVenda,
         detalhes: liquidar(resultado.docs.flatMap((d) => d.data().itens || [])).map((i) => `${textoDoItem(i)} · R$ ${formatarMoeda(Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0))}${i.cliente && i.cliente !== "Cliente" ? ` · ${i.cliente}` : ""}`),
       });
       // Controle da mesa no histórico: quem estava, quando abriu e fechou, quantos pedidos fez.
@@ -1107,7 +1158,9 @@ if (pedidosDaMesa.length === 0) {
       // tudo vira uma venda só da mesa, com todos os itens e o pagamento inteiro.
       const docsMesa = resultado.docs.map((d) => ({ id: d.id, ...d.data() }));
       const itensVenda = liquidar(docsMesa.flatMap((d) => d.itens || []));
-      const totalVenda = Math.round(docsMesa.reduce((s, d) => s + Number(d.total || 0), 0) * 100) / 100;
+      const subtotalVenda = Math.round(docsMesa.reduce((s, d) => s + Number(d.total || 0), 0) * 100) / 100;
+      const descontoDaVenda = Math.min(descontoVenda, subtotalVenda);
+      const totalVenda = Math.round((subtotalVenda - descontoDaVenda) * 100) / 100;
       const totalItensVenda = docsMesa.reduce((s, d) => s + Number(d.totalItens || 0), 0);
       const pagamentoVenda = pagamentosFinal
         ? { formaPagamento: formaDaVenda, pagamentos: pagamentosFinal, ...(taxaPendente ? { taxaCartao: taxaPendente } : {}) }
@@ -1120,6 +1173,7 @@ if (pedidosDaMesa.length === 0) {
         titulo: docsMesa[0]?.titulo || `Mesa ${id}`,
         itens: itensVenda,
         total: totalVenda,
+        ...(descontoDaVenda > 0 ? { subtotal: subtotalVenda, desconto: descontoDaVenda, descontoTipo: descontoMesa.tipo, descontoPct: descontoMesa.tipo === "pct" ? Number(descontoMesa.valor) : 0, descontoMotivo: descontoMesa.motivo || "" } : {}),
         totalItens: totalItensVenda,
         ...pagamentoVenda,
         comprovanteEmitido: Boolean(emitirComprovante),
@@ -1144,6 +1198,7 @@ if (pedidosDaMesa.length === 0) {
           numero: Number(id),
           cliente: "",
           pagamentos: [],
+          desconto: null,
         },
         { merge: true }
       );
@@ -1284,8 +1339,8 @@ if (pedidosDaMesa.length === 0) {
               <p className="modal-total-encerrar">
                 Já pago: <strong>R$ {formatarMoeda(totalPagoMesa(pagamentosMesa))}</strong> ({textoPagamentos(pagamentosMesa)})
                 <br />
-                {faltaDaConta(totalMesa, pagamentosMesa) > 0 ? (
-                  <>Falta: <strong>R$ {formatarMoeda(faltaDaConta(totalMesa, pagamentosMesa))}</strong>: escolha como vai pagar o que falta (pode ser mais de uma forma).</>
+                {faltaDaConta(totalContaMesa, pagamentosMesa) > 0 ? (
+                  <>Falta: <strong>R$ {formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}</strong>: escolha como vai pagar o que falta (pode ser mais de uma forma).</>
                 ) : (
                   <strong>Tudo já foi pago.</strong>
                 )}
@@ -1511,9 +1566,15 @@ if (pedidosDaMesa.length === 0) {
               ))}
             </div>
 
+            {descontoValor > 0 && (
+              <div className="pm-total pm-desconto">
+                <span>{textoDoDesconto(descontoMesa)}</span>
+                <strong>− R$ {formatarMoeda(descontoValor)}</strong>
+              </div>
+            )}
             <div className="pm-total">
               <span>Total da mesa</span>
-              <strong>R$ {formatarMoeda(totalMesa)}</strong>
+              <strong>R$ {formatarMoeda(totalContaMesa)}</strong>
             </div>
 
             <button type="button" className="pm-ok" onClick={fecharPedidoMesa}>
@@ -1653,7 +1714,7 @@ if (pedidosDaMesa.length === 0) {
       <div className="md-acoes">
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setContaParcial(true)}>
-          Conta parcial{pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalMesa, pagamentosMesa))}` : ""}
+          Conta parcial{pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}
         </button>
       )}
 
@@ -1664,11 +1725,75 @@ if (pedidosDaMesa.length === 0) {
       )}
 
       {totalItensMesa > 0 && (
+        <button type="button" className="btn-imprimir-comanda" onClick={() => pedirSenha(abrirDesconto)}>
+          {descontoValor > 0 ? `Desconto · − R$ ${formatarMoeda(descontoValor)}` : "Desconto"}
+        </button>
+      )}
+
+      {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setTrocarMesa({ numero: "", erro: "", indo: false, ocupada: null })}>
           Trocar de mesa
         </button>
       )}
       </div>
+
+      {janelaSenha}
+
+      {janelaDesconto && (
+        <div className="modal-overlay">
+          <div className="modal-card md-desconto">
+            <div className="modal-icon">🏷️</div>
+            <h2>Desconto na Mesa {id}</h2>
+            <p>Comanda: R$ {formatarMoeda(totalMesa)}</p>
+            <div className="md-desconto-tipo" role="group" aria-label="Tipo de desconto">
+              <button type="button" className={janelaDesconto.tipo === "valor" ? "ativo" : ""} onClick={() => setJanelaDesconto({ ...janelaDesconto, tipo: "valor", erro: "" })}>R$</button>
+              <button type="button" className={janelaDesconto.tipo === "pct" ? "ativo" : ""} onClick={() => setJanelaDesconto({ ...janelaDesconto, tipo: "pct", erro: "" })}>%</button>
+            </div>
+            <input
+              className="input-cliente-mesa"
+              type="text"
+              inputMode="decimal"
+              placeholder={janelaDesconto.tipo === "pct" ? "Ex: 10 (%)" : "Ex: 5,00 (R$)"}
+              value={janelaDesconto.valor}
+              onChange={(e) => setJanelaDesconto({ ...janelaDesconto, valor: e.target.value.replace(/[^\d.,]/g, ""), erro: "" })}
+              onKeyDown={(e) => e.key === "Enter" && confirmarDesconto()}
+              autoFocus
+            />
+            <input
+              className="input-cliente-mesa"
+              type="text"
+              maxLength={80}
+              placeholder="Motivo (opcional)"
+              value={janelaDesconto.motivo}
+              onChange={(e) => setJanelaDesconto({ ...janelaDesconto, motivo: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && confirmarDesconto()}
+            />
+            {(() => {
+              const v = Math.round(Number(String(janelaDesconto.valor).replace(",", ".")) * 100) / 100;
+              const d = valorDoDesconto({ tipo: janelaDesconto.tipo, valor: v }, totalMesa);
+              return d > 0 ? (
+                <p className="md-desconto-previa">
+                  Desconto <b>− R$ {formatarMoeda(d)}</b> · a mesa fica <b>R$ {formatarMoeda(totalMesa - d)}</b>
+                </p>
+              ) : null;
+            })()}
+            {janelaDesconto.erro && <p style={{ color: "#b91c1c", fontWeight: 700 }}>{janelaDesconto.erro}</p>}
+            <div className="modal-acoes">
+              <button type="button" className="modal-btn cancelar" onClick={() => setJanelaDesconto(null)}>
+                Cancelar
+              </button>
+              {descontoMesa && (
+                <button type="button" className="modal-btn cancelar" onClick={() => salvarDesconto(null)}>
+                  Tirar desconto
+                </button>
+              )}
+              <button type="button" className="modal-btn confirmar" onClick={confirmarDesconto}>
+                Aplicar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {trocarMesa && (
         <div className="modal-overlay">
@@ -1714,14 +1839,14 @@ if (pedidosDaMesa.length === 0) {
           mesa={id}
           itens={itensMesa}
           itensPorPessoa={itensBrutosMesa}
-          total={totalMesa}
+          total={totalContaMesa}
           naoSalvo={total}
           pagamentos={pagamentosMesa}
           taxas={taxas}
           podeImprimir={configImpressora.habilitada}
           onFechar={() => setContaParcial(false)}
           onImprimir={async () => {
-            const abriu = await imprimirComandaAgora(itensMesa, totalMesa, `CONTA PARCIAL (a mesa continua aberta)${pagamentosMesa.length ? ` · Já pago R$ ${formatarMoeda(totalPagoMesa(pagamentosMesa))} · Falta R$ ${formatarMoeda(faltaDaConta(totalMesa, pagamentosMesa))}` : ""}`, "salao");
+            const abriu = await imprimirComandaAgora(itensMesa, totalMesa, `CONTA PARCIAL (a mesa continua aberta)${pagamentosMesa.length ? ` · Já pago R$ ${formatarMoeda(totalPagoMesa(pagamentosMesa))} · Falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}`, "salao");
             if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
           }}
           onReceber={async (partes, troco) => {
@@ -2060,6 +2185,12 @@ if (pedidosDaMesa.length === 0) {
         </div>
         <div className="md-com-pe">
           {itensMesa.length > 0 && <p className="md-com-linha"><span>Já na comanda</span><span>R$ {formatarMoeda(totalMesa)}</span></p>}
+          {descontoValor > 0 && (
+            <p className="md-com-linha md-com-desconto">
+              <button type="button" onClick={() => pedirSenha(abrirDesconto)}>{textoDoDesconto(descontoMesa)}{descontoMesa.motivo ? ` · ${descontoMesa.motivo}` : ""}</button>
+              <span>− R$ {formatarMoeda(descontoValor)}</span>
+            </p>
+          )}
           {itensPedido.length > 0 && <p className="md-com-linha"><span>Agora</span><span>R$ {formatarMoeda(total)}</span></p>}
           <p className="md-com-linha md-com-total"><span>Total</span><strong>R$ {formatarMoeda(totalGeralMesa)}</strong></p>
           <div className="md-com-botoes">

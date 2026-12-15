@@ -28,6 +28,7 @@ import PainelDono from "./pages/Garcom/PainelDono";
 import SeLigado from "./components/SeLigado";
 import { NotaFiscalArea } from "./components/NotaFiscal";
 import EstacaoImpressao from "./components/EstacaoImpressao";
+import FundoLoja from "./components/FundoLoja";
 import AvisosSom from "./components/AvisosSom";
 import AutoImpressaoEntrega from "./components/AutoImpressaoEntrega";
 import { Vendas, CardapioArea, Dinheiro } from "./pages/Garcom/Areas";
@@ -149,6 +150,7 @@ function TelasEquipe() {
     <BloqueioSenha />
     <Atalhos />
     <EstacaoImpressao />
+    <FundoLoja />
     <AvisosSom />
     <AutoImpressaoEntrega />
     <Routes>
