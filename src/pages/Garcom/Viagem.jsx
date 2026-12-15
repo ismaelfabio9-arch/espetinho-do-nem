@@ -25,7 +25,7 @@ import PesarItem, { PrecoNaHora, linhaComPreco, linhaPesada } from "../../compon
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { emojiCategoria, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
-import { useConfigImpressora } from "../../hooks/useConfigImpressora";
+import { lembrarAutoImprimirPedido, useConfigImpressora } from "../../hooks/useConfigImpressora";
 import { useRecurso } from "../../recursos";
 import { useFotos } from "../../utils/fotos";
 import { gerarComandaHTML, imprimir } from "../../utils/print";
@@ -346,6 +346,8 @@ function Viagem({ modo = "balcao", topo = null }) {
     const p = paraImprimir;
     setParaImprimir(null);
     if (!p) return;
+    // Perguntou uma vez, respondeu que sim: fica gravado na loja e das próximas a comanda já sai sozinha.
+    if (!configImpressora.autoImprimirPedido) lembrarAutoImprimirPedido(true);
     const abriu = await imprimirViagem(p);
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
     else if (p.voltar) navigate("/pedidos");
@@ -728,6 +730,11 @@ function Viagem({ modo = "balcao", topo = null }) {
             <div className="modal-icon">🖨️</div>
             <h2>{paraImprimir.voltar ? "Pedido alterado" : paraImprimir.titulo === "ENTREGA" ? "Entrega salva" : "Pedido viagem salvo"}</h2>
             <p>{`Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}</p>
+            {!configImpressora.autoImprimirPedido && (
+              <p style={{ fontSize: 13, opacity: 0.75, marginTop: -4 }}>
+                Perguntamos só desta vez: clicando em imprimir, das próximas a comanda já sai sozinha na cozinha.
+              </p>
+            )}
             <div className="modal-acoes">
               <button type="button" className="modal-btn cancelar" onClick={() => { const v = paraImprimir?.voltar; setParaImprimir(null); if (v) navigate("/pedidos"); }}>
                 Agora não

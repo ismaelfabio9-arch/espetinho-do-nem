@@ -20,7 +20,7 @@ import { auth, db } from "../../firebase";
 import { ordenarGruposPorCategoria, salvarOrdemPorNomes } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import { ordenarItensCategoria, moverItemCategoria } from "../../utils/produtosOrdem";
-import { useConfigImpressora } from "../../hooks/useConfigImpressora";
+import { lembrarAutoImprimirPedido, useConfigImpressora } from "../../hooks/useConfigImpressora";
 import {
   gerarComandaHTML,
   gerarComprovanteHTML,
@@ -877,6 +877,8 @@ if (pedidosDaMesa.length === 0) {
     const p = paraImprimir;
     setParaImprimir(null);
     if (!p) return;
+    // Perguntou uma vez, respondeu que sim: fica gravado na loja e das próximas a comanda já sai sozinha.
+    if (!configImpressora.autoImprimirPedido) lembrarAutoImprimirPedido(true);
     const abriu = p.viagem ? await imprimirViagem(p) : p.alterado ? await imprimirAlteracao(p) : await imprimirComandaAgora(p.itens, p.total, "");
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
     else if (p.voltar) voltarAoPainel();
@@ -1680,6 +1682,11 @@ if (pedidosDaMesa.length === 0) {
                   ].join("") + "?"
                 : `Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}
             </p>
+            {!configImpressora.autoImprimirPedido && (
+              <p style={{ fontSize: 13, opacity: 0.75, marginTop: -4 }}>
+                Perguntamos só desta vez: clicando em imprimir, das próximas a comanda já sai sozinha na cozinha.
+              </p>
+            )}
             <div className="modal-acoes">
               <button
                 type="button"

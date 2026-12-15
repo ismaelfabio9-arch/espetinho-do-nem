@@ -1,6 +1,6 @@
 import { L, MULTI } from "../loja";
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "../firestore";
+import { doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 
 export const CONFIG_IMPRESSORA_PADRAO = {
@@ -16,6 +16,23 @@ export const CONFIG_IMPRESSORA_PADRAO = {
   // Aviso em destaque nas contas do salão (não sai na comanda da cozinha). Em branco = não sai.
   avisoConta: "PAGAMENTO: DIRIJA-SE AO CAIXA",
 };
+
+/**
+ * Guarda a resposta de "Imprimir na cozinha?" na loja, para perguntar uma vez só.
+ * Depois que o garçom responde que sim, toda comanda (mesa, viagem, entrega) já sai
+ * sozinha na impressora da cozinha. Dá para desfazer em Configurações → Impressora,
+ * na chave "Imprimir comanda automaticamente".
+ */
+export async function lembrarAutoImprimirPedido(valor) {
+  try {
+    await setDoc(doc(db, ...L(), "configuracoes", "impressora"), { autoImprimirPedido: Boolean(valor) }, { merge: true });
+    return true;
+  } catch (erro) {
+    // Sem internet a impressão desta vez continua valendo; só a lembrança não foi gravada.
+    console.error("Não deu para guardar a escolha de impressão da comanda:", erro);
+    return false;
+  }
+}
 
 export function useConfigImpressora() {
   const [config, setConfig] = useState(CONFIG_IMPRESSORA_PADRAO);
