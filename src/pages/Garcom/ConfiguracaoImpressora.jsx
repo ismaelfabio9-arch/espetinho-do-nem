@@ -193,6 +193,15 @@ function ConfiguracaoImpressora() {
             Duas impressoras (cozinha e salão)? Ligue esta opção nos dois aparelhos e escolha em cada um o que sai nele:
             as comandas vão para a cozinha e as contas para o salão.
           </p>
+          <p>
+            As duas impressoras no mesmo computador? Cada janela do navegador guarda a impressora dela, então o mesmo
+            computador atende as duas: baixe o{" "}
+            <a href="https://iftechpe.com.br/downloads/IFTech-Duas-Impressoras.zip" target="_blank" rel="noopener noreferrer">
+              atalho das duas impressoras
+            </a>
+            , extraia e abra. Ele cria na área de trabalho as janelas "IFTech Cozinha" e "IFTech Balcão" — é só deixar as
+            duas abertas e escolher aqui, em cada uma, o que sai nela.
+          </p>
           {estePc && config.imprimirNoPc && (
             <div className="impressora-papel" role="radiogroup" aria-label="O que sai neste aparelho">
               {[["tudo", "Tudo"], ["cozinha", "Só cozinha (comandas)"], ["salao", "Só salão (contas)"]].map(([v, t]) => (
