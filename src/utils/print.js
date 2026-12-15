@@ -443,7 +443,9 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   // Ponte de impressão neste computador: é a única que escolhe a impressora pelo nome, então é por ela
   // que as duas térmicas no mesmo cabo funcionam com uma tela só. A comanda sai na cozinha; a conta, o
   // comprovante, o resumo do dia, o fechamento e o relatório do caixa saem no balcão.
-  if (!ehCelular()) {
+  // outroDestino: este aparelho foi configurado para cobrir só um dos destinos, e este não é o dele.
+  // Nesse caso quem imprime é o aparelho do outro destino, não a ponte daqui.
+  if (!outroDestino && !ehCelular()) {
     try {
       const saiuEm = await ponteImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel), destino);
       if (saiuEm) {
