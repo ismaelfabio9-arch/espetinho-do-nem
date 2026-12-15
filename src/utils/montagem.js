@@ -279,6 +279,7 @@ export function emojiCategoria(categoria) {
   if (/refri|água|agua|bebida/i.test(categoria)) return "🥤";
   if (/cerveja/i.test(categoria)) return "🍺";
   if (/sobremesa|doce/i.test(categoria)) return "🍮";
+  if (/brinquedo/i.test(categoria)) return "🧸";
   return "🍴";
 }
 
