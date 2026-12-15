@@ -110,6 +110,23 @@ function Dashboard() {
     const notificacoesRef = collection(db, ...L(), "notificacoes");
     const mesasRef = collection(db, ...L(), "mesas");
 
+    // As mesas do Painel saem dos pedidos e do número de mesas da loja: muda qualquer um, monta de novo
+    // (mesa acrescentada aparece na hora, sem esperar chegar pedido).
+    let ultimosPedidos = [];
+    const montarMesas = () => {
+      const listaMesas = [];
+      for (let i = 1; i <= totalMesasRef.current; i++) {
+        const pedidosMesa = ultimosPedidos.filter((pedido) => pedido.tipo === "mesa" && Number(pedido.mesa) === i);
+        listaMesas.push({
+          numero: i,
+          status: pedidosMesa.length > 0 ? "aberta" : "livre",
+          total: pedidosMesa.reduce((soma, pedido) => soma + Number(pedido.total || 0), 0),
+          totalItens: pedidosMesa.reduce((soma, pedido) => soma + Number(pedido.totalItens || 0), 0),
+        });
+      }
+      setMesas(listaMesas);
+    };
+
     const cancelarMesas = onSnapshot(mesasRef, (snapshot) => {
       const nomes = {};
       const posicoes = {};
@@ -130,6 +147,7 @@ function Dashboard() {
         (max, numero) => Math.max(max, Number(numero)),
         15
       );
+      montarMesas();
     });
 
     const cancelarPedidos = onSnapshot(pedidosRef, (snapshot) => {
@@ -138,32 +156,8 @@ function Dashboard() {
         ...documento.data(),
       }));
 
-      const listaMesas = [];
-
-      for (let i = 1; i <= totalMesasRef.current; i++) {
-        const pedidosMesa = listaPedidos.filter(
-          (pedido) => pedido.tipo === "mesa" && Number(pedido.mesa) === i
-        );
-
-        const total = pedidosMesa.reduce(
-          (soma, pedido) => soma + Number(pedido.total || 0),
-          0
-        );
-
-        const totalItens = pedidosMesa.reduce(
-          (soma, pedido) => soma + Number(pedido.totalItens || 0),
-          0
-        );
-
-        listaMesas.push({
-          numero: i,
-          status: pedidosMesa.length > 0 ? "aberta" : "livre",
-          total,
-          totalItens,
-        });
-      }
-
-      setMesas(listaMesas);
+      ultimosPedidos = listaPedidos;
+      montarMesas();
     });
 
     const cancelarVendas = onSnapshot(vendasRef, (snapshot) => {
@@ -416,7 +410,8 @@ function Dashboard() {
     (a, b) => (posicoesMesas[a.numero] ?? a.numero - 1) - (posicoesMesas[b.numero] ?? b.numero - 1)
   );
 
-  const mesasPainel = mesasOrdenadas.slice(0, 9);
+  // Todas as mesas no Painel (as que a loja acrescentar aparecem aqui na hora).
+  const mesasPainel = mesasOrdenadas;
 
   return (
     <div className="app-ref">
@@ -712,7 +707,7 @@ function Dashboard() {
           >
             {modoOrganizar ? "✓ Concluir" : "✋ Organizar"}
           </button>
-          <Link to="/mesas">Ver todas ›</Link>
+          <Link to="/mesas">+ Mesa ›</Link>
         </div>
       </div>
 
