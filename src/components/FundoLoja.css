@@ -14,3 +14,21 @@ html:has(body.com-fundo) { background: var(--bg, #f5f6f8); }
 .fundo-veus button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border, #e5e7eb); background: transparent; color: var(--text, #111827) !important; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fundo-veus button.ativo { border-color: var(--green, #16a34a); background: var(--green, #16a34a); color: #fff !important; }
 .fundo-msg { margin: 8px 0 0; font-weight: 700; }
+
+/* Com plano de fundo: cartões e barras de vidro (semitransparentes com desfoque), para a imagem
+   aparecer sem perder a leitura. */
+body.com-fundo.com-fundo { --card: rgba(255, 255, 255, 0.8); --card-2: rgba(243, 244, 246, 0.82); --card-3: rgba(229, 231, 235, 0.85); }
+body.dark.com-fundo.com-fundo { --card: rgba(17, 17, 17, 0.62); --card-2: rgba(30, 30, 32, 0.66); --card-3: rgba(40, 40, 42, 0.7); --border: rgba(255, 255, 255, 0.12); }
+body.com-fundo.com-fundo .md-pagina { --d-card: rgba(255, 255, 255, 0.8); --d-card2: rgba(243, 244, 246, 0.82); }
+body.dark.com-fundo.com-fundo .md-pagina { --d-card: rgba(23, 24, 26, 0.62); --d-card2: rgba(32, 33, 37, 0.66); --d-linha: rgba(255, 255, 255, 0.12); }
+body.com-fundo.com-fundo .md-pagina, body.com-fundo.com-fundo .rapido { --r-card: rgba(255, 255, 255, 0.8); }
+body.dark.com-fundo.com-fundo .md-pagina, body.dark.com-fundo.com-fundo .rapido { --r-card: rgba(30, 30, 32, 0.66); }
+body.dark.com-fundo.com-fundo .pedido-card.pc2 { background: rgba(20, 20, 22, 0.62) !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+body.com-fundo .summary-ref, body.com-fundo .summary-mini-ref, body.com-fundo .table-card-ref, body.com-fundo .bottom-nav-ref,
+body.com-fundo .menu-inferior, body.com-fundo .md-comanda, body.com-fundo .pedido-card, body.com-fundo .mesa-card,
+body.com-fundo .config-card, body.com-fundo .pedidos-header, body.com-fundo .mesas-header, body.com-fundo .config-header,
+body.com-fundo .voltar, body.com-fundo .campo-busca, body.com-fundo .rapido-busca, body.com-fundo .rapido-cat, body.com-fundo .rapido-item {
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+body.com-fundo.com-fundo .rapido-fixo { background: color-mix(in srgb, var(--r-bg) 45%, transparent); }
