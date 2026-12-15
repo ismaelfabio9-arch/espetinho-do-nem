@@ -26,6 +26,7 @@
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
 import { formatarMoeda } from "./texto";
+import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
 import { addDoc, collection, serverTimestamp } from "../firestore";
 import { db } from "../firebase";
@@ -99,7 +100,7 @@ function detalhesDoItem(item, doNome) {
   const m = item.montagem;
   if (!m || typeof m !== "object" || Array.isArray(m)) return doNome.map((d) => (/^(sem |obs)/i.test(d) ? maiuscula(d) : `+1 ${maiuscula(d.replace(/^\+\s*/, ""))}`));
   const lista = [];
-  Object.values(m.escolhas || {}).forEach((v) => (Array.isArray(v) ? v : v ? [v] : []).forEach((o) => lista.push(`+1 ${maiuscula(o)}`)));
+  Object.entries(m.escolhas || {}).filter(([k]) => k !== "Meio a meio com").forEach(([, v]) => (Array.isArray(v) ? v : v ? [v] : []).forEach((o) => lista.push(`+1 ${maiuscula(o)}`)));
   (m.tirar || []).forEach((t) => lista.push(`Sem ${String(t).toLowerCase()}`));
   (m.extras || []).forEach((e) => lista.push(`+1 ${maiuscula(e)}`));
   (m.outros || []).forEach((o) => lista.push(`+1 ${maiuscula(o?.nome)}`));
@@ -114,7 +115,7 @@ function linhasDeItens(itens) {
       const preco = Number(item.preco || 0);
       const subtotal = qtd * preco;
       const [nomeLido, ...doNome] = separarNome(item.nome);
-      const nome = item.nomeBase || nomeLido;
+      const nome = nomeMeioAMeio(item) || item.nomeBase || nomeLido;
       const detalhes = detalhesDoItem(item, doNome);
       return `
         <div class="linha-item"${n > 0 ? ' style="margin-top:6px"' : ""}>
@@ -471,7 +472,8 @@ export function desenharCupomCanvas(doc, largura, pontos) {
     return linhas.length ? linhas : [""];
   }
   function limpo(el) {
-    return String(el.textContent || "").replace(/\s+/g, " ").trim();
+    // Espaço que não quebra (ex.: "½ Calabresa") fica: o "½" não se separa do sabor.
+    return String(el.textContent || "").replace(/[^\S\u00a0]+/g, " ").trim();
   }
   function tamanho(el) {
     var lista = el.classList;

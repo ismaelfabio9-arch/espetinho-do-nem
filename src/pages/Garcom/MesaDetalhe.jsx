@@ -38,7 +38,7 @@ import ContaParcial from "../../components/ContaParcial";
 import { diferenca, liquidar, qtdTotal, totalDe } from "../../utils/itensMesa";
 import FormasPagamento, { FORMAS, moeda as moedaFP, resolverPartes } from "../../components/FormasPagamento";
 import { ajustarPartes, falta as faltaDaConta, textoPagamentos, totalPago as totalPagoMesa } from "../../utils/conta";
-import { MONTAGEM_ALMOCO, detalhesMontagem, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
+import { MONTAGEM_ALMOCO, detalhesMontagem, nomeMeioAMeio, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
 import { baixarInsumos } from "../../utils/insumos";
 import { meuAparelho } from "../../utils/sons";
 import { MOTIVOS_PEDIDO, registrar } from "../../utils/registro";
@@ -637,8 +637,8 @@ if (pedidosDaMesa.length === 0) {
   function partesItem(item) {
     const [nomeLido, ...doNome] = String(item?.nome || "").split(" — ");
     const det = detalhesMontagem(item?.montagem);
-    const detalhes = (det.length ? det : doNome.join(" — ").split(/,\s*(?![^()]*\))/)).filter(Boolean).map((d) => d.charAt(0).toUpperCase() + d.slice(1));
-    return { nome: item?.nomeBase || nomeLido, detalhes };
+    const detalhes = (det.length || nomeMeioAMeio(item) ? det : doNome.join(" — ").split(/,\s*(?![^()]*\))/)).filter(Boolean).map((d) => d.charAt(0).toUpperCase() + d.slice(1));
+    return { nome: nomeMeioAMeio(item) || item?.nomeBase || nomeLido, detalhes };
   }
 
   /** Tirar 1 de um item já salvo: pergunta o motivo antes. */

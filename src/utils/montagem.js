@@ -337,29 +337,44 @@ export function abreEscolha(produto, montarLigado) {
 /** As escolhas do prato montado em lista curta: "Marmita P", "Feijão preto", "sem Cebola", "+ Ovo", "Obs.: pouco sal". */
 export function detalhesMontagem(m) {
   if (!m) return [];
-  const esc = Object.values(m.escolhas || {}).flatMap((v) => (Array.isArray(v) ? v : v ? [v] : []));
+  // A outra metade da pizza vai no nome ("Pizza ½ Calabresa + ½ Frango"), não como se fosse um adicional.
+  const esc = Object.entries(m.escolhas || {}).filter(([k]) => k !== "Meio a meio com").map(([, v]) => v).flatMap((v) => (Array.isArray(v) ? v : v ? [v] : []));
   return [...esc, ...(m.tirar || []).map((t) => `sem ${t}`), ...(m.extras || []).map((e) => `+ ${e}`), ...(m.outros || []).map((o) => `+ ${o.nome}`), ...(m.obs ? [`Obs.: ${m.obs}`] : [])];
+}
+
+/**
+ * Pizza meio a meio: o nome já diz as duas metades ("Pizza ½ Calabresa + ½ Frango c/ catupiry"), para a
+ * cozinha não ler a outra metade como um adicional. Sem meio a meio: "" (usa o nome normal).
+ */
+export function nomeMeioAMeio(item) {
+  const v = item?.montagem?.escolhas?.["Meio a meio com"];
+  const outra = (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean)[0];
+  if (!outra) return "";
+  const base = String(item?.nomeBase || String(item?.nome || "").split(" — ")[0]).trim();
+  const pizza = /^pizzas?\b/i.test(base) ? "Pizza " : "";
+  // "½" colado no sabor (espaço que não quebra): na comanda o "½" nunca fica sozinho no fim da linha.
+  return `${pizza}½\u00a0${nomeDaMetade(base)} + ½\u00a0${outra}`;
 }
 
 /** "2× Guisado de boi (Marmita M, Sem feijão, + Ovo)": o item como a dona lê no registro. */
 export function textoDoItem(i) {
   const det = detalhesMontagem(i?.montagem);
   const kg = Number(i?.pesoKg) > 0 ? ` (${Number(i.pesoKg).toFixed(3).replace(".", ",")} kg)` : "";
-  return `${Number(i?.qtd || i?.quantidade || 0)}× ${i?.nomeBase || i?.nome || ""}${kg}${det.length ? ` (${det.join(", ")})` : ""}`;
+  return `${Number(i?.qtd || i?.quantidade || 0)}× ${nomeMeioAMeio(i) || i?.nomeBase || i?.nome || ""}${kg}${det.length ? ` (${det.join(", ")})` : ""}`;
 }
 
 /** Nome do prato e o que vem nele, um por linha: { nome: "Guisado de boi", detalhes: ["Marmita P", "Feijão preto"] }. */
 export function partesDoItem(item) {
   const [nomeLido, ...doNome] = String(item?.nome || "").split(" — ");
   const det = detalhesMontagem(item?.montagem);
-  const detalhes = (det.length ? det : doNome.join(" — ").split(/,\s*(?![^()]*\))/)).filter(Boolean).map((d) => d.charAt(0).toUpperCase() + d.slice(1));
+  const detalhes = (det.length || nomeMeioAMeio(item) ? det : doNome.join(" — ").split(/,\s*(?![^()]*\))/)).filter(Boolean).map((d) => d.charAt(0).toUpperCase() + d.slice(1));
   // Self-service: o peso da balança e o preço do quilo aparecem embaixo do nome.
   const kg = Number(item?.pesoKg);
   if (kg > 0) {
     const peso = `${kg.toFixed(3).replace(".", ",")} kg${Number(item?.precoKg) > 0 ? ` × R$ ${Number(item.precoKg).toFixed(2).replace(".", ",")} o kg` : ""}`;
     return { nome: item?.nomeBase || nomeLido, detalhes: [peso, ...(det.length ? detalhes : [])] };
   }
-  return { nome: item?.nomeBase || nomeLido, detalhes };
+  return { nome: nomeMeioAMeio(item) || item?.nomeBase || nomeLido, detalhes };
 }
 
 // ---------- pizza meio a meio ----------
