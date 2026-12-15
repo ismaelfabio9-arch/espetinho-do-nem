@@ -22,7 +22,26 @@ const R = (v) => (v < 0 ? `− R$ ${fmt(-v)}` : `R$ ${fmt(v)}`);
  * pagaram, a gaveta e a conferência de cada forma.
  */
 function imprimirRelatorioCaixa(caixa, r, vendas, cfg, extra = {}) {
-  const res = calcularResumoDia(vendas || []);
+  // Se as vendas não estão disponíveis (encerramento do dia já apagou vendasDia),
+  // usa o snapshot salvo no fechamento do caixa.
+  const listaVendas = vendas && vendas.length ? vendas : null;
+  let res;
+  if (listaVendas) {
+    res = calcularResumoDia(listaVendas);
+  } else if (caixa.resumoDia) {
+    res = caixa.resumoDia;
+  } else if (caixa.resumo && Number(caixa.resumo.total) > 0) {
+    // Caixa fechado antes do snapshot: usa os totais salvos (sem lista de produtos/mesas)
+    const sv = caixa.resumo;
+    res = {
+      ...calcularResumoDia([]),
+      total: Number(sv.total || 0),
+      pedidos: Number(sv.pedidos || 0),
+      formas: (sv.formas || []).map((f) => ({ forma: f.nome || f.forma || "", valor: Number(f.valor || 0) })),
+    };
+  } else {
+    res = calcularResumoDia([]);
+  }
   const h = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
   const rel = {
     ...res,
@@ -267,6 +286,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
       if (comRelatorio && configImpressora.habilitada) {
         imprimirRelatorioCaixa(caixa, r, vendas, configImpressora, { fica: deixar, conferencia, fechadoEm: new Date().toISOString(), fechadoPor: quem(), obs: obs.trim() }).catch(() => {});
       }
+      const resumoDia = calcularResumoDia(vendas || []);
       await updateDoc(doc(db, ...L(), "caixas", caixa.id), {
         status: "fechado",
         fechadoEm: new Date().toISOString(),
@@ -278,6 +298,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
         retiradoNoFechamento: Math.round((c - deixar) * 100) / 100,
         obs: obs.trim().slice(0, 200),
         resumo: { total: r.total, pedidos: r.pedidos, formas: r.formas, inicial: r.inicial, dinheiro: r.dinheiro, suprimentos: r.suprimentos, sangrias: r.sangrias, caiNaConta: r.caiNaConta, semForma: r.semForma },
+        resumoDia,
       });
       const dif = difDe(dinheiro);
       registrar({
