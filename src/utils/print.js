@@ -25,7 +25,7 @@
 // ============================================================
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
-import { ponteImprimirCanvas } from "./ponteLocal";
+import { SEM_IMPRESSORA, ponteImprimirCanvas } from "./ponteLocal";
 import { formatarMoeda } from "./texto";
 import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
@@ -447,21 +447,40 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   // configurado como "só cozinha" ou "só salão": com as duas impressoras no cabo daqui, não existe
   // outro aparelho para quem mandar. Quando a ponte NÃO tem a impressora deste destino é que o papel
   // do aparelho vale, para não tomar o lugar do aparelho que cobre o outro destino.
+  // A ponte está aberta aqui e faltou a impressora deste destino (ou ela recusou): a impressão do
+  // Windows NÃO serve de reserva, porque a impressora padrão deste computador costuma ser a da
+  // cozinha — e lá só pode sair comanda, senão a cozinha prepara um pedido que não existe.
+  let ponteSemSaida = false;
   if (!ehCelular()) {
+    let saiuEm = false;
     try {
-      const saiuEm = await ponteImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel), destino, { exato: outroDestino });
-      if (saiuEm) {
-        aviso(saiuEm === "cozinha" ? "Impresso na impressora da cozinha" : "Impresso na impressora do balcão", "#15803d");
-        return true;
-      }
+      saiuEm = await ponteImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel), destino);
     } catch (erro) {
-      // A ponte está aberta mas não aceitou: avisa e cai na impressão do navegador, para não ficar sem.
       console.error("Ponte de impressão:", erro);
-      aviso("A ponte de impressão não respondeu. Abrindo a impressão deste computador.", "#b45309");
+      saiuEm = "recusou";
+    }
+    if (saiuEm === "cozinha" || saiuEm === "balcao") {
+      aviso(saiuEm === "cozinha" ? "Impresso na impressora da cozinha" : "Impresso na impressora do balcão", "#15803d");
+      return true;
+    }
+    if (saiuEm === "recusou") {
+      aviso("A ponte de impressão não aceitou. Confira se ela continua aberta e tente de novo.", "#b91c1c");
+      return false;
+    }
+    if (saiuEm === SEM_IMPRESSORA) {
+      // Sem impressora para este destino: só vale mandar para a fila de outro aparelho. Imprimir
+      // aqui sairia na impressora errada.
+      if (!(mandarParaPc && !saiAqui) || soAqui) {
+        aviso(destino === "cozinha"
+          ? "Escolha a impressora da cozinha na Ponte de impressão deste computador."
+          : "Escolha a impressora do balcão na Ponte de impressão deste computador.", "#b91c1c");
+        return false;
+      }
+      ponteSemSaida = true;
     }
   }
   // Impressora Bluetooth ligada neste aparelho: imprime direto nela (não precisa de internet nem de computador).
-  if (!outroDestino && (btConectada() || btNomeSalvo())) {
+  if (!outroDestino && !ponteSemSaida && (btConectada() || btNomeSalvo())) {
     try {
       await btImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel));
       aviso("Impresso na impressora Bluetooth", "#15803d");

@@ -12,7 +12,7 @@ import {
   registrarSinalPc,
 } from "../utils/print";
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "../utils/impressoraBt";
-import { ponteImprimirCanvas } from "../utils/ponteLocal";
+import { SEM_IMPRESSORA, ponteImprimirCanvas } from "../utils/ponteLocal";
 
 // Comanda mandada pelo celular que ficou esperando mais que isso (computador fechado) não sai mais.
 const VALIDADE_MS = 30 * 60 * 1000;
@@ -183,14 +183,20 @@ async function pegarEImprimir(ref) {
   // que veio do celular sairia na impressora padrão do Windows, qualquer que fosse o destino — ou seja,
   // a conta sairia na cozinha junto com as comandas.
   const paraOnde = dados.destino === "salao" ? "salao" : "cozinha";
+  // Com a ponte aqui, a impressão do Windows não serve de reserva: ela sai na impressora padrão,
+  // que neste tipo de loja é a da cozinha. Na cozinha só pode sair comanda — conta ou comprovante
+  // ali viram "pedido novo" para quem está preparando.
+  let pontePresente = false;
   try {
-    if (await ponteImprimirCanvas(cupomEmCanvas(dados.html, larguraPapel), paraOnde)) {
+    const saiuEm = await ponteImprimirCanvas(cupomEmCanvas(dados.html, larguraPapel), paraOnde);
+    if (saiuEm === "cozinha" || saiuEm === "balcao") {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       return;
     }
+    pontePresente = saiuEm === SEM_IMPRESSORA;
   } catch (erro) {
     console.error("Ponte de impressão (fila do computador):", erro);
-    // cai para os caminhos de baixo, para a comanda não ficar sem sair
+    pontePresente = true;
   }
   // Este aparelho (o "computador da impressora") já tem a Bluetooth conectada: imprime direto nela,
   // sem abrir a tela de impressão do navegador (que sempre pede para escolher/confirmar a impressora).
@@ -203,6 +209,11 @@ async function pegarEImprimir(ref) {
       console.error("Impressora Bluetooth (fila do computador):", erro);
       // cai para a impressão do navegador abaixo
     }
+  }
+  if (pontePresente) {
+    // Nada de imprimir na impressora errada: fica para quando a ponte tiver este destino escolhido.
+    console.warn("Ponte de impressão sem impressora para", paraOnde, "- nada foi impresso.");
+    return;
   }
   await imprimirAqui(dados.html, larguraPapel, true);
   // Um respiro entre uma comanda e outra.

@@ -38,7 +38,12 @@ export async function ponteStatus() {
       if (r.ok) {
         const d = await r.json();
         // Sem impressora escolhida em nenhum dos dois não adianta mandar nada para cá.
-        if (d && d.ok && (d.cozinha || d.balcao)) status = { cozinha: Boolean(d.cozinha), balcao: Boolean(d.balcao) };
+        if (d && d.ok && (d.cozinha || d.balcao)) {
+          // separadas: as duas impressoras escolhidas, cada uma no seu destino. Com uma só, ela
+          // atende tudo (loja de uma impressora não tem cozinha e balcão para separar).
+          const separadas = typeof d.separadas === "boolean" ? d.separadas : Boolean(d.cozinha && d.balcao);
+          status = { cozinha: Boolean(d.cozinha), balcao: Boolean(d.balcao), separadas };
+        }
       }
     } catch {
       // Ponte fechada: a porta recusa na hora, não fica esperando. Segue pelos outros caminhos.
@@ -55,22 +60,31 @@ export function ponteEsquecer() {
   cache = { ms: 0, status: null };
 }
 
+/** A ponte está aqui mas não tem impressora escolhida para este destino: nada foi impresso. */
+export const SEM_IMPRESSORA = "sem-impressora";
+
 /**
- * Manda o cupom para a ponte deste computador, na impressora do destino.
- * Devolve false quando não há ponte aqui (aí quem imprime é o caminho de sempre) e estoura
- * quando a ponte existe mas recusou — nesse caso vale tentar imprimir pelo navegador.
+ * Manda o cupom para a ponte deste computador, na impressora DO DESTINO — e só nela.
+ *
+ * Cada impressora atende um destino e mais nada. A da cozinha recebe comanda e nada além disso:
+ * se a conta, o comprovante ou o fechamento saíssem nela, a cozinha leria aquilo como um pedido
+ * novo e prepararia comida que ninguém pediu. Por isso aqui não existe "uma cobre a outra".
+ *
+ * Devolve:
+ *   "cozinha" / "balcao" — saiu nessa impressora;
+ *   false                — não há ponte neste aparelho (quem imprime é o caminho de sempre);
+ *   SEM_IMPRESSORA       — a ponte está aqui, mas sem impressora para este destino (não saiu nada).
+ * Estoura quando a ponte existe e recusou.
  */
-export async function ponteImprimirCanvas(canvas, destino, { exato = false } = {}) {
+export async function ponteImprimirCanvas(canvas, destino) {
   const status = await ponteStatus();
   if (!status) return false;
   // "cozinha" é só a comanda; todo o resto do sistema sai como "salao" e vai para o balcão.
   const alvo = destino === "cozinha" ? "cozinha" : "balcao";
-  // exato: só imprime se a ponte tiver impressora PRÓPRIA para este destino. Serve para quando este
-  // aparelho foi configurado para cobrir só o outro destino — aí mandar para a única impressora daqui
-  // seria tomar o lugar do aparelho certo.
-  if (exato && !status[alvo]) return false;
-  // Só uma das duas escolhida: ela assume o que falta, senão a comanda simplesmente não sairia.
-  const nela = status[alvo] ? alvo : status.cozinha ? "cozinha" : "balcao";
+  // Uma impressora só neste computador: ela imprime tudo, não há o que separar.
+  const unica = !status.separadas ? (status.cozinha ? "cozinha" : "balcao") : null;
+  if (!status[alvo] && !unica) return SEM_IMPRESSORA;
+  const nela = status[alvo] ? alvo : unica;
   const bytes = escposDaImagem(canvas);
   const r = await pedir("/imprimir?destino=" + nela, {
     method: "POST",
