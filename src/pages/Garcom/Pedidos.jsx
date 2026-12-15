@@ -22,7 +22,7 @@ import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
-import { gerarComprovanteHTML, imprimir, imprimirPedidoEntrega } from "../../utils/print";
+import { gerarComprovanteHTML, imprimir, imprimirPedidoBalcao, imprimirPedidoEntrega } from "../../utils/print";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import useNomeLoja from "../../hooks/useNomeLoja";
@@ -274,7 +274,12 @@ function Pedidos() {
   }
 
   /** Comanda do pedido de casa com endereço, pagamento e troco (Bluetooth ou impressora do navegador). */
-  const imprimirEntrega = (pedido) => imprimirPedidoEntrega(pedido, configImpressora);
+  /** Imprime de novo: a comanda (cozinha) ou a conta do cliente (salão). */
+  async function reimprimir(pedido, conta = false) {
+    // A própria impressão avisa na tela se saiu ou se deu problema.
+    if (pedido.tipo === "entrega") await imprimirPedidoEntrega(pedido, configImpressora, { conta }).catch(() => {});
+    else await imprimirPedidoBalcao(pedido, configImpressora, { conta }).catch(() => {});
+  }
 
   // Mesa com mais de um lançamento (cada "Salvar pedido" é um): finalizar fecha a mesa inteira, numa venda só.
   function mesaInteira(pedido) {
@@ -604,7 +609,12 @@ function Pedidos() {
       </div>
       <div className="pc2-mais">
         <span className="pc2-mais-esq">
-          {pedido.tipo === "entrega" && <button type="button" onClick={() => void imprimirEntrega(pedido)}>Imprimir</button>}
+          {pedido.tipo !== "mesa" && (
+            <>
+              <button type="button" className="pc2-reimp" onClick={() => void reimprimir(pedido)}>🖨️ Cozinha</button>
+              <button type="button" className="pc2-reimp" onClick={() => void reimprimir(pedido, true)}>🖨️ Conta</button>
+            </>
+          )}
           {pedido.tipo !== "mesa" && !pedido.pagamentoOnline && (
             <Link to={`/novo?aba=${pedido.tipo === "entrega" ? "entrega" : "balcao"}&editar=${encodeURIComponent(pedido.id)}`}>✏️ Editar itens</Link>
           )}

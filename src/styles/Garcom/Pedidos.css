@@ -225,3 +225,5 @@ body.dark .pagar-quem input { background: #111827; color: #fff; border-color: #3
 .pc2-mais-esq { display: flex; gap: 14px; align-items: center; }
 .pc2-mais-esq a { color: var(--c-mute); font-size: 13px; text-decoration: none; padding: 4px 0; }
 .pc2-mais-esq a:hover { text-decoration: underline; }
+.pc2-mais-esq .pc2-reimp { color: var(--c-txt) !important; font-weight: 700; padding: 6px 10px !important; border: 1px solid var(--c-linha) !important; border-radius: 999px; }
+.pc2-mais-esq .pc2-reimp:hover { border-color: #16a34a !important; }

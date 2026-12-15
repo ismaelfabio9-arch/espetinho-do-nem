@@ -180,7 +180,7 @@ export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, t
  * ou impressora do aparelho). Usada tanto pelo botão "Imprimir" manual quanto pela impressão sozinha
  * quando o pedido chega pago pelo cardápio online.
  */
-export async function imprimirPedidoEntrega(pedido, config) {
+export async function imprimirPedidoEntrega(pedido, config, { conta = false } = {}) {
   const info = [
     pedido.telefone ? `Tel: ${pedido.telefone}` : "",
     pedido.modo === "entrega" ? `Entrega: ${pedido.endereco}${pedido.referencia ? ` (ref.: ${pedido.referencia})` : ""}` : "Retirada no balcão",
@@ -196,8 +196,25 @@ export async function imprimirPedidoEntrega(pedido, config) {
     total: pedido.total,
     observacoes: info.join(" | "),
     config,
+    // Entrega: quem cobra é o entregador, sem o aviso de ir ao caixa (só na retirada no balcão).
+    avisoConta: conta && pedido.modo !== "entrega",
   });
-  await imprimir(html, config.larguraPapel);
+  return imprimir(html, config.larguraPapel, { destino: conta ? "salao" : "cozinha" });
+}
+
+/** De novo a comanda do balcão (cozinha) ou a conta para o cliente (salão). */
+export async function imprimirPedidoBalcao(pedido, config, { conta = false } = {}) {
+  const html = gerarComandaHTML({
+    numeroPedido: await numeroDoPedido(pedido.id),
+    titulo: pedido.acumulado ? "BALCÃO (ACUMULADO)" : "PARA VIAGEM",
+    cliente: pedido.cliente || pedido.retiradoPor || "",
+    itens: pedido.itens || [],
+    total: pedido.total,
+    observacoes: pedido.obs || "",
+    config,
+    avisoConta: conta,
+  });
+  return imprimir(html, config.larguraPapel, { destino: conta ? "salao" : "cozinha" });
 }
 
 /** Comanda do primeiro pedido feito pelo QR Code da mesa (sem passar pelo garçom), impressa sozinha. */
