@@ -113,7 +113,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
     setEscolha({ ...escolha, escolhas });
   }
   // A escolha que define o preço (tamanho, Normal/Artesanal): mostra o preço final de cada opção (6 sabores R$ 13).
-  const grupoPreco = (m.escolhas || []).find((g) => !(Number(g.max) > 1) && !g.maxDe && (g.opcoes || []).some((o) => precoOpcao(g, o) > 0)) || null;
+  const grupoPreco = (m.escolhas || []).find((g) => !g.meio && !(Number(g.max) > 1) && !g.maxDe && (g.opcoes || []).some((o) => precoOpcao(g, o) > 0)) || null;
   const faltaRecheio = (m.escolhas || []).find((g) => g.maxDe && !grupoCortado(g, escolha.tirar) && !escolhidas(escolha.escolhas[g.nome]).length);
 
   function adicionar() {
@@ -139,7 +139,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   // Situação do passo: ✓ escolhido, "falta N" (recheios pelo tamanho) ou opcional.
   function situacao(g) {
     const n = escolhidas(escolha.escolhas[g.nome]).length;
-    if (g.meio) return n ? { ok: true, txt: "✓" } : { ok: null, txt: "inteira" };
+    if (g.meio) return n ? { ok: true, txt: `${n + 1} sabores` } : { ok: null, txt: "inteira" };
     if (g.livre) return n ? { ok: true, txt: `✓ ${n}` } : { ok: null, txt: "opcional" };
     if (g.maxDe) {
       const max = maxNaEscolha(g, escolha.escolhas);
@@ -149,7 +149,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   }
   // Resumo do que está escolhido (no topo e, no computador, na coluna da foto).
   const resumo = [
-    ...visiveis.flatMap((g) => escolhidas(escolha.escolhas[g.nome]).map((op) => ({ nome: op, preco: cobraEscolhas(produto) && g !== grupoPreco ? precoOpcao(g, op) : g === grupoPreco ? Number(produto.preco || 0) + precoOpcao(g, op) : 0 }))),
+    ...visiveis.flatMap((g) => escolhidas(escolha.escolhas[g.nome]).map((op) => ({ nome: op, preco: g.meio ? 0 : cobraEscolhas(produto) && g !== grupoPreco ? precoOpcao(g, op) : g === grupoPreco ? Number(produto.preco || 0) + precoOpcao(g, op) : 0 }))),
     ...escolha.tirar.map((v) => ({ nome: `sem ${v}`, preco: 0 })),
     ...(m.extras || []).filter((e) => escolha.extras.includes(e.nome)).map((e) => ({ nome: `+ ${e.nome}`, preco: Number(e.preco || 0) })),
     ...(escolha.outros || []).map((o) => ({ nome: `+ ${o.nome}`, preco: Number(o.preco || 0) })),
@@ -169,7 +169,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
     const tiles = ehEscolhaDeTamanho(g) && (g.opcoes || []).length <= 4;
     return (
       <section className="montar-passo" key={g.nome}>
-        {titulo(g.nome, g.meio ? "opcional (cobra a mais cara)" : g.livre ? "quantos quiser" : g.maxDe ? `${escolhidas(escolha.escolhas[g.nome]).length} de ${maxNaEscolha(g, escolha.escolhas)}` : maxDoGrupo(g) > 1 ? `até ${maxDoGrupo(g)}` : "", situacao(g))}
+        {titulo(g.nome, g.meio ? "até 3 sabores, cobra a mais cara" : g.livre ? "quantos quiser" : g.maxDe ? `${escolhidas(escolha.escolhas[g.nome]).length} de ${maxNaEscolha(g, escolha.escolhas)}` : maxDoGrupo(g) > 1 ? `até ${maxDoGrupo(g)}` : "", situacao(g))}
         {g.maxDe && (
           <div className="montar-misto">
             <button type="button" className="montar-op montar-misto-btn" onClick={() => setEscolha({ ...escolha, escolhas: { ...escolha.escolhas, [g.nome]: sortear(g.opcoes, maxNaEscolha(g, escolha.escolhas)) } })}>
@@ -180,7 +180,8 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
         <div className={tiles ? "montar-tams" : "montar-opcoes"} style={tiles ? { gridTemplateColumns: `repeat(${opcoesVisiveis(g).length}, 1fr)` } : undefined}>
           {opcoesVisiveis(g).map((op) => {
             const on = escolhidas(escolha.escolhas[g.nome]).includes(op);
-            const preco = cobraEscolhas(produto) && g === grupoPreco ? `R$ ${moeda(Number(produto.preco || 0) + precoOpcao(g, op))}${(g.kg || []).includes(op) ? " o kg" : ""}` : cobraEscolhas(produto) && precoOpcao(g, op) ? `+ R$ ${moeda(precoOpcao(g, op))}` : "";
+            // Meio a meio: só o sabor (o preço final aparece no botão Adicionar).
+            const preco = g.meio ? "" : cobraEscolhas(produto) && g === grupoPreco ? `R$ ${moeda(Number(produto.preco || 0) + precoOpcao(g, op))}${(g.kg || []).includes(op) ? " o kg" : ""}` : cobraEscolhas(produto) && precoOpcao(g, op) ? `+ R$ ${moeda(precoOpcao(g, op))}` : "";
             return tiles ? (
               <button type="button" key={op} className={on ? "montar-tam on" : "montar-tam"} aria-pressed={on} onClick={() => escolher(g, op)}>
                 {op}

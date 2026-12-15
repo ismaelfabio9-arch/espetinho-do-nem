@@ -88,8 +88,8 @@ export const numeroDe = (t) => {
  * escolhido (maxPor do cadastro, ou o número do nome: "10 sabores" → até 10). Os outros: o "até N". Igual no servidor.
  */
 export function maxNaEscolha(g, escolhas) {
-  // Pizza meio a meio: a outra metade é uma só (ou nenhuma: pizza inteira).
-  if (g?.meio) return 1;
+  // Pizza meio a meio: até 2 outros sabores (pizza de até 3 sabores), ou nenhum: inteira.
+  if (g?.meio) return 2;
   // Acompanhamentos e molhos (livre): quantos quiser, nenhum também.
   if (g?.livre) return Math.max(1, Math.min(20, (g.opcoes || []).length));
   if (!g?.maxDe) return maxDoGrupo(g);
@@ -108,7 +108,8 @@ export function sortear(opcoes, n) {
   return l.slice(0, Math.max(0, n));
 }
 /** Soma do que as opções escolhidas acrescentam no preço. */
-export const precoDoGrupo = (g, v) => escolhidas(v).reduce((s, op) => s + precoOpcao(g, op), 0);
+// Meio a meio: cobra a pizza mais cara (a maior diferença), não a soma dos sabores. Igual no servidor.
+export const precoDoGrupo = (g, v) => (g?.meio ? Math.max(0, ...escolhidas(v).map((op) => precoOpcao(g, op))) : escolhidas(v).reduce((s, op) => s + precoOpcao(g, op), 0));
 
 /**
  * Os preços para mostrar no card, como no cardápio impresso: Normal R$ 22 · Artesanal R$ 26, ou Pequeno R$ 5 ·
@@ -348,12 +349,13 @@ export function detalhesMontagem(m) {
  */
 export function nomeMeioAMeio(item) {
   const v = item?.montagem?.escolhas?.["Meio a meio com"];
-  const outra = (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean)[0];
-  if (!outra) return "";
+  const outras = (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+  if (!outras.length) return "";
   const base = String(item?.nomeBase || String(item?.nome || "").split(" — ")[0]).trim();
   const pizza = /^pizzas?\b/i.test(base) ? "Pizza " : "";
-  // "½" colado no sabor (espaço que não quebra): na comanda o "½" nunca fica sozinho no fim da linha.
-  return `${pizza}½\u00a0${nomeDaMetade(base)} + ½\u00a0${outra}`;
+  // Duas metades: ½ + ½; três sabores: ⅓ + ⅓ + ⅓. A fração fica colada no sabor (espaço que não quebra).
+  const f = outras.length > 1 ? "⅓" : "½";
+  return pizza + [nomeDaMetade(base), ...outras].map((x) => `${f}\u00a0${x}`).join(" + ");
 }
 
 /** "2× Guisado de boi (Marmita M, Sem feijão, + Ovo)": o item como a dona lê no registro. */
