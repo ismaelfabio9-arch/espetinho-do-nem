@@ -194,13 +194,13 @@ function ConfiguracaoImpressora() {
             as comandas vão para a cozinha e as contas para o salão.
           </p>
           <p>
-            As duas impressoras no mesmo computador? Cada janela do navegador guarda a impressora dela, então o mesmo
-            computador atende as duas: baixe o{" "}
-            <a href="https://iftechpe.com.br/downloads/IFTech-Duas-Impressoras.zip" target="_blank" rel="noopener noreferrer">
-              atalho das duas impressoras
-            </a>
-            , extraia e abra. Ele cria na área de trabalho as janelas "IFTech Cozinha" e "IFTech Balcão" — é só deixar as
-            duas abertas e escolher aqui, em cada uma, o que sai nela.
+            As duas impressoras no cabo do mesmo computador? Instale a{" "}
+            <a href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.zip" target="_blank" rel="noopener noreferrer">
+              Ponte de impressão
+            </a>{" "}
+            nele e escolha lá a impressora da cozinha e a do balcão. O sistema reconhece as duas: a comanda sai na
+            cozinha e o resto (conta, comprovante, resumo do dia, fechamento e relatório do caixa) sai no balcão, de
+            uma tela só, sem escolher impressora na hora de imprimir.
           </p>
           {estePc && config.imprimirNoPc && (
             <div className="impressora-papel" role="radiogroup" aria-label="O que sai neste aparelho">

@@ -25,6 +25,7 @@
 // ============================================================
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
+import { ponteImprimirCanvas } from "./ponteLocal";
 import { formatarMoeda } from "./texto";
 import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
@@ -439,6 +440,22 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   const papel = papelEsteAparelho();
   const saiAqui = papel !== null && esteAparelhoCobre(destino);
   const outroDestino = papel !== null && !saiAqui && !soAqui;
+  // Ponte de impressão neste computador: é a única que escolhe a impressora pelo nome, então é por ela
+  // que as duas térmicas no mesmo cabo funcionam com uma tela só. A comanda sai na cozinha; a conta, o
+  // comprovante, o resumo do dia, o fechamento e o relatório do caixa saem no balcão.
+  if (!ehCelular()) {
+    try {
+      const saiuEm = await ponteImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel), destino);
+      if (saiuEm) {
+        aviso(saiuEm === "cozinha" ? "Impresso na impressora da cozinha" : "Impresso na impressora do balcão", "#15803d");
+        return true;
+      }
+    } catch (erro) {
+      // A ponte está aberta mas não aceitou: avisa e cai na impressão do navegador, para não ficar sem.
+      console.error("Ponte de impressão:", erro);
+      aviso("A ponte de impressão não respondeu. Abrindo a impressão deste computador.", "#b45309");
+    }
+  }
   // Impressora Bluetooth ligada neste aparelho: imprime direto nela (não precisa de internet nem de computador).
   if (!outroDestino && (btConectada() || btNomeSalvo())) {
     try {

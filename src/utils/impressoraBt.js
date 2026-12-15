@@ -308,7 +308,7 @@ export function btDesconectar() {
 }
 
 /** A imagem (canvas preto e branco) em comandos ESC/POS de imagem (GS v 0), em faixas. */
-function escposDaImagem(canvas) {
+export function escposDaImagem(canvas) {
   const w = canvas.width;
   const h = canvas.height;
   const bytesLinha = Math.ceil(w / 8);
