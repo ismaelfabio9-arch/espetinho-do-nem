@@ -25,7 +25,7 @@
 // ============================================================
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
-import { SEM_IMPRESSORA, ponteImprimirCanvas } from "./ponteLocal";
+import { SEM_IMPRESSORA, ponteImprimirCanvas, ponteLojaSeparada } from "./ponteLocal";
 import { formatarMoeda } from "./texto";
 import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
@@ -466,6 +466,16 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
     if (saiuEm === "recusou") {
       aviso("A ponte de impressão não aceitou. Confira se ela continua aberta e tente de novo.", "#b91c1c");
       return false;
+    }
+    if (saiuEm === false && destino !== "cozinha" && ponteLojaSeparada()) {
+      // Computador que já foi visto com as duas impressoras e agora está sem a ponte. Imprimir aqui
+      // mandaria para a impressora padrão do Windows, que nesta loja é a da cozinha — e na cozinha só
+      // pode sair comanda. Melhor não imprimir e dizer o que fazer.
+      if (!(mandarParaPc && !saiAqui) || soAqui) {
+        aviso("Abra a Ponte de impressão neste computador: sem ela a conta sairia na impressora da cozinha.", "#b91c1c");
+        return false;
+      }
+      ponteSemSaida = true;
     }
     if (saiuEm === SEM_IMPRESSORA) {
       // Sem impressora para este destino: só vale mandar para a fila de outro aparelho. Imprimir

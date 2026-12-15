@@ -6,6 +6,7 @@
 // uma tela só atende as duas: a comanda sai na cozinha e o resto (conta, comprovante, resumo do dia,
 // fechamento e relatório do caixa) sai no balcão.
 import { escposDaImagem } from "./impressoraBt";
+import { getLoja } from "../loja";
 
 const BASE = "http://127.0.0.1:47658";
 // Quanto tempo a resposta do /status vale. A ponte aberta depois disso entra na próxima impressão.
@@ -43,6 +44,7 @@ export async function ponteStatus() {
           // atende tudo (loja de uma impressora não tem cozinha e balcão para separar).
           const separadas = typeof d.separadas === "boolean" ? d.separadas : Boolean(d.cozinha && d.balcao);
           status = { cozinha: Boolean(d.cozinha), balcao: Boolean(d.balcao), separadas };
+          anotarSeparadas(separadas);
         }
       }
     } catch {
@@ -53,6 +55,34 @@ export async function ponteStatus() {
     return status;
   })();
   return perguntando;
+}
+
+function chaveSeparadas() {
+  return "ponte_duas_impressoras_" + (getLoja() || "loja");
+}
+
+/**
+ * Este computador já foi visto com as DUAS impressoras separadas na ponte.
+ *
+ * Fica guardado porque é o que protege a cozinha quando a ponte fecha: sem ela o navegador só
+ * alcança a impressora padrão do Windows, que nestas lojas é justamente a da cozinha. Sabendo que
+ * aqui existem duas, o sistema prefere não imprimir a conta a deixá-la sair na cozinha.
+ */
+export function ponteLojaSeparada() {
+  try {
+    return localStorage.getItem(chaveSeparadas()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function anotarSeparadas(separadas) {
+  try {
+    if (separadas) localStorage.setItem(chaveSeparadas(), "1");
+    else localStorage.removeItem(chaveSeparadas());
+  } catch {
+    // sem localStorage: vale só nesta abertura
+  }
 }
 
 /** Esquece o que foi respondido: a próxima impressão pergunta de novo (depois de mexer na ponte). */

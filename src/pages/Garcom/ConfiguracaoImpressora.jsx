@@ -188,9 +188,9 @@ function ConfiguracaoImpressora() {
     return () => cancelar();
   }, []);
 
-  function mostrarMensagem(texto) {
+  function mostrarMensagem(texto, ms = 2500) {
     setMensagem(texto);
-    setTimeout(() => setMensagem(""), 2500);
+    setTimeout(() => setMensagem(""), ms);
   }
 
   function atualizarCampo(campo, valor) {
@@ -242,6 +242,19 @@ function ConfiguracaoImpressora() {
       formaPagamento: "Teste",
       config,
     });
+    // Teste do balcão: antes de mandar, diz o que está faltando. Sem a ponte o navegador só alcança
+    // a impressora padrão do Windows — que nestas lojas é a da cozinha —, e um teste do balcão saindo
+    // na cozinha não prova nada e ainda confunde quem está preparando.
+    ponteEsquecer();
+    const status = await ponteStatus();
+    if (!status) {
+      mostrarMensagem("Não encontrei a Ponte de impressão neste computador. Abra o programa e toque em Procurar de novo.", 8000);
+      return;
+    }
+    if (status.separadas === false) {
+      mostrarMensagem("A Ponte está aberta, mas só com uma impressora escolhida. Escolha a do balcão na janela da Ponte.", 8000);
+      return;
+    }
     await imprimir(html, config.larguraPapel, { destino: "salao" });
   }
 
