@@ -176,7 +176,7 @@ export default function FechamentoDia({ onCancelar, onConfirmar, encerrando }) {
     const fechamento = { ...f, donaTirou: dn, ficaNoCaixa: g, paraCaixaLoja: cx, sugeridoDona: sugerido, metaDona: meta.metaDona, tiradoMesAntes: meta.tiradoMes };
     if (f.gaveta) setDoc(doc(db, ...L(), "configuracoes", "precificacao"), { gavetaPadrao: g }, { merge: true }).catch(() => {});
     // A impressão abre já no toque (depois de encerrar o navegador bloquearia a janela).
-    if (imprimir) imprimirCupom(gerarResumoDiaHTML(fechamento, configImpressora), configImpressora?.larguraPapel || "58mm");
+    if (imprimir) imprimirCupom(gerarResumoDiaHTML(fechamento, configImpressora), configImpressora?.larguraPapel || "58mm", { destino: "salao" }).catch(() => {});
     onConfirmar({ imprimir, fechamento, caixa: dados.caixa });
   }
 

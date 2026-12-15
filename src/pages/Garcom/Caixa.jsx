@@ -8,12 +8,37 @@ import { auth, db } from "../../firebase";
 import { lerValor } from "../../utils/financas";
 import { disponivelParaTirar, resumoCaixa, vendasDoCaixa } from "../../utils/caixa";
 import { useTaxas } from "../../utils/taxas";
+import { calcularResumoDia } from "../../components/ResumoDia";
+import { useConfigImpressora } from "../../hooks/useConfigImpressora";
+import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
 import "../../styles/Garcom/RelatorioGerencial.css";
 import "../../styles/Garcom/Financas.css";
 import "../../styles/Garcom/Insumos.css";
 
 const fmt = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const R = (v) => (v < 0 ? `− R$ ${fmt(-v)}` : `R$ ${fmt(v)}`);
+/**
+ * Relatório do fechamento de caixa no papel (impressora do salão/caixa): vendas, mais vendidos, como
+ * pagaram, a gaveta e a conferência de cada forma.
+ */
+function imprimirRelatorioCaixa(caixa, r, vendas, cfg, extra = {}) {
+  const res = calcularResumoDia(vendas || []);
+  const h = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
+  const rel = {
+    ...res,
+    titulo: "FECHAMENTO DE CAIXA",
+    data: new Date(caixa.abertoEm || Date.now()).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }),
+    de: h(caixa.abertoEm),
+    ate: h(extra.fechadoEm || caixa.fechadoEm || new Date().toISOString()),
+    gaveta: { inicial: r.inicial, dinheiro: r.dinheiro, movimentos: r.movimentos || [], esperado: r.esperado },
+    ...(typeof extra.fica === "number" ? { ficaNoCaixa: extra.fica } : {}),
+    conferencia: extra.conferencia || caixa.conferencia || null,
+    fechadoPor: extra.fechadoPor || caixa.fechadoPor || "",
+    obs: extra.obs ?? caixa.obs ?? "",
+  };
+  return imprimir(gerarResumoDiaHTML(rel, cfg), cfg?.larguraPapel || "58mm", { destino: "salao" });
+}
+
 const hora = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 const quem = () => auth.currentUser?.email || "";
 
@@ -48,9 +73,9 @@ function Caixa() {
       {carregando ? (
         <p className="fin-carregando"><span className="if-carrega" aria-hidden="true"><i /></span>Carregando…</p>
       ) : ver ? (
-        <Fechamento caixa={ver} r={resumoCaixa(ver, vendasDoCaixa(ver, dias, hoje), movs, taxas)} nomeLoja={nomeLoja} voltar={() => setVer(null)} />
+        <Fechamento caixa={ver} r={resumoCaixa(ver, vendasDoCaixa(ver, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(ver, dias, hoje)} nomeLoja={nomeLoja} voltar={() => setVer(null)} />
       ) : aberto ? (
-        <Aberto caixa={aberto} r={resumoCaixa(aberto, vendasDoCaixa(aberto, dias, hoje), movs, taxas)} />
+        <Aberto caixa={aberto} r={resumoCaixa(aberto, vendasDoCaixa(aberto, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(aberto, dias, hoje)} />
       ) : (
         <Abrir ultimo={fechados[0]} />
       )}
@@ -116,7 +141,7 @@ export function Abrir({ ultimo, onAberto }) {
   );
 }
 
-function Aberto({ caixa, r }) {
+function Aberto({ caixa, r, vendas }) {
   const [mov, setMov] = useState(null); // "sangria" | "suprimento"
   const [fechar, setFechar] = useState(false);
   return (
@@ -156,7 +181,7 @@ function Aberto({ caixa, r }) {
         <button type="button" className="btn-verde cx-fechar" onClick={() => setFechar(true)}>Fechar caixa</button>
       </div>
       {mov && <Movimento caixa={caixa} tipo={mov} r={r} fechar={() => setMov(null)} />}
-      {fechar && <Fechar caixa={caixa} r={r} cancelar={() => setFechar(false)} />}
+      {fechar && <Fechar caixa={caixa} r={r} vendas={vendas} cancelar={() => setFechar(false)} />}
     </>
   );
 }
@@ -215,7 +240,9 @@ export function Movimento({ caixa, tipo, fechar, r = null }) {
   );
 }
 
-function Fechar({ caixa, r, cancelar }) {
+function Fechar({ caixa, r, vendas, cancelar }) {
+  const configImpressora = useConfigImpressora();
+  const [comRelatorio, setComRelatorio] = useState(true);
   const [conf, setConf] = useState({}); // { Dinheiro: "75,00", Pix: "...", ... }
   const [fica, setFica] = useState("");
   const [obs, setObs] = useState("");
@@ -236,6 +263,10 @@ function Fechar({ caixa, r, cancelar }) {
       linhas.forEach((f) => {
         conferencia[f.nome] = { temQueTer: f.temQueTer, conferido: valorDe(f), diferenca: difDe(f) };
       });
+      // O relatório sai já no toque (antes de gravar), para o aparelho não bloquear a impressão.
+      if (comRelatorio && configImpressora.habilitada) {
+        imprimirRelatorioCaixa(caixa, r, vendas, configImpressora, { fica: deixar, conferencia, fechadoEm: new Date().toISOString(), fechadoPor: quem(), obs: obs.trim() }).catch(() => {});
+      }
       await updateDoc(doc(db, ...L(), "caixas", caixa.id), {
         status: "fechado",
         fechadoEm: new Date().toISOString(),
@@ -301,6 +332,12 @@ function Fechar({ caixa, r, cancelar }) {
             <input placeholder="Ex.: troco errado na mesa 4" value={obs} onChange={(e) => setObs(e.target.value)} />
           </label>
         </div>
+        {configImpressora.habilitada && (
+          <label className="cx-imprimir">
+            <input type="checkbox" checked={comRelatorio} onChange={(e) => setComRelatorio(e.target.checked)} />
+            Imprimir o relatório do caixa
+          </label>
+        )}
         {erro && <p className="fin-erro">{erro}</p>}
         <div className="ins-modal-botoes">
           <button type="button" className="ins-btn" onClick={cancelar}>Cancelar</button>
@@ -342,8 +379,9 @@ function TabelaFormas({ r, conferencia }) {
   );
 }
 
-function Fechamento({ caixa, r, nomeLoja, voltar }) {
+function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
   const res = caixa.resumo || r;
+  const configImpressora = useConfigImpressora();
   return (
     <div className="relatorio-documento">
       <div className="relatorio-cabecalho">
@@ -374,7 +412,12 @@ function Fechamento({ caixa, r, nomeLoja, voltar }) {
       </div>
       <div className="ins-modal-botoes no-print">
         <button type="button" className="ins-btn" onClick={voltar}>← Voltar</button>
-        <button type="button" className="btn-verde" onClick={() => window.print()}>Imprimir / PDF</button>
+        {configImpressora.habilitada && (
+          <button type="button" className="btn-verde" onClick={() => imprimirRelatorioCaixa(caixa, r, vendas, configImpressora, { fica: Math.max(0, Number(caixa.contado || 0) - Number(caixa.retiradoNoFechamento || 0)) }).catch(() => {})}>
+            🖨️ Imprimir na impressora
+          </button>
+        )}
+        <button type="button" className="ins-btn" onClick={() => window.print()}>Imprimir / PDF</button>
       </div>
     </div>
   );
