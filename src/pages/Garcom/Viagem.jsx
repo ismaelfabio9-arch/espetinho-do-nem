@@ -2,7 +2,7 @@ import { L } from "../../loja";
 import { partesDoItem } from "../../utils/montagem";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { diferenca, totalDe } from "../../utils/itensMesa";
+import { diferenca, liquidar, totalDe } from "../../utils/itensMesa";
 import {
   collection,
   addDoc,
@@ -31,6 +31,7 @@ import { useFotos } from "../../utils/fotos";
 import { gerarComandaHTML, imprimir } from "../../utils/print";
 import { numeroDoPedido } from "../../utils/numeroPedido";
 import { moeda, useEntrega } from "../../utils/entrega";
+import { ID_BALCAO_ACUMULADO } from "../../utils/tipoVenda";
 
 const PAGAMENTOS = ["Dinheiro", "Pix", "Cartão"];
 const soDigitos = (t) => String(t || "").replace(/\D/g, "");
@@ -63,6 +64,18 @@ function Viagem({ modo = "balcao", topo = null }) {
   const montarLigado = useRecurso("montar-prato");
   const fotos = useFotos(useRecurso("fotos"));
   const imprimirLigado = useRecurso("imprimir-cozinha");
+  // Balcão acumulado (pedido de cliente): toda venda para viagem entra no mesmo pedido de balcão,
+  // que soma os itens e conta quantas viagens foram (o relatório mostra esse número).
+  const acumular = useRecurso("balcao-acumulado") && !ehEntrega;
+  const [acumulado, setAcumulado] = useState(null);
+  useEffect(() => {
+    if (!acumular) return undefined;
+    return onSnapshot(
+      doc(db, ...L(), "pedidos", ID_BALCAO_ACUMULADO),
+      (s) => setAcumulado(s.exists() ? s.data() : null),
+      () => setAcumulado(null)
+    );
+  }, [acumular]);
   const [pedido, setPedido] = useState({});
   const [notificacao, setNotificacao] = useState("");
   const [nomeCliente, setNomeCliente] = useState("");
@@ -497,12 +510,70 @@ function Viagem({ modo = "balcao", topo = null }) {
     }
   }
 
+  /** Balcão acumulado: soma esta viagem no pedido de balcão aberto (ou abre um) e imprime só ela. */
+  async function salvarNoAcumulado(nomeCliente) {
+    if (salvandoViagemRef.current) return;
+    salvandoViagemRef.current = true;
+    setTimeout(() => { salvandoViagemRef.current = false; }, 2500);
+    const ref = doc(db, ...L(), "pedidos", ID_BALCAO_ACUMULADO);
+    const agora = new Date().toISOString();
+    const viagem = { em: agora, ...(nomeCliente ? { cliente: nomeCliente } : {}), itens: itensPedido, total: Math.round(total * 100) / 100 };
+    const aberto = acumulado && Array.isArray(acumulado.itens);
+    const numero = (aberto ? Number(acumulado.viagens || 1) : 0) + 1;
+    try {
+      if (aberto) {
+        const itens = liquidar([...(acumulado.itens || []), ...itensPedido]);
+        await updateDoc(ref, {
+          itens,
+          total: Math.round(totalDe(itens) * 100) / 100,
+          totalItens: itens.reduce((a, i) => a + Number(i.qtd || 0), 0),
+          viagens: numero,
+          lancamentos: [...(Array.isArray(acumulado.lancamentos) ? acumulado.lancamentos : []), viagem],
+          status: "aberto",
+          editadoEm: agora,
+        });
+      } else {
+        await setDoc(ref, {
+          idLocal: Date.now(),
+          tipo: "viagem",
+          acumulado: true,
+          cliente: "",
+          titulo: "Balcão (acumulado)",
+          itens: liquidar(itensPedido),
+          total: viagem.total,
+          totalItens,
+          viagens: 1,
+          lancamentos: [viagem],
+          status: "aberto",
+          salvoEm: agora,
+          criadoEm: serverTimestamp(),
+        });
+      }
+      const n = aberto ? numero : 1;
+      registrar({ area: "pedidos", acao: "Pedido no balcão", texto: `Viagem ${n}${nomeCliente ? ` (${nomeCliente})` : ""}: ${itensPedido.map(textoDoItem).join(", ")}`, valor: viagem.total });
+      await baixarEstoque(itensPedido);
+      setPedido({});
+      setNomeCliente("");
+      setNomeClienteInput("");
+      mostrarNotificacao(`Viagem ${n} lançada no balcão!`);
+      if (configImpressora.habilitada && imprimirLigado) {
+        const p = { itens: itensPedido, total: viagem.total, cliente: nomeCliente, numero: n, titulo: `PARA VIAGEM · ${n}ª DO BALCÃO` };
+        const impresso = configImpressora.autoImprimirPedido ? await imprimirViagem(p) : false;
+        if (!impresso) setParaImprimir(p);
+      }
+    } catch (erro) {
+      console.error("Erro ao lançar no balcão acumulado:", erro);
+      mostrarNotificacao("Não foi possível salvar. Confira a internet e tente de novo.");
+    }
+  }
+
   async function salvarPedidoViagem(nomeInformado) {
     if (itensPedido.length === 0) {
       mostrarNotificacao("Adicione pelo menos 1 item antes de salvar.");
       return;
     }
     const nomeCliente = String(nomeInformado ?? nomeClienteAtual).trim();
+    if (acumular) return salvarNoAcumulado(nomeCliente);
     if (!nomeCliente && nomeInformado === undefined) {
       setNomeClienteInput("");
       setEditandoNomeCliente(true);

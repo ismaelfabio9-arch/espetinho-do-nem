@@ -3,6 +3,7 @@
 import { gerarResumoDiaHTML, imprimir } from "../utils/print";
 import { useConfigImpressora } from "../hooks/useConfigImpressora";
 import { propsWhatsEquipe, useAppWhats } from "../utils/contato";
+import { qtdPedidos } from "../utils/tipoVenda";
 import "./ResumoDia.css";
 
 const R = (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -14,6 +15,8 @@ export function calcularResumoDia(vendas) {
   const total = vendas.reduce((s, v) => s + Number(v.total || 0), 0);
   const itens = vendas.reduce((s, v) => s + (Number(v.totalItens) || (v.itens || []).reduce((t, i) => t + qtd(i), 0)), 0);
   const mesas = vendas.filter((v) => v.origem === "mesa" || v.mesa).length;
+  // Balcão acumulado: um registro com várias viagens conta como cada viagem.
+  const pedidos = vendas.reduce((s, v) => s + qtdPedidos(v), 0);
   const produtos = {};
   vendas.forEach((v) =>
     (v.itens || []).forEach((i) => {
@@ -41,7 +44,7 @@ export function calcularResumoDia(vendas) {
       return {
         ordem: Date.parse(inicio) || 0,
         loja: v._loja || "",
-        titulo: v.titulo && !/^(pedido viagem|para viagem)$/i.test(v.titulo) ? v.titulo : v.mesa ? `Mesa ${v.mesa}` : v.origem === "entrega" ? "Entrega" : "Balcão",
+        titulo: v.acumulado ? `Balcão · ${qtdPedidos(v)} ${qtdPedidos(v) === 1 ? "viagem" : "viagens"}` : v.titulo && !/^(pedido viagem|para viagem)$/i.test(v.titulo) ? v.titulo : v.mesa ? `Mesa ${v.mesa}` : v.origem === "entrega" ? "Entrega" : "Balcão",
         cliente: v.cliente && !String(v.titulo || "").includes(v.cliente) ? v.cliente : "",
         de: hora(inicio),
         ate: hora(fim),
@@ -57,11 +60,11 @@ export function calcularResumoDia(vendas) {
     de: horas.length ? new Date(horas[0]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "",
     ate: horas.length ? new Date(horas[horas.length - 1]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "",
     total: Math.round(total * 100) / 100,
-    pedidos: vendas.length,
+    pedidos,
     itens,
     mesas,
-    balcao: vendas.length - mesas,
-    ticket: vendas.length ? Math.round((total / vendas.length) * 100) / 100 : 0,
+    balcao: pedidos - mesas,
+    ticket: pedidos ? Math.round((total / pedidos) * 100) / 100 : 0,
     produtos: Object.values(produtos).sort((a, b) => b.total - a.total || b.qtd - a.qtd),
     mesasDia,
     formas: Object.entries(formas).map(([forma, valor]) => ({ forma, valor: Math.round(valor * 100) / 100 })).sort((a, b) => b.valor - a.valor),

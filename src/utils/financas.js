@@ -19,7 +19,7 @@
 // - Custo dos produtos: custos/<produtoId> (só a equipe lê; o cardápio do cliente não vê) × quantidade.
 // - Lançamentos (coleção "despesas", nome mantido): { data, valor, tipo, descricao, categoria? }.
 import { partesDaVenda } from "./conta";
-import { nomeProduto, qtdItem } from "./tipoVenda";
+import { nomeProduto, qtdItem, qtdPedidos } from "./tipoVenda";
 
 export const GRUPOS = [
   { id: "compra", nome: "Compras de mercadoria", dica: "Vira estoque: não diminui o lucro na hora. O lucro desconta o custo do que foi vendido.", saida: true, noLucro: false },
@@ -128,7 +128,7 @@ export function calcularFinancas({ vendas, produtos, custos, lancamentos, taxas,
 
   let vendas$ = 0, taxaEntrega = 0, taxaCartaoCliente = 0, maquininha = 0, pedidos = 0, itensVendido = 0, vendidoSemCusto = 0;
   (vendas || []).filter((v) => dentro(v.dia)).forEach((v) => {
-    pedidos += 1;
+    pedidos += qtdPedidos(v);
     const total = Number(v.total || 0);
     const taxaCli = Number(v.taxaCartao || 0);
     vendas$ += total + taxaCli;

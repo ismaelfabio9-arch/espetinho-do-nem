@@ -7,6 +7,12 @@ export const TIPOS_VENDA = [
   { id: "entrega", rotulo: "🛵 Entregas", nome: "Entregas" },
 ];
 
+/** Balcão acumulado: o pedido de balcão único (sempre o mesmo código) que soma as viagens. */
+export const ID_BALCAO_ACUMULADO = "balcao-acumulado";
+
+/** Quantos pedidos uma venda representa: o balcão acumulado vale o número de viagens que somou. */
+export const qtdPedidos = (v) => (Number(v?.viagens) > 1 ? Math.round(Number(v.viagens)) : 1);
+
 export function tipoVenda(v) {
   const o = v?.origem || v?.tipo;
   if (o === "mesa") return "mesa";
@@ -40,12 +46,13 @@ export function resumir(vendas) {
       produtos[nome].total += Number(item.preco || 0) * q;
     });
   });
+  const pedidos = vendas.reduce((a, v) => a + qtdPedidos(v), 0);
   return {
-    pedidos: vendas.length,
+    pedidos,
     itens,
     total,
     taxaEntrega,
-    ticket: vendas.length ? total / vendas.length : 0,
+    ticket: pedidos ? total / pedidos : 0,
     produtos: Object.values(produtos).sort((a, b) => b.total - a.total),
   };
 }
@@ -54,7 +61,7 @@ export const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
 
 export function contarPorTipo(lista) {
   const c = { mesa: 0, balcao: 0, entrega: 0 };
-  lista.forEach((v) => (c[tipoVenda(v)] += 1));
+  lista.forEach((v) => (c[tipoVenda(v)] += qtdPedidos(v)));
   return c;
 }
 

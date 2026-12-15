@@ -40,6 +40,8 @@ export const RECURSOS = {
   "voltar-ao-salvar": false,
   // Pedido do Chef Baguette: painel sem o total do dia; o resumo do dia aparece ao encerrar o dia.
   "resumo-no-fechamento": false,
+  // Pedido da pizzaria: toda venda para viagem entra no mesmo pedido de balcão (acumulado), que conta as viagens.
+  "balcao-acumulado": false,
   // Dinheiro completo (pedido da Kit Burger): aba Hoje no Dinheiro (sangria, reforço, saída de alimento, acabou), fechamento do dia
   // com tudo e dona tirou/fica no caixa, saiu diferente na comanda, Preço certo ligado aos lançamentos e senha da dona.
   "dinheiro-completo": false,
@@ -65,7 +67,7 @@ export const NIVEL_FUNCAO_PADRAO = {
   "montar-prato": "basico", "imprimir-cozinha": "basico", "mais-vendidos": "basico", registro: "basico",
   viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo", "whatsapp-auto": "completo",
   "qr-pedido": "premium", "chamar-garcom": "premium", "pedir-conta": "premium", "pedido-online": "premium", custos: "premium",
-  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", "nota-fiscal": "quem-pediu", beta: "quem-pediu",
+  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "balcao-acumulado": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", "nota-fiscal": "quem-pediu", beta: "quem-pediu",
 };
 const RANK = { basico: 0, completo: 1, premium: 2, "quem-pediu": 9 };
 let cfgPlanos = null;

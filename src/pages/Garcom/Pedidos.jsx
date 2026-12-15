@@ -182,6 +182,7 @@ function Pedidos() {
 
   function tituloPedido(pedido) {
     if (pedido.tipo !== "mesa") {
+      if (pedido.acumulado) return `Balcão · ${Number(pedido.viagens || 1)} ${Number(pedido.viagens || 1) === 1 ? "viagem" : "viagens"}`;
       if (pedido.titulo) return pedido.titulo;
       if (pedido.tipo === "entrega") return `${pedido.modo === "retirada" ? "Retirada" : "Entrega"}${pedido.numero ? ` #${pedido.numero}` : ""}${pedido.cliente ? ` · ${pedido.cliente}` : ""}`;
       return "Pedido Viagem";
@@ -355,6 +356,7 @@ function Pedidos() {
       itens: pedido.itens || [],
       total: pedido.total || 0,
       totalItens: pedido.totalItens || 0,
+      ...(pedido.acumulado ? { acumulado: true, viagens: Number(pedido.viagens || 1), lancamentos: Array.isArray(pedido.lancamentos) ? pedido.lancamentos : [] } : {}),
       ...(pedido.pagamentoOnline && pedido.paggpixId
         ? { pagamentoOnline: true, pago: pedido.pago === true, paggpixId: pedido.paggpixId, ...(pedido.cobradoPix ? { cobradoPix: pedido.cobradoPix } : {}) }
         : {}),
@@ -434,6 +436,7 @@ function Pedidos() {
   const nomeCartao = (p) => {
     if (p.tipo === "mesa") return `${tituloPedido(p)}${p.ajuste ? " · alteração" : ""}`;
     if (p.tipo === "entrega") return tituloPedido(p);
+    if (p.acumulado) return tituloPedido(p);
     // Título genérico ("Pedido Viagem", "PARA VIAGEM") não diz nada: usa o número do dia e o nome.
     if (p.titulo && !/^(pedido viagem|para viagem|viagem|balc[aã]o)$/i.test(String(p.titulo).trim())) return p.titulo;
     const n = numeros[p.id] || numeros[p.numero];
@@ -638,10 +641,12 @@ function Pedidos() {
   );
 
   const fecharPagar = () => setPagarPedido(null);
-  const faltaQuemPega = !!pagarPedido && pagarPedido.tipo !== "mesa" && !quemPega.trim();
+  // Balcão acumulado junta várias viagens: não há uma pessoa só pegando.
+  const perguntaQuemPega = !!pagarPedido && pagarPedido.tipo !== "mesa" && !pagarPedido.acumulado;
+  const faltaQuemPega = perguntaQuemPega && !quemPega.trim();
   function irParaPagamento() {
     if (faltaQuemPega) return;
-    if (pagarPedido.tipo !== "mesa") setPagarPedido({ ...pagarPedido, retiradoPor: quemPega.trim().slice(0, 40) });
+    if (perguntaQuemPega) setPagarPedido({ ...pagarPedido, retiradoPor: quemPega.trim().slice(0, 40) });
     setEtapaPagar("pagamento");
   }
   const modalPagamento = pagarPedido && (etapaPagar === "opcoes" ? (
@@ -658,7 +663,7 @@ function Pedidos() {
             {pagarPedido.troco ? ` (troco para R$ ${formatarMoeda(pagarPedido.troco)})` : ""}
           </p>
         )}
-        {pagarPedido.tipo !== "mesa" && (
+        {perguntaQuemPega && (
           <label className="pagar-quem">
             Nome de quem está pegando
             <input
