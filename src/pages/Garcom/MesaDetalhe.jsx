@@ -75,7 +75,6 @@ function MesaDetalhe() {
   const voltarAoPainel = () => setTimeout(() => navigate("/"), 700);
 
   const [produtos, setProdutos] = useState([]);
-  const [categoriaAberta, setCategoriaAberta] = useState("");
   const [categoriaOrganizando, setCategoriaOrganizando] = useState("");
   const [organizandoCategorias, setOrganizandoCategorias] = useState(false);
   const [pedido, setPedido] = useState({});
@@ -306,10 +305,6 @@ if (pedidosDaMesa.length === 0) {
     return () => cancelar();
   }, [id]);
 
-  function alternarCategoria(nomeCategoria) {
-    setCategoriaAberta(categoriaAberta === nomeCategoria ? "" : nomeCategoria);
-  }
-
   // Organizar: a ordem que a loja escolheu, sem puxar para cima a categoria que está no horário.
   const categoriasOrganizar = organizarAberto ? ordenarGruposPorCategoria(produtos, categoriasDocs, { semHorario: true }) : produtos;
 
@@ -352,27 +347,6 @@ if (pedidosDaMesa.length === 0) {
     });
   }
 
-  function removerItem(item) {
-    setPedido((pedidoAtual) => {
-      const itemAtual = pedidoAtual[item.nome];
-
-      if (!itemAtual) return pedidoAtual;
-
-      if (itemAtual.qtd === 1) {
-        const novoPedido = { ...pedidoAtual };
-        delete novoPedido[item.nome];
-        return novoPedido;
-      }
-
-      return {
-        ...pedidoAtual,
-        [item.nome]: {
-          ...itemAtual,
-          qtd: itemAtual.qtd - 1,
-        },
-      };
-    });
-  }
 
   const linhasDoProduto = (id) =>
     Object.values(pedido)
@@ -1996,150 +1970,72 @@ if (pedidosDaMesa.length === 0) {
         </>
       )}
 
-      {organizarAberto && (<div className="md-organizar">
-      <div className="titulo-secao-linha organizar-topo">
-        <h2 className="titulo-secao">{organizandoCategorias ? "Ordem das categorias" : "Ordem dos produtos"}</h2>
-        <span className="organizar-botoes">
-          {produtos.length > 1 && (
-            <button type="button" className="btn-organizar-categorias" onClick={() => { setOrganizandoCategorias((v) => !v); setCategoriaOrganizando(""); }}>
-              {organizandoCategorias ? "Produtos de dentro" : "↕ Categorias"}
-            </button>
-          )}
-          <button type="button" className="btn-organizar-categorias ativo" onClick={() => { setOrganizarAberto(false); setOrganizandoCategorias(false); setCategoriaOrganizando(""); }}>
-            ✓ Pronto
-          </button>
-        </span>
-      </div>
-      <p className="organizar-dica">
-        {organizandoCategorias ? "Use ▲ e ▼ para subir ou descer cada categoria. Já fica salvo." : "Abra uma categoria e toque em ↕ Organizar para mudar a ordem dos produtos dela."}
-      </p>
-
-      {produtos.length === 0 ? (
-        <div className="card-principal">
-          <h2>Nenhum produto cadastrado</h2>
-          <p>Importe o cardápio na tela Produtos.</p>
-        </div>
-      ) : (
-        categoriasOrganizar.map((categoria, indiceCategoria) => {
-          const aberta = categoriaAberta === categoria.categoria;
-          const organizando = categoriaOrganizando === categoria.categoria;
-
-          return (
-            <section className="categoria-bloco" key={categoria.categoria}>
-              <div
-                className="categoria-header"
-                onClick={() => {
-                  if (!organizandoCategorias) {
-                    alternarCategoria(categoria.categoria);
-                  }
-                }}
-              >
-                {organizandoCategorias && (
-                  <div
-                    className="categoria-reordenar"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      disabled={indiceCategoria === 0}
-                      onClick={() => moverCategoria(indiceCategoria, -1)}
-                      title="Mover categoria para cima"
-                    >
-                      ▲
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={indiceCategoria === categoriasOrganizar.length - 1}
-                      onClick={() => moverCategoria(indiceCategoria, 1)}
-                      title="Mover categoria para baixo"
-                    >
-                      ▼
-                    </button>
-                  </div>
-                )}
-                <h3>{categoria.categoria}</h3>
-
-                <div className="categoria-header-acoes">
-                  {aberta && !organizandoCategorias && (
-                    <button
-                      type="button"
-                      className={`btn-organizar-categoria ${
-                        organizando ? "ativo" : ""
-                      }`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCategoriaOrganizando((atual) =>
-                          atual === categoria.categoria ? "" : categoria.categoria
-                        );
-                      }}
-                    >
-                      {organizando ? "✓ Concluir" : "↕ Organizar"}
-                    </button>
-                  )}
-
-                  {!organizandoCategorias && <span>{aberta ? "▲" : "▼"}</span>}
-                </div>
+      {organizarAberto && (() => {
+        const fechar = () => { setOrganizarAberto(false); setOrganizandoCategorias(false); setCategoriaOrganizando(""); };
+        const catProdutos = categoriasOrganizar.find((c) => c.categoria === categoriaOrganizando) || categoriasOrganizar[0];
+        const setas = (i, total, mover, nome) => (
+          <span className="org-setas">
+            <button type="button" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={`Subir ${nome}`}>▲</button>
+            <button type="button" disabled={i === total - 1} onClick={() => mover(i, 1)} aria-label={`Descer ${nome}`}>▼</button>
+          </span>
+        );
+        return (
+          <div className="md-organizar org">
+            <div className="org-topo">
+              <div>
+                <h2>Organizar o cardápio</h2>
+                <p>Toque em ▲ ▼ para mudar a ordem. Já fica salvo em todos os aparelhos.</p>
               </div>
+              <button type="button" className="org-pronto" onClick={fechar}>✓ Pronto</button>
+            </div>
+            <div className="org-abas" role="tablist">
+              <button type="button" role="tab" aria-selected={organizandoCategorias} className={organizandoCategorias ? "ativa" : ""} onClick={() => setOrganizandoCategorias(true)}>Categorias</button>
+              <button type="button" role="tab" aria-selected={!organizandoCategorias} className={!organizandoCategorias ? "ativa" : ""} onClick={() => setOrganizandoCategorias(false)}>Produtos</button>
+            </div>
 
-              {aberta && !organizandoCategorias && (
-                <div className="produtos-grid">
-                  {categoria.itens.map((item, indice) => {
-                    const quantidade = pedido[item.nome]?.qtd || 0;
-
-                    return (
-                      <div
-                        className={`produto-card ${
-                          organizando ? "produto-card-organizando" : ""
-                        }`}
-                        key={item.id}
-                      >
-                        <div className="produto-info">
-                          <strong>{item.nome}</strong>
-                          <span>R$ {formatarMoeda(item.preco)}</span>
-                        </div>
-
-                        {organizando ? (
-                          <div className="produto-reordenar">
-                            <button
-                              type="button"
-                              disabled={indice === 0}
-                              onClick={() =>
-                                moverItemCategoria(db, categoria.itens, indice, -1)
-                              }
-                              title="Mover para cima"
-                            >
-                              ▲
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={indice === categoria.itens.length - 1}
-                              onClick={() =>
-                                moverItemCategoria(db, categoria.itens, indice, 1)
-                              }
-                              title="Mover para baixo"
-                            >
-                              ▼
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="contador">
-                            <button onClick={() => removerItem(item)}>-</button>
-                            <span>{quantidade}</span>
-                            <button onClick={() => adicionarItem(item)}>+</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+            {produtos.length === 0 ? (
+              <p className="org-vazio">Nenhum produto cadastrado. Importe o cardápio na tela Produtos.</p>
+            ) : organizandoCategorias ? (
+              <div className="org-lista">
+                {categoriasOrganizar.map((c, i) => (
+                  <div className="org-linha" key={c.categoria}>
+                    <span className="org-pos">{i + 1}</span>
+                    <span className="org-icone" aria-hidden="true">{emojiCategoria(c.categoria)}</span>
+                    <span className="org-nome">
+                      <strong>{c.categoria}</strong>
+                      <small>{c.itens.length} {c.itens.length === 1 ? "item" : "itens"}</small>
+                    </span>
+                    {setas(i, categoriasOrganizar.length, moverCategoria, c.categoria)}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="org-chips">
+                  {categoriasOrganizar.map((c) => (
+                    <button type="button" key={c.categoria} className={c.categoria === catProdutos?.categoria ? "ativa" : ""} onClick={() => setCategoriaOrganizando(c.categoria)}>
+                      <span aria-hidden="true">{emojiCategoria(c.categoria)}</span> {c.categoria}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </section>
-          );
-        })
-      )}
-      </div>)}
+                <div className="org-lista">
+                  {(catProdutos?.itens || []).map((item, i, lista) => (
+                    <div className="org-linha" key={item.id}>
+                      <span className="org-pos">{i + 1}</span>
+                      {fotos[item.id] ? <img className="org-icone" src={fotos[item.id]} alt="" /> : <span className="org-icone" aria-hidden="true">{emojiCategoria(catProdutos.categoria)}</span>}
+                      <span className="org-nome">
+                        <strong>{item.nome}</strong>
+                        <small>{item.aConsultar ? "a consultar" : `R$ ${formatarMoeda(item.preco)}`}</small>
+                      </span>
+                      {setas(i, lista.length, (k, d) => moverItemCategoria(db, lista, k, d), item.nome)}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Barra presa embaixo (celular): encerrar e salvar, sempre à mão. No computador fica na comanda ao lado. */}
       <div className="md-barra">
