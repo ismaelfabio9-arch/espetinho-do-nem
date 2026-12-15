@@ -76,10 +76,12 @@ export async function migrarCategoriasSeNecessario() {
  * categorias. Categorias sem correspondência (ex: "Sem categoria")
  * vão para o final, na ordem em que aparecerem.
  */
-export function ordenarGruposPorCategoria(grupos, categoriasDocs) {
+const chaveNome = (n) => String(n || "").trim().toLowerCase();
+
+export function ordenarGruposPorCategoria(grupos, categoriasDocs, { semHorario = false } = {}) {
   const ordemPorNome = {};
   categoriasDocs.forEach((c) => {
-    ordemPorNome[c.nome] = typeof c.ordem === "number" ? c.ordem : 9999;
+    ordemPorNome[chaveNome(c.nome)] = typeof c.ordem === "number" ? c.ordem : 9999;
   });
 
   // Dentro da categoria: a ordem do produto quando tem (ex.: a do cardápio impresso); sem ordem, como estava.
@@ -89,14 +91,14 @@ export function ordenarGruposPorCategoria(grupos, categoriasDocs) {
   const agora = new Date();
   const noHorario = {};
   categoriasDocs.forEach((c) => {
-    noHorario[c.nome] = categoriaNoHorario(c, agora);
+    noHorario[chaveNome(c.nome)] = !semHorario && categoriaNoHorario(c, agora);
   });
   return comItens.sort((a, b) => {
-    const hA = noHorario[a.categoria] ? 0 : 1;
-    const hB = noHorario[b.categoria] ? 0 : 1;
+    const hA = noHorario[chaveNome(a.categoria)] ? 0 : 1;
+    const hB = noHorario[chaveNome(b.categoria)] ? 0 : 1;
     if (hA !== hB) return hA - hB;
-    const ordemA = ordemPorNome[a.categoria] ?? 9999;
-    const ordemB = ordemPorNome[b.categoria] ?? 9999;
+    const ordemA = ordemPorNome[chaveNome(a.categoria)] ?? 9999;
+    const ordemB = ordemPorNome[chaveNome(b.categoria)] ?? 9999;
 
     if (ordemA !== ordemB) return ordemA - ordemB;
 
@@ -281,4 +283,34 @@ export function trocarPosicao(lista, indiceA, indiceB) {
   const nova = [...lista];
   [nova[indiceA], nova[indiceB]] = [nova[indiceB], nova[indiceA]];
   return nova;
+}
+
+const mesmoNome = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+
+/**
+ * Grava a ordem das categorias pelos nomes, do jeito que a tela mostra (1ª, 2ª, 3ª…). Todas ganham uma
+ * posição própria (assim subir/descer sempre muda alguma coisa, mesmo quando várias estavam empatadas),
+ * a categoria que só existe nos produtos ganha o seu cadastro e as que não estão na lista vão para o fim.
+ */
+export async function salvarOrdemPorNomes(nomes, categoriasDocs) {
+  const batch = writeBatch(db);
+  const agora = new Date().toISOString();
+  const usados = new Set();
+  nomes.forEach((nome, i) => {
+    const docs = categoriasDocs.filter((c) => mesmoNome(c.nome, nome));
+    if (!docs.length) {
+      const id = slugify(nome) || `categoria-${Date.now()}-${i}`;
+      batch.set(doc(db, ...L(), "categorias", id), { nome, ordem: i, ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora }, { merge: true });
+      return;
+    }
+    docs.forEach((c) => {
+      usados.add(c.id);
+      batch.set(doc(db, ...L(), "categorias", c.id), { ordem: i, atualizadoEm: agora }, { merge: true });
+    });
+  });
+  categoriasDocs
+    .filter((c) => !usados.has(c.id))
+    .sort((a, b) => (a.ordem ?? 9999) - (b.ordem ?? 9999))
+    .forEach((c, k) => batch.set(doc(db, ...L(), "categorias", c.id), { ordem: nomes.length + k, atualizadoEm: agora }, { merge: true }));
+  await batch.commit();
 }

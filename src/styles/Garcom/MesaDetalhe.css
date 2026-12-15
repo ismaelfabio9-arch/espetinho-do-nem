@@ -1238,3 +1238,8 @@ body.dark .btn-viagem.on { color: #fbbf24 !important; }
 .md-desconto .input-cliente-mesa + .input-cliente-mesa { margin-top: 8px; }
 .md-desconto-previa { margin: 10px 0 0; font-size: 14px; }
 .md-desconto .modal-acoes { flex-wrap: wrap; }
+
+/* Organizar o cardápio: título e botões numa linha só */
+.organizar-topo { flex-wrap: wrap; gap: 8px; }
+.organizar-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.organizar-dica { margin: 0 0 12px; font-size: 14px; color: var(--muted) !important; }

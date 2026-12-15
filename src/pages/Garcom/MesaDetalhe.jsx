@@ -17,7 +17,7 @@ import {
   writeBatch,
 } from "../../firestore";
 import { auth, db } from "../../firebase";
-import { ordenarGruposPorCategoria, trocarOrdemCategorias } from "../../utils/categorias";
+import { ordenarGruposPorCategoria, salvarOrdemPorNomes } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import { ordenarItensCategoria, moverItemCategoria } from "../../utils/produtosOrdem";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
@@ -310,20 +310,15 @@ if (pedidosDaMesa.length === 0) {
     setCategoriaAberta(categoriaAberta === nomeCategoria ? "" : nomeCategoria);
   }
 
+  // Organizar: a ordem que a loja escolheu, sem puxar para cima a categoria que está no horário.
+  const categoriasOrganizar = organizarAberto ? ordenarGruposPorCategoria(produtos, categoriasDocs, { semHorario: true }) : produtos;
+
   function moverCategoria(indice, direcao) {
     const novoIndice = indice + direcao;
-    if (novoIndice < 0 || novoIndice >= produtos.length) return;
-
-    const categoriaAtual = categoriasDocs.find(
-      (c) => c.nome === produtos[indice].categoria
-    );
-    const categoriaAlvo = categoriasDocs.find(
-      (c) => c.nome === produtos[novoIndice].categoria
-    );
-
-    if (!categoriaAtual || !categoriaAlvo) return;
-
-    trocarOrdemCategorias(categoriaAtual, categoriaAlvo);
+    if (novoIndice < 0 || novoIndice >= categoriasOrganizar.length) return;
+    const nomes = categoriasOrganizar.map((c) => c.categoria);
+    [nomes[indice], nomes[novoIndice]] = [nomes[novoIndice], nomes[indice]];
+    salvarOrdemPorNomes(nomes, categoriasDocs).catch(() => mostrarNotificacao("Não deu para salvar a ordem. Tente de novo."));
   }
 
   const [pesando, setPesando] = useState(null); // produto vendido por quilo esperando o peso
@@ -1974,7 +1969,7 @@ if (pedidosDaMesa.length === 0) {
           <div className="titulo-secao-linha">
             <h2 className="titulo-secao">Adicionar pedido</h2>
             {produtos.length > 0 && (
-              <button type="button" className="btn-organizar-categorias" onClick={() => setOrganizarAberto(true)}>
+              <button type="button" className="btn-organizar-categorias" onClick={() => { setOrganizarAberto(true); setOrganizandoCategorias(true); }}>
                 ↕ Organizar
               </button>
             )}
@@ -2001,28 +1996,23 @@ if (pedidosDaMesa.length === 0) {
         </>
       )}
 
-      {organizarAberto && (<>
-      <div className="titulo-secao-linha">
-        <h2 className="titulo-secao">Organizar o cardápio</h2>
-        <button type="button" className="btn-organizar-categorias ativo" onClick={() => { setOrganizarAberto(false); setOrganizandoCategorias(false); setCategoriaOrganizando(""); }}>
-          ✓ Voltar ao pedido
-        </button>
-      </div>
-      <div className="titulo-secao-linha">
-        <span />
-
-        {produtos.length > 1 && (
-          <button
-            type="button"
-            className={`btn-organizar-categorias ${
-              organizandoCategorias ? "ativo" : ""
-            }`}
-            onClick={() => setOrganizandoCategorias((v) => !v)}
-          >
-            {organizandoCategorias ? "✓ Concluir" : "↕ Organizar categorias"}
+      {organizarAberto && (<div className="md-organizar">
+      <div className="titulo-secao-linha organizar-topo">
+        <h2 className="titulo-secao">{organizandoCategorias ? "Ordem das categorias" : "Ordem dos produtos"}</h2>
+        <span className="organizar-botoes">
+          {produtos.length > 1 && (
+            <button type="button" className="btn-organizar-categorias" onClick={() => { setOrganizandoCategorias((v) => !v); setCategoriaOrganizando(""); }}>
+              {organizandoCategorias ? "Produtos de dentro" : "↕ Categorias"}
+            </button>
+          )}
+          <button type="button" className="btn-organizar-categorias ativo" onClick={() => { setOrganizarAberto(false); setOrganizandoCategorias(false); setCategoriaOrganizando(""); }}>
+            ✓ Pronto
           </button>
-        )}
+        </span>
       </div>
+      <p className="organizar-dica">
+        {organizandoCategorias ? "Use ▲ e ▼ para subir ou descer cada categoria. Já fica salvo." : "Abra uma categoria e toque em ↕ Organizar para mudar a ordem dos produtos dela."}
+      </p>
 
       {produtos.length === 0 ? (
         <div className="card-principal">
@@ -2030,7 +2020,7 @@ if (pedidosDaMesa.length === 0) {
           <p>Importe o cardápio na tela Produtos.</p>
         </div>
       ) : (
-        produtos.map((categoria, indiceCategoria) => {
+        categoriasOrganizar.map((categoria, indiceCategoria) => {
           const aberta = categoriaAberta === categoria.categoria;
           const organizando = categoriaOrganizando === categoria.categoria;
 
@@ -2060,7 +2050,7 @@ if (pedidosDaMesa.length === 0) {
 
                     <button
                       type="button"
-                      disabled={indiceCategoria === produtos.length - 1}
+                      disabled={indiceCategoria === categoriasOrganizar.length - 1}
                       onClick={() => moverCategoria(indiceCategoria, 1)}
                       title="Mover categoria para baixo"
                     >
@@ -2149,7 +2139,7 @@ if (pedidosDaMesa.length === 0) {
           );
         })
       )}
-      </>)}
+      </div>)}
 
       {/* Barra presa embaixo (celular): encerrar e salvar, sempre à mão. No computador fica na comanda ao lado. */}
       <div className="md-barra">
