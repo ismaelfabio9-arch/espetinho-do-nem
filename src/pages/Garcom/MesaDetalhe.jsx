@@ -511,6 +511,32 @@ if (pedidosDaMesa.length === 0) {
     });
   }
 
+  /** Item que já está na comanda vira (ou deixa de ser) "para viagem": a linha toda muda de nome. */
+  function comViagem(i, viagem) {
+    const tira = (t) => String(t || "").replace(MARCA_VIAGEM, "");
+    const linha = { ...i, nome: viagem ? `${tira(i.nome)}${MARCA_VIAGEM}` : tira(i.nome), ...(i.nomeBase ? { nomeBase: viagem ? `${tira(i.nomeBase)}${MARCA_VIAGEM}` : tira(i.nomeBase) } : {}) };
+    if (viagem) linha.viagem = true;
+    else delete linha.viagem;
+    return linha;
+  }
+
+  async function alternarViagemMesa(item) {
+    const viagem = !item.viagem;
+    const novosItens = itensBrutosMesa.map((i) => (i.nome === item.nome ? comViagem(i, viagem) : { ...i }));
+    // Mudar para viagem não é tirar nem acrescentar: a impressão de "o que mudou" não conta isso.
+    if (antesDaAlteracao.current) antesDaAlteracao.current = antesDaAlteracao.current.map((i) => (i.nome === item.nome ? comViagem(i, viagem) : i));
+    await atualizarPedidoMesa(novosItens);
+    const linha = comViagem({ ...item }, viagem);
+    registrar({ area: "pedidos", acao: viagem ? "Marcou para viagem" : "Tirou o para viagem", mesa: id, texto: textoDoItem(linha) });
+    mostrarNotificacao(viagem ? `${linha.qtd}× ${partesItem(linha).nome}: para viagem.` : "Voltou a ser na mesa.");
+    // A cozinha precisa saber para embalar.
+    if (viagem && configImpressora.habilitada && imprimirLigado) {
+      const p = { itens: [linha], total: totalDe([linha]), viagem: true };
+      if (configImpressora.autoImprimirPedido) imprimirViagem(p).then((ok) => !ok && setParaImprimir(p));
+      else setParaImprimir(p);
+    }
+  }
+
   function ajustarItemPedido(nome, delta) {
     setPedido((atual) => {
       const it = atual[nome];
@@ -874,11 +900,15 @@ if (pedidosDaMesa.length === 0) {
     return imprimirComandaAgora(p.itens, p.total, cancelar ? `CANCELAR: ${cancelar}` : "Acrescentado agora na mesa.", "cozinha", `MESA ${id} · ${p.itens.length ? "ACRÉSCIMO" : "CANCELAMENTO"}`);
   }
 
+  function imprimirViagem(p) {
+    return imprimirComandaAgora(p.itens, p.total, "Embalar para viagem.", "cozinha", `MESA ${id} · PARA VIAGEM`);
+  }
+
   async function confirmarImpressaoCozinha() {
     const p = paraImprimir;
     setParaImprimir(null);
     if (!p) return;
-    const abriu = p.alterado ? await imprimirAlteracao(p) : await imprimirComandaAgora(p.itens, p.total, "");
+    const abriu = p.viagem ? await imprimirViagem(p) : p.alterado ? await imprimirAlteracao(p) : await imprimirComandaAgora(p.itens, p.total, "");
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
     else if (p.voltar) voltarAoPainel();
   }
@@ -1539,18 +1569,23 @@ if (pedidosDaMesa.length === 0) {
                     )}
                     <span className="pm-cada">R$ {formatarMoeda(item.preco)} cada</span>
                     {item.saiuDiferente && <span className="pm-saiu">Saiu diferente · cliente ficou</span>}
-                    {produtoPorId(item.produtoId) && abreEscolha(produtoPorId(item.produtoId), montarLigado) && (
-                      <span className="pm-botoes">
-                        <button type="button" className="pm-editar" onClick={() => editarSalvo(item)}>
-                          Editar
-                        </button>
-                        {dinheiroCompleto && (
-                          <button type="button" className="pm-editar pm-dif" onClick={() => saiuDiferente(item)}>
-                            Saiu diferente
+                    <span className="pm-botoes">
+                      {produtoPorId(item.produtoId) && abreEscolha(produtoPorId(item.produtoId), montarLigado) && (
+                        <>
+                          <button type="button" className="pm-editar" onClick={() => editarSalvo(item)}>
+                            Editar
                           </button>
-                        )}
-                      </span>
-                    )}
+                          {dinheiroCompleto && (
+                            <button type="button" className="pm-editar pm-dif" onClick={() => saiuDiferente(item)}>
+                              Saiu diferente
+                            </button>
+                          )}
+                        </>
+                      )}
+                      <button type="button" className={`pm-editar btn-viagem${item.viagem ? " on" : ""}`} onClick={() => alternarViagemMesa(item)} aria-pressed={!!item.viagem}>
+                        {item.viagem ? "🛍️ Para viagem ✓" : "🛍️ Para viagem"}
+                      </button>
+                    </span>
                   </div>
                   <div className="pm-lado">
                     <b>R$ {formatarMoeda(Number(item.preco || 0) * Number(item.qtd || 0))}</b>
@@ -1665,9 +1700,11 @@ if (pedidosDaMesa.length === 0) {
         <div className="modal-overlay">
           <div className="modal-card">
             <div className="modal-icon">🖨️</div>
-            <h2>{paraImprimir.alterado ? "Pedido alterado" : "Pedido salvo"}</h2>
+            <h2>{paraImprimir.viagem ? "Para viagem" : paraImprimir.alterado ? "Pedido alterado" : "Pedido salvo"}</h2>
             <p>
-              {paraImprimir.alterado
+              {paraImprimir.viagem
+                ? `Avisar a cozinha para embalar: ${paraImprimir.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", ")}?`
+                : paraImprimir.alterado
                 ? [
                     paraImprimir.itens.length ? `Imprimir na cozinha só o que entrou: ${paraImprimir.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", ")}` : "",
                     paraImprimir.saiu?.length ? `${paraImprimir.itens.length ? " e o que" : "Imprimir na cozinha o que"} saiu: ${paraImprimir.saiu.map((i) => `${i.qtd}x ${i.nome}`).join(", ")}` : "",
@@ -2167,12 +2204,17 @@ if (pedidosDaMesa.length === 0) {
                 <span className="md-com-nome">{item.qtd}× {partesItem(item).nome}</span>
                 {partesItem(item).detalhes.map((d, i) => <span key={i} className="md-com-det">{d}</span>)}
                 {item.saiuDiferente && <span className="md-com-saiu">Saiu diferente</span>}
-                {item.montagem && produtoPorId(item.produtoId) && (
-                  <span className="md-com-links">
-                    <button type="button" className="md-com-link" onClick={() => editarSalvo(item)}>Editar</button>
-                    {dinheiroCompleto && <button type="button" className="md-com-link" onClick={() => saiuDiferente(item)}>Saiu diferente</button>}
-                  </span>
-                )}
+                <span className="md-com-links">
+                  {item.montagem && produtoPorId(item.produtoId) && (
+                    <>
+                      <button type="button" className="md-com-link" onClick={() => editarSalvo(item)}>Editar</button>
+                      {dinheiroCompleto && <button type="button" className="md-com-link" onClick={() => saiuDiferente(item)}>Saiu diferente</button>}
+                    </>
+                  )}
+                  <button type="button" className={`md-com-link btn-viagem${item.viagem ? " on" : ""}`} onClick={() => alternarViagemMesa(item)} aria-pressed={!!item.viagem}>
+                    {item.viagem ? "🛍️ Para viagem ✓" : "🛍️ Para viagem"}
+                  </button>
+                </span>
               </span>
               <span className="md-com-qtd">
                 <button type="button" onClick={() => diminuirItemMesa(item)} aria-label={Number(item.qtd) === 1 ? `Tirar ${item.nome}` : `Menos 1 ${item.nome}`}>{Number(item.qtd) === 1 ? "🗑" : "−"}</button>
