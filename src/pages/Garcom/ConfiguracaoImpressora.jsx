@@ -47,7 +47,26 @@ function CartaoPonte() {
     };
   }, []);
 
-  if (ehCelular()) return null;
+  if (ehCelular()) {
+    return (
+      <div className="config-card impressora-card">
+        <div className="config-icon">🖨️</div>
+        <div style={{ flex: 1 }}>
+          <h2>Duas impressoras no computador da loja</h2>
+          <p>
+            Uma impressora para a cozinha e outra para o balcão, as duas no cabo do mesmo computador, se resolve com a
+            Ponte de impressão — e ela se configura sozinha. Como é um programa de Windows, abra este endereço{" "}
+            <b>no computador das impressoras</b>:
+          </p>
+          <p>
+            <a href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.exe">
+              iftechpe.com.br/downloads/IFTech-Ponte-Impressao.exe
+            </a>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="config-card impressora-card">
@@ -267,8 +286,10 @@ function ConfiguracaoImpressora() {
             as comandas vão para a cozinha e as contas para o salão.
           </p>
           <p>
-            As duas impressoras no cabo do mesmo computador? Isso se resolve no cartão "Duas impressoras neste
-            computador", aqui em cima.
+            As duas impressoras no cabo do mesmo computador? Abra a{" "}
+            <a href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.exe">Ponte de impressão</a> nele: ela
+            escolhe as duas sozinha e passa a mandar a comanda para a cozinha e o resto para o balcão. O link baixa um
+            programa de Windows, então ele precisa ser aberto no computador das impressoras.
           </p>
           {estePc && config.imprimirNoPc && (
             <div className="impressora-papel" role="radiogroup" aria-label="O que sai neste aparelho">
