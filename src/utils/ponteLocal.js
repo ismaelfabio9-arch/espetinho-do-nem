@@ -60,11 +60,15 @@ export function ponteEsquecer() {
  * Devolve false quando não há ponte aqui (aí quem imprime é o caminho de sempre) e estoura
  * quando a ponte existe mas recusou — nesse caso vale tentar imprimir pelo navegador.
  */
-export async function ponteImprimirCanvas(canvas, destino) {
+export async function ponteImprimirCanvas(canvas, destino, { exato = false } = {}) {
   const status = await ponteStatus();
   if (!status) return false;
   // "cozinha" é só a comanda; todo o resto do sistema sai como "salao" e vai para o balcão.
   const alvo = destino === "cozinha" ? "cozinha" : "balcao";
+  // exato: só imprime se a ponte tiver impressora PRÓPRIA para este destino. Serve para quando este
+  // aparelho foi configurado para cobrir só o outro destino — aí mandar para a única impressora daqui
+  // seria tomar o lugar do aparelho certo.
+  if (exato && !status[alvo]) return false;
   // Só uma das duas escolhida: ela assume o que falta, senão a comanda simplesmente não sairia.
   const nela = status[alvo] ? alvo : status.cozinha ? "cozinha" : "balcao";
   const bytes = escposDaImagem(canvas);
