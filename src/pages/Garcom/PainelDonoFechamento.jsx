@@ -113,7 +113,8 @@ export default function PainelDonoFechamento({ lojas }) {
     const largura = cfgDestino?.larguraPapel || "58mm";
     const html = gerarResumoDiaHTML(r, { ...cfgDestino, nomeEstabelecimento: nome, endereco: "", telefone: "" });
     if (lojaDestino) return mandarParaPcDaLoja(dbDono, lojaDestino.id, lojaDestino.nome, html, largura, imp[destino]?.vistoMs);
-    return imprimir(html, largura, { soAqui: true });
+    // Fechamento é papel de balcão, como o resumo do dia e o relatório do caixa: nunca da cozinha.
+    return imprimir(html, largura, { soAqui: true, destino: "salao" });
   }
 
   return (

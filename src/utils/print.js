@@ -227,7 +227,7 @@ export async function imprimirPedidoMesaQr(pedido, config) {
     total: pedido.total,
     config,
   });
-  await imprimir(html, config.larguraPapel);
+  await imprimir(html, config.larguraPapel, { destino: "cozinha" });
 }
 
 /** Resumo do dia (ao encerrar o dia): total, pedidos, mais vendidos e como pagaram. r = calcularResumoDia(). */

@@ -338,7 +338,8 @@ function Viagem({ modo = "balcao", topo = null }) {
       ...(p.observacoes ? { observacoes: p.observacoes } : {}),
       config: configImpressora,
     });
-    return imprimir(html, configImpressora.larguraPapel);
+    // Comanda para a cozinha preparar; a conta do cliente sai pelos Pedidos, no balcão.
+    return imprimir(html, configImpressora.larguraPapel, { destino: "cozinha" });
   }
 
   async function confirmarImpressaoCozinha() {
