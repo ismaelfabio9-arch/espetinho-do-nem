@@ -16,8 +16,79 @@ import {
   imprimir,
   SEM_SINAL_PC_MS,
 } from "../../utils/print";
+import { ponteEsquecer, ponteStatus } from "../../utils/ponteLocal";
 import "../../styles/Garcom/Config.css";
 import "../../styles/Garcom/ConfiguracaoImpressora.css";
+
+/**
+ * Duas impressoras no cabo deste computador. O navegador não escolhe impressora (só alcança a padrão
+ * do Windows), então quem separa cozinha e balcão é a Ponte de impressão instalada no computador.
+ * Ela se configura sozinha; aqui só mostramos se está de pé e, se não estiver, o programa para baixar.
+ */
+function CartaoPonte() {
+  const [estado, setEstado] = useState("procurando");
+
+  const ler = (s) => (s ? (s.cozinha && s.balcao ? "duas" : "uma") : "sem");
+
+  const procurar = () => {
+    setEstado("procurando");
+    ponteEsquecer();
+    ponteStatus().then((s) => setEstado(ler(s)), () => setEstado("sem"));
+  };
+
+  useEffect(() => {
+    let vivo = true;
+    ponteStatus().then(
+      (s) => vivo && setEstado(ler(s)),
+      () => vivo && setEstado("sem")
+    );
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  if (ehCelular()) return null;
+
+  return (
+    <div className="config-card impressora-card">
+      <div className="config-icon">🖨️</div>
+      <div style={{ flex: 1 }}>
+        <h2>Duas impressoras neste computador</h2>
+        {estado === "duas" && (
+          <p style={{ fontWeight: 700, color: "#15803d" }}>
+            ✅ Reconhecidas: a comanda sai na impressora da cozinha e o resto (conta, comprovante, resumo do dia,
+            fechamento e relatório do caixa) sai na do balcão.
+          </p>
+        )}
+        {estado === "uma" && (
+          <p style={{ fontWeight: 700, color: "#15803d" }}>✅ Ponte de impressão ligada, com uma impressora. Tudo sai nela.</p>
+        )}
+        {estado === "procurando" && <p>Procurando a ponte de impressão neste computador…</p>}
+        {estado === "sem" && (
+          <>
+            <p>
+              Com duas impressoras no cabo deste computador, baixe e abra a Ponte de impressão: ela escolhe as duas
+              sozinha e passa a separar cozinha e balcão. Não precisa configurar nada.
+            </p>
+            <p>
+              <a
+                href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.exe"
+                style={{ display: "inline-block", textDecoration: "none", fontWeight: 700, background: "#16a34a", color: "#fff", padding: "10px 16px", borderRadius: 8 }}
+              >
+                Baixar a Ponte de impressão
+              </a>
+            </p>
+          </>
+        )}
+        <p>
+          <button type="button" onClick={procurar} style={{ background: "none", border: 0, padding: 0, color: "#2563eb", fontWeight: 700, cursor: "pointer" }}>
+            Procurar de novo
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function ConfiguracaoImpressora() {
   const [config, setConfig] = useState(CONFIG_IMPRESSORA_PADRAO);
@@ -173,6 +244,8 @@ function ConfiguracaoImpressora() {
 
       <CartaoImpressoraBt larguraPapel={config.larguraPapel} nomeLoja={config.nomeEstabelecimento} />
 
+      <CartaoPonte />
+
       <div className="config-card impressora-card">
         <div className="config-icon">🖥️</div>
         <div style={{ flex: 1 }}>
@@ -194,13 +267,8 @@ function ConfiguracaoImpressora() {
             as comandas vão para a cozinha e as contas para o salão.
           </p>
           <p>
-            As duas impressoras no cabo do mesmo computador? Instale a{" "}
-            <a href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.zip" target="_blank" rel="noopener noreferrer">
-              Ponte de impressão
-            </a>{" "}
-            nele e escolha lá a impressora da cozinha e a do balcão. O sistema reconhece as duas: a comanda sai na
-            cozinha e o resto (conta, comprovante, resumo do dia, fechamento e relatório do caixa) sai no balcão, de
-            uma tela só, sem escolher impressora na hora de imprimir.
+            As duas impressoras no cabo do mesmo computador? Isso se resolve no cartão "Duas impressoras neste
+            computador", aqui em cima.
           </p>
           {estePc && config.imprimirNoPc && (
             <div className="impressora-papel" role="radiogroup" aria-label="O que sai neste aparelho">
