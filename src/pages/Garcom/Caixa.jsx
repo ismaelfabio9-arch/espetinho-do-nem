@@ -480,7 +480,7 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
                 <div className="cx-forma-topo">
                   <strong>{f.nome}</strong>
                   <input
-                    type="number" min="0" step="0.01"
+                    type="text" inputMode="decimal"
                     value={f.vendidoEdit}
                     onChange={(e) => setFormasEdit((prev) => prev.map((x, j) => j === i ? { ...x, vendidoEdit: e.target.value } : x))}
                     style={{ width: 110, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 8px", fontSize: 14 }}
@@ -511,12 +511,12 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
                   <tr key={p.nome} style={{ borderBottom: "1px solid var(--border)" }}>
                     <td style={{ padding: "7px 0", paddingRight: 8 }}>{p.nome}</td>
                     <td style={{ padding: "7px 0", textAlign: "center" }}>
-                      <input type="number" min="0" value={p.qtdEdit}
+                      <input type="text" inputMode="numeric" value={p.qtdEdit}
                         onChange={(e) => setProdutosEdit((prev) => prev.map((x, j) => j === i ? { ...x, qtdEdit: e.target.value } : x))}
                         style={{ width: 54, textAlign: "center", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 6px", fontSize: 13 }} />
                     </td>
                     <td style={{ padding: "7px 0", textAlign: "right" }}>
-                      <input type="number" min="0" step="0.01" value={p.totalEdit}
+                      <input type="text" inputMode="decimal" value={p.totalEdit}
                         onChange={(e) => setProdutosEdit((prev) => prev.map((x, j) => j === i ? { ...x, totalEdit: e.target.value } : x))}
                         style={{ width: 84, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 6px", fontSize: 13 }} />
                     </td>
