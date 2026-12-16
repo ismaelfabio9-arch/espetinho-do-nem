@@ -502,7 +502,7 @@ if (pedidosDaMesa.length === 0) {
     if (viagem && configImpressora.habilitada && imprimirLigado) {
       const p = { itens: [linha], total: totalDe([linha]), viagem: true };
       if (configImpressora.autoImprimirPedido) imprimirViagem(p).then((ok) => !ok && setParaImprimir(p));
-      else setParaImprimir(p);
+      else if (!configImpressora.impressaoRespondida) setParaImprimir(p);
     }
   }
 
@@ -794,7 +794,9 @@ if (pedidosDaMesa.length === 0) {
       if (configImpressora.habilitada && imprimirLigado) {
         // "Imprimir automaticamente" ligado na configuração: tenta direto; se o celular bloquear, pergunta.
         const impresso = configImpressora.autoImprimirPedido ? await imprimirComandaAgora(itensImpressos, totalImpresso) : false;
-        if (!impresso) setParaImprimir({ itens: itensImpressos, total: totalImpresso, alterado: false, voltar: voltarAoSalvar });
+        // Já respondeu que não quer impressão automática: não pergunta de novo a cada pedido.
+        if (!impresso && !(configImpressora.impressaoRespondida && !configImpressora.autoImprimirPedido))
+          setParaImprimir({ itens: itensImpressos, total: totalImpresso, alterado: false, voltar: voltarAoSalvar });
         else if (voltarAoSalvar) voltarAoPainel();
       } else if (voltarAoSalvar) voltarAoPainel();
     } catch (erro) {
@@ -902,7 +904,7 @@ if (pedidosDaMesa.length === 0) {
         const p = { itens: entrou, total: totalDe(entrou), alterado: true, saiu };
         // "Imprimir automaticamente" ligado: já manda; se o aparelho bloquear, pergunta.
         if (configImpressora.autoImprimirPedido) imprimirAlteracao(p).then((ok) => !ok && setParaImprimir(p));
-        else setParaImprimir(p);
+        else if (!configImpressora.impressaoRespondida) setParaImprimir(p);
       }
     }
     setAlterouPedidoMesa(false);

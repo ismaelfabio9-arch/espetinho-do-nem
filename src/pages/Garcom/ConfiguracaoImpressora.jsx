@@ -366,7 +366,12 @@ function ConfiguracaoImpressora() {
             type="checkbox"
             checked={config.autoImprimirPedido}
             disabled={!config.habilitada}
-            onChange={(e) => atualizarCampo("autoImprimirPedido", e.target.checked)}
+            onChange={(e) => {
+              // Mexeu na chave: está decidido. O sistema para de perguntar e passa a obedecer isto,
+              // ligado ou desligado — senão a pergunta do próximo pedido religava sozinha.
+              atualizarCampo("autoImprimirPedido", e.target.checked);
+              atualizarCampo("impressaoRespondida", true);
+            }}
           />
           <span className="slider"></span>
         </label>

@@ -449,7 +449,7 @@ function Viagem({ modo = "balcao", topo = null }) {
         ].filter(Boolean).join(" | ");
         const p = { itens: itensPedido, total: totalComTaxa, cliente, numero, titulo: "ENTREGA", observacoes };
         const impresso = configImpressora.autoImprimirPedido ? await imprimirViagem(p) : false;
-        if (!impresso) setParaImprimir(p);
+        if (!impresso && !(configImpressora.impressaoRespondida && !configImpressora.autoImprimirPedido)) setParaImprimir(p);
       }
     } catch (e) {
       console.error("Erro ao salvar entrega:", e);
@@ -504,7 +504,7 @@ function Viagem({ modo = "balcao", topo = null }) {
           voltar: true,
         };
         const impresso = configImpressora.autoImprimirPedido ? await imprimirViagem(p) : false;
-        if (!impresso) return setParaImprimir(p);
+        if (!impresso && !(configImpressora.impressaoRespondida && !configImpressora.autoImprimirPedido)) return setParaImprimir(p);
       }
       navigate("/pedidos");
     } catch (e) {
@@ -562,7 +562,7 @@ function Viagem({ modo = "balcao", topo = null }) {
       if (configImpressora.habilitada && imprimirLigado) {
         const p = { itens: itensPedido, total: viagem.total, cliente: nomeCliente, numero: n, titulo: `PARA VIAGEM · ${n}ª DO BALCÃO` };
         const impresso = configImpressora.autoImprimirPedido ? await imprimirViagem(p) : false;
-        if (!impresso) setParaImprimir(p);
+        if (!impresso && !(configImpressora.impressaoRespondida && !configImpressora.autoImprimirPedido)) setParaImprimir(p);
       }
     } catch (erro) {
       console.error("Erro ao lançar no balcão acumulado:", erro);
@@ -634,7 +634,7 @@ function Viagem({ modo = "balcao", topo = null }) {
         const p = { itens: itensPedido, total, cliente: nomeCliente, numero: salvo.id };
         // "Imprimir automaticamente" ligado na configuração: tenta direto; se o celular bloquear, pergunta.
         const impresso = configImpressora.autoImprimirPedido ? await imprimirViagem(p) : false;
-        if (!impresso) setParaImprimir(p);
+        if (!impresso && !(configImpressora.impressaoRespondida && !configImpressora.autoImprimirPedido)) setParaImprimir(p);
       }
     } catch (erro) {
       console.error("Erro ao salvar pedido viagem:", erro);

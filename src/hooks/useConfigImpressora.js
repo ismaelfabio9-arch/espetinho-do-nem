@@ -6,6 +6,9 @@ import { db } from "../firebase";
 export const CONFIG_IMPRESSORA_PADRAO = {
   habilitada: true,
   autoImprimirPedido: false,
+  // Já respondeu "Imprimir na cozinha?" uma vez (pelo modal ou mexendo na chave das Configurações):
+  // a partir daí o sistema não pergunta mais e obedece a chave, ligada ou desligada.
+  impressaoRespondida: false,
   autoImprimirComprovante: false,
   larguraPapel: "58mm",
   // Nas lojas do site da IFTech o nome vem da contratação (gravado em configuracoes/impressora).
@@ -25,7 +28,11 @@ export const CONFIG_IMPRESSORA_PADRAO = {
  */
 export async function lembrarAutoImprimirPedido(valor) {
   try {
-    await setDoc(doc(db, ...L(), "configuracoes", "impressora"), { autoImprimirPedido: Boolean(valor) }, { merge: true });
+    await setDoc(
+      doc(db, ...L(), "configuracoes", "impressora"),
+      { autoImprimirPedido: Boolean(valor), impressaoRespondida: true },
+      { merge: true }
+    );
     return true;
   } catch (erro) {
     // Sem internet a impressão desta vez continua valendo; só a lembrança não foi gravada.
