@@ -10,5 +10,5 @@ export function slugify(texto) {
 }
 
 export function formatarMoeda(valor) {
-  return Number(valor || 0).toFixed(2).replace(".", ",");
+  return Number(valor || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
