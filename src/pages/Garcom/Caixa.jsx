@@ -25,7 +25,9 @@ const R = (v) => (v < 0 ? `− R$ ${fmt(-v)}` : `R$ ${fmt(v)}`);
 function imprimirRelatorioCaixa(caixa, r, vendas, cfg, extra = {}) {
   // Se as vendas não estão disponíveis (encerramento do dia já apagou vendasDia),
   // usa o snapshot salvo no fechamento do caixa.
-  const listaVendas = vendas && vendas.length ? vendas : null;
+  // Caixa corrigido à mão vale pelo snapshot: a venda lançada errada continua gravada no dia
+  // encerrado, então recalcular por ela traria o valor errado de volta ao papel.
+  const listaVendas = caixa.corrigidoEm ? null : (vendas && vendas.length ? vendas : null);
   let res;
   if (listaVendas) {
     res = calcularResumoDia(listaVendas);
