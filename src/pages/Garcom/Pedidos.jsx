@@ -11,6 +11,7 @@ import {
   doc,
   updateDoc,
   deleteDoc,
+  setDoc,
   query,
   orderBy,
 } from "../../firestore";
@@ -294,9 +295,14 @@ function Pedidos() {
   }
 
   async function excluirPedido(pedido) {
-    const ids = pedido.ids?.length ? pedido.ids : [pedido.id];
+    // Mesa: sai a mesa inteira (cada "Salvar pedido" é um lançamento), senão sobrariam itens nela.
+    const alvo = pedido.tipo === "mesa" ? mesaInteira(pedido) : pedido;
+    const ids = alvo.ids?.length ? alvo.ids : [alvo.id];
     for (const id of ids) await deleteDoc(doc(db, ...L(), "pedidos", id)).catch(() => {});
-    registrar({ area: "pedidos", acao: "Excluiu pedido", texto: tituloPedido(pedido), valor: -Number(pedido.total || 0), motivo: "Excluído pelo dono antes do fechamento" });
+    // Sem pedido, a mesa volta a ficar livre: limpa o nome do cliente e o desconto.
+    if (alvo.tipo === "mesa" && alvo.mesa)
+      await setDoc(doc(db, ...L(), "mesas", String(alvo.mesa)), { numero: Number(alvo.mesa), cliente: "", desconto: null }, { merge: true }).catch(() => {});
+    registrar({ area: "pedidos", acao: "Excluiu pedido", texto: tituloPedido(alvo), valor: -Number(alvo.total || 0), motivo: "Excluído pelo dono antes do fechamento" });
     setConfirmarExcluir(null);
   }
 
@@ -544,10 +550,12 @@ function Pedidos() {
           )}
         </span>
         {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.ids)}>Voltar um passo</button>}
-        {souDono && pedido.tipo !== "mesa" && (
+        {souDono && (
           confirmarExcluir === pedido.id ? (
             <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-              <button type="button" style={{ color: "var(--red, #dc2626)", fontWeight: 700 }} onClick={() => excluirPedido(pedido)}>Excluir</button>
+              <button type="button" style={{ color: "var(--red, #dc2626)", fontWeight: 700 }} onClick={() => excluirPedido(pedido)}>
+                {pedido.tipo === "mesa" ? `Excluir a mesa ${pedido.mesa}` : "Excluir"}
+              </button>
               <button type="button" onClick={() => setConfirmarExcluir(null)}>Não</button>
             </span>
           ) : (
