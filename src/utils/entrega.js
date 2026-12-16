@@ -103,6 +103,9 @@ export function lerEntrega(cfg) {
   return {
     ligado: e.ligado === true,
     retirada: e.retirada === true,
+    // Só com o pedido pago antes: o cliente paga o Pix online (paggpix) e o pedido só cai no
+    // painel quando o dinheiro entra. Sem isto, o cardápio também aceita pagar na entrega.
+    pagoAntes: e.pagoAntes === true,
     modoTaxa,
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja),
@@ -146,6 +149,7 @@ export function salvarEntrega(e) {
   const dados = {
     ligado: !!e.ligado,
     retirada: !!e.retirada,
+    pagoAntes: !!e.pagoAntes,
     modoTaxa,
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja) || null,

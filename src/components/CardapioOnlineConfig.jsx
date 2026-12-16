@@ -65,6 +65,7 @@ export default function CardapioOnlineConfig() {
       setForm({
         ligado: entrega.ligado,
         retirada: entrega.retirada,
+        pagoAntes: entrega.pagoAntes,
         modoTaxa: entrega.modoTaxa,
         taxa: entrega.taxa ? moeda(entrega.taxa) : "",
         loja: entrega.loja,
@@ -222,6 +223,17 @@ export default function CardapioOnlineConfig() {
               Aceitar retirada no balcão (sem taxa)
             </label>
             <p className="taxas-ajuda">O cliente paga na entrega (dinheiro, Pix ou cartão). O pedido aparece em Pedidos, com o aviso de pedido novo.</p>
+            <div className="taxas-divisor" />
+            <label className="taxas-passar">
+              <input type="checkbox" checked={form.pagoAntes} onChange={(e) => setForm({ ...form, pagoAntes: e.target.checked })} />
+              Só aceitar pedido pago antes (Pix online)
+            </label>
+            <p className="taxas-ajuda">
+              Ligado: o cardápio não oferece mais dinheiro nem cartão. O cliente paga o Pix na hora e o pedido só
+              aparece em Pedidos quando o dinheiro cai na sua conta — ninguém mais some com o pedido feito.
+              Precisa do <b>Pagamento online (Pix)</b> aprovado na paggpix, logo abaixo nesta tela; sem ele a loja
+              fica sem nenhuma forma de pagamento e não entra pedido nenhum.
+            </p>
             <div className="taxas-divisor" />
             <label className="taxas-passar">
               <input type="checkbox" checked={form.horarios.usar} onChange={(e) => usarHorario(e.target.checked)} />

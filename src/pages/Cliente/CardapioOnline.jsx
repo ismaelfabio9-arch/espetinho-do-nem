@@ -179,7 +179,9 @@ export default function CardapioOnline() {
       ? `${avisoCartao ? "No cartão tem o acréscimo da taxa da maquininha. " : ""}${avisoPix ? "No Pix tem o acréscimo da taxa do Pix. " : ""}Dinheiro sem acréscimo.`.trim()
       : null;
   const bloqueiaEnvio = precisaLocal || foraDeArea || cotando;
-  const pagamentos = peloIfood ? ["Pix"] : modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS;
+  // Loja que só aceita pedido pago antes: o cliente paga o Pix na hora, como na entrega pelo iFood.
+  const soPago = entrega.pagoAntes === true;
+  const pagamentos = peloIfood || soPago ? ["Pix"] : modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS;
 
   useEffect(() => {
     if (!chaveCot) return;
@@ -193,10 +195,10 @@ export default function CardapioOnline() {
     };
   }, [chaveCot]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Entrega pelo iFood é só com Pix: já deixa o Pix escolhido.
+  // Entrega pelo iFood e loja de pedido pago antes são só com Pix: já deixa o Pix escolhido.
   useEffect(() => {
-    if (peloIfood && form.pagamento !== "Pix") setForm((f) => ({ ...f, pagamento: "Pix", troco: "" }));
-  }, [peloIfood, form.pagamento]);
+    if ((peloIfood || soPago) && form.pagamento !== "Pix") setForm((f) => ({ ...f, pagamento: "Pix", troco: "" }));
+  }, [peloIfood, soPago, form.pagamento]);
   const porProduto = useMemo(() => {
     const m = {};
     linhas.forEach((l) => (m[l.produtoId] = (m[l.produtoId] || 0) + l.quantidade));
@@ -352,7 +354,7 @@ export default function CardapioOnline() {
           nome={nomeLoja}
           linha={
             aberta
-              ? `${temRetirada ? "Entrega ou retirada no balcão" : "Entrega"} · pagamento na ${temRetirada ? "entrega ou retirada" : "entrega"}`
+              ? `${temRetirada ? "Entrega ou retirada no balcão" : "Entrega"} · ${soPago ? "pagamento no Pix, na hora do pedido" : `pagamento na ${temRetirada ? "entrega ou retirada" : "entrega"}`}`
               : fechadoPorHorario
                 ? `Fechado agora${abreEm ? ` · ${abreEm}` : ""}. Você pode ver o cardápio.`
                 : "A loja não está recebendo pedidos pelo site agora. Você pode ver o cardápio."
