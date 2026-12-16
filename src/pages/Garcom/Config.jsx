@@ -34,6 +34,7 @@ import SonsConfig from "../../components/SonsConfig";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
 import FechamentoDia from "../../components/FechamentoDia";
+import CorrigirFechamento from "../../components/CorrigirFechamento";
 import { SenhaDonaConfig, useComSenha } from "../../components/SenhaDona";
 import { FundoLojaConfig } from "../../components/FundoLoja";
 import { isoDia } from "../../utils/financas";
@@ -58,6 +59,7 @@ function Config() {
   const [mensagem, setMensagem] = useState("");
   const [encerrando, setEncerrando] = useState(false);
   const [modalEncerrarDia, setModalEncerrarDia] = useState(false);
+  const [modalCorrigir, setModalCorrigir] = useState(false);
   // Loja com "resumo-no-fechamento" (Chef Baguette): o resumo do dia aparece ao encerrar o dia.
   const resumoNoFechamento = useRecurso("resumo-no-fechamento");
   const dinheiroCompleto = useRecurso("dinheiro-completo");
@@ -506,9 +508,23 @@ await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
       </div>
       )}
 
+      {souDono && (
+        <div className="config-card">
+          <div className="config-icon">🔧</div>
+          <div>
+            <h2>Corrigir fechamento</h2>
+            <p>Edite produtos e valores do último fechamento e reimprima o relatório.</p>
+            <button className="config-btn" onClick={() => pedirSenha(() => setModalCorrigir(true))}>
+              Corrigir e reimprimir
+            </button>
+          </div>
+        </div>
+      )}
+
       {resumoDia && <ResumoDia resumo={resumoDia} loja={nomeLoja} onFechar={() => setResumoDia(null)} />}
 
       {janelaSenha}
+      {modalCorrigir && <CorrigirFechamento onFechar={() => setModalCorrigir(false)} />}
       {modalEncerrarDia && souDono && dinheiroCompleto && (
         <FechamentoDia encerrando={encerrando} onCancelar={() => setModalEncerrarDia(false)} onConfirmar={(dados) => confirmarEncerrarDia(dados)} />
       )}
