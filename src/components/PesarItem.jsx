@@ -122,3 +122,74 @@ export function PrecoNaHora({ item, onConfirmar, onFechar }) {
     </div>
   );
 }
+
+/**
+ * Linha com o valor trocado na hora. O que saiu do prato fica escrito no nome (vai na comanda da
+ * cozinha e na conta), e o preço passa a ser o que o funcionário combinou.
+ */
+export function linhaAjustada(item, valor, nota) {
+  const base = item.nomeBase || item.nome;
+  const marca = String(nota || "").trim() || brl(valor);
+  return { ...item, nome: `${base} · ${marca}`, nomeBase: base, preco: valor, valorTrocado: true };
+}
+
+/**
+ * Trocar o valor de uma linha do pedido.
+ *
+ * Serve para o prato que vem com algo incluso e o cliente não quer: tira o item, o valor cai, e
+ * quem está atendendo diz quanto vai ficar. A nota ("sem a coca") sai na comanda, para a cozinha
+ * não mandar o que foi tirado.
+ */
+export function TrocarValor({ item, onConfirmar, onFechar }) {
+  const atual = Number(item.preco || 0);
+  const [txt, setTxt] = useState("");
+  const [nota, setNota] = useState("");
+  const valor = lerValor(txt);
+  const ok = valor > 0 && valor <= 100000;
+  const base = item.nomeBase || item.nome;
+  return (
+    <div className="pesar-fundo" role="dialog" aria-modal="true" aria-label={`Valor de ${base}`} onClick={onFechar}>
+      <form
+        className="pesar-caixa"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) onConfirmar(valor, nota);
+        }}
+      >
+        <div className="pesar-topo">
+          <div>
+            <h2>{base}</h2>
+            <small>Hoje está {brl(atual)}</small>
+          </div>
+          <button type="button" className="pesar-x" aria-label="Fechar" onClick={onFechar}>✕</button>
+        </div>
+        <label className="pesar-campo">
+          <span>Quanto vai ficar?</span>
+          <div>
+            <b>R$</b>
+            <input autoFocus inputMode="decimal" placeholder="0,00" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Novo valor em reais" />
+          </div>
+          <small>Só nesta linha do pedido. O preço do cardápio continua o mesmo.</small>
+        </label>
+        <label className="pesar-campo">
+          <span>O que mudou? (sai na comanda)</span>
+          <div>
+            <input
+              placeholder="sem a coca"
+              value={nota}
+              maxLength={40}
+              onChange={(e) => setNota(e.target.value)}
+              aria-label="O que mudou no prato"
+            />
+          </div>
+          <small>A cozinha lê isto na comanda e não manda o que o cliente tirou.</small>
+        </label>
+        <div className="pesar-botoes">
+          <button type="button" className="pesar-cancelar" onClick={onFechar}>Cancelar</button>
+          <button type="submit" className="pesar-ok" disabled={!ok}>Trocar para {ok ? brl(valor) : ""}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

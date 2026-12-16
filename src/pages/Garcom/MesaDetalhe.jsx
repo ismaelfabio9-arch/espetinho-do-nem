@@ -29,7 +29,7 @@ import {
 import { numeroDoPedido } from "../../utils/numeroPedido";
 import "../../styles/Garcom/MesaDetalhe.css";
 import PedidoRapido from "../../components/PedidoRapido";
-import PesarItem, { PrecoNaHora, linhaComPreco, linhaPesada } from "../../components/PesarItem";
+import PesarItem, { PrecoNaHora, TrocarValor, linhaAjustada, linhaComPreco, linhaPesada } from "../../components/PesarItem";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { totalNoCartao, useTaxas } from "../../utils/taxas";
@@ -318,6 +318,30 @@ if (pedidosDaMesa.length === 0) {
 
   const [pesando, setPesando] = useState(null); // produto vendido por quilo esperando o peso
   const [precificando, setPrecificando] = useState(null); // produto com preço a consultar esperando o valor
+  const [trocandoValor, setTrocandoValor] = useState(null); // linha do pedido com o valor sendo trocado
+
+  /**
+   * Troca o valor de uma linha ainda não salva: o prato vem com algo incluso que o cliente não
+   * quis, então o item sai e o preço cai. A nota vai no nome e sai na comanda da cozinha.
+   */
+  function salvarTrocaDeValor(item, valor, nota) {
+    const nova = linhaAjustada(item, valor, nota);
+    setPedido((atual) => {
+      const novo = { ...atual };
+      delete novo[item.nome];
+      const ja = novo[nova.nome];
+      novo[nova.nome] = { ...nova, qtd: (ja?.qtd || 0) + Number(item.qtd || 1) };
+      return novo;
+    });
+    registrar({
+      area: "pedidos",
+      acao: "Trocou o valor de um item",
+      mesa: id,
+      texto: `${item.nomeBase || item.nome}: de ${formatarMoeda(item.preco)} para ${formatarMoeda(valor)}${String(nota || "").trim() ? ` (${String(nota).trim()})` : ""}`,
+      valor: Number(valor) || 0,
+    });
+    setTrocandoValor(null);
+  }
   const porQuilo = useRecurso("por-quilo");
   function adicionarComPreco(item, valor) {
     const linha = linhaComPreco(item, valor);
@@ -1976,6 +2000,13 @@ if (pedidosDaMesa.length === 0) {
             />
           )}
           {precificando && <PrecoNaHora item={precificando} onFechar={() => setPrecificando(null)} onConfirmar={(v) => adicionarComPreco(precificando, v)} />}
+          {trocandoValor && (
+            <TrocarValor
+              item={trocandoValor}
+              onFechar={() => setTrocandoValor(null)}
+              onConfirmar={(v, nota) => salvarTrocaDeValor(trocandoValor, v, nota)}
+            />
+          )}
           {pesando && (
             <PesarItem item={pesando} onFechar={() => setPesando(null)} onConfirmar={(kg) => adicionarPesado(pesando, kg)} />
           )}
@@ -2082,6 +2113,7 @@ if (pedidosDaMesa.length === 0) {
                   {item.montagem && produtoPorId(item.produtoId) && (
                     <button type="button" className="md-com-link" onClick={() => editarLinha(item)}>Editar</button>
                   )}
+                  <button type="button" className="md-com-link" onClick={() => setTrocandoValor(item)}>💲 Trocar valor</button>
                   <button type="button" className={`md-com-link btn-viagem${item.viagem ? " on" : ""}`} onClick={() => alternarViagem(item.nome)} aria-pressed={!!item.viagem}>
                     {item.viagem ? "🛍️ Para viagem ✓" : "🛍️ Para viagem"}
                   </button>

@@ -21,7 +21,7 @@ import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
 import PedidoRapido from "../../components/PedidoRapido";
-import PesarItem, { PrecoNaHora, linhaComPreco, linhaPesada } from "../../components/PesarItem";
+import PesarItem, { PrecoNaHora, TrocarValor, linhaAjustada, linhaComPreco, linhaPesada } from "../../components/PesarItem";
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { emojiCategoria, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
@@ -219,6 +219,29 @@ function Viagem({ modo = "balcao", topo = null }) {
 
   const [pesando, setPesando] = useState(null); // produto vendido por quilo esperando o peso
   const [precificando, setPrecificando] = useState(null); // produto com preço a consultar esperando o valor
+  const [trocandoValor, setTrocandoValor] = useState(null); // linha do pedido com o valor sendo trocado
+
+  /**
+   * Troca o valor de uma linha: o prato vem com algo incluso que o cliente não quis, então o item
+   * sai e o preço cai. A linha antiga some e a nova entra com a mesma quantidade.
+   */
+  function salvarTrocaDeValor(item, valor, nota) {
+    const nova = linhaAjustada(item, valor, nota);
+    setPedido((atual) => {
+      const novo = { ...atual };
+      delete novo[item.nome];
+      const ja = novo[nova.nome];
+      novo[nova.nome] = { ...nova, qtd: (ja?.qtd || 0) + Number(item.qtd || 1) };
+      return novo;
+    });
+    registrar({
+      area: "pedidos",
+      acao: "Trocou o valor de um item",
+      texto: `${item.nomeBase || item.nome}: de ${formatarMoeda(item.preco)} para ${formatarMoeda(valor)}${String(nota || "").trim() ? ` (${String(nota).trim()})` : ""}`,
+      valor: Number(valor) || 0,
+    });
+    setTrocandoValor(null);
+  }
   const porQuilo = useRecurso("por-quilo");
   function adicionarComPreco(item, valor) {
     const linha = linhaComPreco(item, valor);
@@ -809,6 +832,9 @@ function Viagem({ modo = "balcao", topo = null }) {
                     ✏️ Editar
                   </button>
                 )}
+                <button type="button" className="resumo-editar" onClick={() => setTrocandoValor(item)}>
+                  💲 Trocar valor
+                </button>
               </span>
 
               <strong>R$ {formatarMoeda(item.preco * item.qtd)}</strong>
@@ -870,6 +896,13 @@ function Viagem({ modo = "balcao", topo = null }) {
       )}
       {pesando && <PesarItem item={pesando} onFechar={() => setPesando(null)} onConfirmar={(kg) => adicionarPesado(pesando, kg)} />}
       {precificando && <PrecoNaHora item={precificando} onFechar={() => setPrecificando(null)} onConfirmar={(v) => adicionarComPreco(precificando, v)} />}
+      {trocandoValor && (
+        <TrocarValor
+          item={trocandoValor}
+          onFechar={() => setTrocandoValor(null)}
+          onConfirmar={(v, nota) => salvarTrocaDeValor(trocandoValor, v, nota)}
+        />
+      )}
 
       {totalItens > 0 && (
         <div className="barra-pedido">
