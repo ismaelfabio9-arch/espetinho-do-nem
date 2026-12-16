@@ -22,7 +22,7 @@ import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
-import { gerarComprovanteHTML, imprimir, imprimirPedidoBalcao, imprimirPedidoEntrega } from "../../utils/print";
+import { gerarComandaHTML, gerarComprovanteHTML, imprimir, imprimirPedidoBalcao, imprimirPedidoEntrega } from "../../utils/print";
 import { baixarInsumos } from "../../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import useNomeLoja from "../../hooks/useNomeLoja";
@@ -275,6 +275,32 @@ function Pedidos() {
 
   /** Comanda do pedido de casa com endereço, pagamento e troco (Bluetooth ou impressora do navegador). */
   /** Imprime de novo: a comanda (cozinha) ou a conta do cliente (salão). */
+  /**
+   * Manda para a cozinha só o que mudou na última alteração deste pedido.
+   *
+   * Serve para quando a alteração foi salva e ninguém imprimiu na hora: a cozinha continua com a
+   * comanda antiga. Reimprimir o pedido inteiro faria ela preparar tudo de novo, então aqui sai
+   * apenas o acréscimo (e o que foi cancelado), com o mesmo formato de sempre.
+   */
+  async function mandarAlteracao(pedido) {
+    const alt = pedido.ultimaAlteracao;
+    const entrou = Array.isArray(alt?.entrou) ? alt.entrou : [];
+    const saiu = Array.isArray(alt?.saiu) ? alt.saiu : [];
+    if (!entrou.length && !saiu.length) return;
+    const cancelar = saiu.map((i) => `${i.qtd}x ${i.nome}`).join(", ");
+    const html = gerarComandaHTML({
+      numeroPedido: numeros[pedido.id] || numeros[pedido.numero] || pedido.numero || "",
+      titulo: `${pedido.tipo === "entrega" ? "ENTREGA" : "PARA VIAGEM"} · ${entrou.length ? "ACRÉSCIMO" : "CANCELAMENTO"}`,
+      cliente: pedido.cliente || "",
+      itens: entrou,
+      total: entrou.reduce((t, i) => t + Number(i.preco || 0) * Number(i.qtd || 0), 0),
+      observacoes: cancelar ? `CANCELAR: ${cancelar}` : "Acrescentado neste pedido.",
+      config: configImpressora,
+    });
+    await imprimir(html, configImpressora.larguraPapel, { destino: "cozinha" }).catch(() => {});
+    registrar({ area: "pedidos", acao: "Mandou a alteração para a cozinha", texto: `${tituloPedido(pedido)}: ${[...entrou.map((i) => `+ ${textoDoItem(i)}`), ...saiu.map((i) => `− ${textoDoItem(i)}`)].join(", ")}` });
+  }
+
   async function reimprimir(pedido, conta = false) {
     // A própria impressão avisa na tela se saiu ou se deu problema.
     if (pedido.tipo === "entrega") await imprimirPedidoEntrega(pedido, configImpressora, { conta }).catch(() => {});
@@ -615,6 +641,11 @@ function Pedidos() {
               <button type="button" className="pc2-reimp" onClick={() => void reimprimir(pedido, true)}>🖨️ Conta</button>
             </>
           )}
+          {pedido.tipo !== "mesa" && (pedido.ultimaAlteracao?.entrou?.length || pedido.ultimaAlteracao?.saiu?.length) ? (
+            <button type="button" className="pc2-reimp" onClick={() => void mandarAlteracao(pedido)} title="Manda só o que mudou, sem a cozinha preparar tudo de novo">
+              🖨️ Mandar alteração
+            </button>
+          ) : null}
           {pedido.tipo !== "mesa" && !pedido.pagamentoOnline && (
             <Link to={`/novo?aba=${pedido.tipo === "entrega" ? "entrega" : "balcao"}&editar=${encodeURIComponent(pedido.id)}`}>✏️ Editar itens</Link>
           )}

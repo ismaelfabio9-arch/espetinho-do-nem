@@ -505,6 +505,10 @@ function Viagem({ modo = "balcao", topo = null }) {
       total: novoTotal,
       ...(ehEnt ? { subtotal: sub } : { cliente: nome, titulo: nome ? `Pedido Viagem - ${nome}` : "Pedido Viagem" }),
       editadoEm: new Date().toISOString(),
+      // Guarda o que mudou neste pedido. Antes a alteração era calculada na hora de salvar e
+      // sumia: quem fechasse o aviso de imprimir ficava sem jeito de mandar para a cozinha. Agora
+      // fica gravada e dá para reenviar pela tela Pedidos, quantas vezes precisar.
+      ...(entrou.length || saiu.length ? { ultimaAlteracao: { entrou, saiu, em: new Date().toISOString() } } : {}),
     };
     try {
       await updateDoc(doc(db, ...L(), "pedidos", pid), patch);
