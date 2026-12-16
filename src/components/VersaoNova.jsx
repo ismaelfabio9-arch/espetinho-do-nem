@@ -1,7 +1,10 @@
 // O app instalado no celular fica aberto na memória: ao voltar para ele, o celular mostra a versão
 // que já estava carregada. Aqui o app confere se saiu versão nova (ao voltar para a tela e a cada
-// 5 minutos) e mostra um aviso para atualizar com um toque — nunca recarrega por conta própria, pra
+// minuto) e mostra um aviso para atualizar com um toque — nunca recarrega por conta própria, pra
 // não interromper um pedido sendo lançado nem dar a impressão de "ficar carregando" sem motivo.
+//
+// De minuto em minuto, e não de 5 em 5: na hora de arrumar alguma coisa na loja, esperar cinco
+// minutos pelo aviso parecia que a correção não tinha saído. A conferida é uma linha do HTML.
 import { useEffect, useState } from "react";
 
 const BASE = process.env.PUBLIC_URL || "";
@@ -36,7 +39,7 @@ export default function VersaoNova() {
       }
     }
     conferir();
-    const timer = setInterval(conferir, 5 * 60 * 1000);
+    const timer = setInterval(conferir, 60 * 1000);
     document.addEventListener("visibilitychange", conferir);
     window.addEventListener("focus", conferir);
     return () => {
