@@ -10,24 +10,18 @@ import {
   onSnapshot,
   doc,
   updateDoc,
-  deleteDoc,
-  addDoc,
-  serverTimestamp,
   query,
   orderBy,
-  setDoc,
 } from "../../firestore";
 import { registrar } from "../../utils/registro";
 import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
-import { gerarComandaHTML, gerarComprovanteHTML, imprimir, imprimirPedidoBalcao, imprimirPedidoEntrega } from "../../utils/print";
-import { baixarInsumos } from "../../utils/insumos";
-import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
+import { gerarComandaHTML, imprimir, imprimirPedidoBalcao, imprimirPedidoEntrega } from "../../utils/print";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { mostrarFone, numeroWhats, propsWhatsEquipe, textoMotoboy, useAppWhats, useMotoboy } from "../../utils/contato";
-import FormasPagamento, { FORMAS, resolverPartes } from "../../components/FormasPagamento";
+import useFinalizarPedido from "../../components/FinalizarPedido";
 import "../../components/QuerMais.css";
 import { useEntrega } from "../../utils/entrega";
 
@@ -143,14 +137,6 @@ function Pedidos() {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [pc, setPc] = useState(largo);
-  // Finalizar pedido sem forma de pagamento (balcão, mesa): pergunta como foi pago (Caixa e Finanças).
-  const [pagarPedido, setPagarPedido] = useState(null);
-  const [partesPagar, setPartesPagar] = useState({});
-  // Igual ao encerrar mesa: primeiro pergunta se quer comprovante, depois a forma de pagamento.
-  const [etapaPagar, setEtapaPagar] = useState("opcoes");
-  const [comprovantePagar, setComprovantePagar] = useState(true);
-  // Balcão e entrega: nome de quem está pegando o pedido (pergunta antes do comprovante).
-  const [quemPega, setQuemPega] = useState("");
   useEffect(() => {
     const m = window.matchMedia?.("(min-width: 1000px)");
     if (!m) return;
@@ -323,115 +309,9 @@ function Pedidos() {
     };
   }
 
-  async function finalizar(pedidoClicado) {
-    const pedido = mesaInteira(pedidoClicado);
-    if (pedido.tipo === "mesa" && (await temPagamentoParcial(pedido.mesa))) {
-      window.alert(AVISO_PARCIAL(pedido.mesa));
-      return;
-    }
-    // Sempre pergunta como foi pago. Pedido de entrega já vem com a forma que o cliente escolheu marcada
-    // (se pagou de outro jeito na hora, é só trocar).
-    const escolhida = FORMAS.find((f) => f.toLowerCase() === String(pedido.pagamento || "").toLowerCase());
-    setPartesPagar(escolhida ? { [escolhida]: Number(pedido.total || 0).toFixed(2).replace(".", ",") } : {});
-    setEtapaPagar("opcoes");
-    setComprovantePagar(true);
-    setQuemPega(pedido.tipo === "mesa" ? "" : String(pedido.cliente || "").trim());
-    setPagarPedido(pedido);
-  }
-
-  // pagamento: forma única ("Pix") ou a lista de formas [{ forma, valor }] quando pagou em mais de uma.
-  /** Comprovante de consumo do cliente (impressora do salão), como no encerrar mesa. */
-  async function imprimirComprovante(pedido, lista, troco) {
-    if (!configImpressora.habilitada) return;
-    const itens = liquidar(pedido.itens || []);
-    if (!itens.length) return;
-    const total = Number(pedido.total || 0);
-    const somaItens = itens.reduce((t, i) => t + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0);
-    const taxa = Math.round((total - somaItens) * 100) / 100;
-    const linhas = pedido.tipo === "entrega" && taxa > 0 ? [...itens, { nome: "Taxa de entrega", qtd: 1, preco: taxa }] : itens;
-    const n = numeros[pedido.id] || numeros[pedido.numero];
-    const titulo =
-      pedido.tipo === "mesa"
-        ? `MESA ${pedido.mesa}`
-        : pedido.tipo === "entrega"
-          ? `${pedido.modo === "retirada" ? "RETIRADA" : "ENTREGA"}${pedido.numero ? ` #${pedido.numero}` : ""}`
-          : `BALCÃO${n ? ` · PEDIDO ${n}` : ""}`;
-    const cliente = pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : pedido.retiradoPor || pedido.cliente || "";
-    const forma = (lista || []).map((x) => (lista.length > 1 ? `${x.forma} R$ ${formatarMoeda(x.valor)}` : x.forma)).join(" + ");
-    const html = gerarComprovanteHTML({
-      titulo,
-      cliente,
-      itens: linhas,
-      total: Math.max(total, somaItens),
-      formaPagamento: forma + (troco > 0 ? ` · Troco R$ ${formatarMoeda(troco)}` : ""),
-      config: configImpressora,
-    });
-    await imprimir(html, configImpressora.larguraPapel, { destino: "salao" }).catch(() => {});
-  }
-
-  async function removerPedido(pedido, pagamento) {
-    const lista = Array.isArray(pagamento) ? pagamento : null;
-    const forma = lista ? (lista.length === 1 ? lista[0].forma : "Dividido") : pagamento;
-    const clienteMesa =
-      pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : "";
-
-    const vendaFinalizada = {
-      origem: pedido.tipo || "viagem",
-      ...(pedido.tipo === "entrega" ? { modo: pedido.modo || "entrega", taxaEntrega: pedido.taxaEntrega || 0 } : {}),
-      formaPagamento: forma || pedido.pagamento || "",
-      ...(lista && lista.length > 1 ? { pagamentos: lista } : {}),
-      mesa: pedido.mesa || null,
-      cliente: clienteMesa || pedido.cliente || pedido.retiradoPor || "",
-      ...(pedido.retiradoPor ? { retiradoPor: pedido.retiradoPor } : {}),
-      titulo: tituloPedido(pedido),
-      itens: pedido.itens || [],
-      total: pedido.total || 0,
-      totalItens: pedido.totalItens || 0,
-      ...(pedido.acumulado ? { acumulado: true, viagens: Number(pedido.viagens || 1), lancamentos: Array.isArray(pedido.lancamentos) ? pedido.lancamentos : [] } : {}),
-      ...(pedido.pagamentoOnline && pedido.paggpixId
-        ? { pagamentoOnline: true, pago: pedido.pago === true, paggpixId: pedido.paggpixId, ...(pedido.cobradoPix ? { cobradoPix: pedido.cobradoPix } : {}) }
-        : {}),
-      ...(pedido.tipo === "mesa"
-        ? { sessaoMesa: `${pedido.mesa}-${Date.now()}`, abertaEm: pedido.salvoEm || new Date().toISOString(), fechadaEm: new Date().toISOString(), pedidosNaMesa: Number(pedido.lancamentos || 1) }
-        : {}),
-      finalizadoEm: new Date().toISOString(),
-      criadoEm: serverTimestamp(),
-    };
-
-    await addDoc(collection(db, ...L(), "vendasDia"), vendaFinalizada);
-    registrar({
-      area: "dinheiro",
-      acao: "Finalizou pedido",
-      ...(pedido.mesa ? { mesa: pedido.mesa } : {}),
-      texto: `${tituloPedido(pedido)}: R$ ${formatarMoeda(pedido.total || 0)} · ${lista ? lista.map((x) => `${x.forma} R$ ${formatarMoeda(x.valor)}`).join(" + ") : forma || pedido.pagamento || "sem forma"}`,
-      valor: pedido.total || 0,
-      detalhes: (pedido.itens || []).map(textoDoItem),
-    });
-
-    await addDoc(collection(db, ...L(), "historicoMesas"), {
-      ...vendaFinalizada,
-      pedidoOriginalId: pedido.id,
-      status: "finalizada",
-    });
-
-    for (const idPedido of pedido.ids || [pedido.id]) await deleteDoc(doc(db, ...L(), "pedidos", idPedido));
-    // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
-    baixarInsumos(pedido.itens || []);
-
-    // ✅ CORREÇÃO ALERTA 1: limpa nome do cliente na mesa após finalizar
-    if (pedido.tipo === "mesa" && pedido.mesa) {
-      await setDoc(
-        doc(db, ...L(), "mesas", String(pedido.mesa)),
-        {
-          numero: Number(pedido.mesa),
-          cliente: "",
-        },
-        { merge: true }
-      );
-    }
-  }
-
-
+  // Finalizar e receber: mesmo caminho da tela Balcão (o modal e o lançamento no caixa moram num lugar só).
+  const finalizarPedido = useFinalizarPedido({ configImpressora, nomesMesas, numeros, tituloPedido, inteiro: mesaInteira });
+  const finalizar = finalizarPedido.abrir;
 
   const exibidos = agruparMesas(pedidos);
   const contagem = exibidos.reduce((c, p) => ({ ...c, [grupoDe(p)]: (c[grupoDe(p)] || 0) + 1 }), {});
@@ -647,7 +527,7 @@ function Pedidos() {
             </button>
           ) : null}
           {pedido.tipo !== "mesa" && !pedido.pagamentoOnline && (
-            <Link to={`/novo?aba=${pedido.tipo === "entrega" ? "entrega" : "balcao"}&editar=${encodeURIComponent(pedido.id)}`}>✏️ Editar itens</Link>
+            <Link to={`/balcao?aba=${pedido.tipo === "entrega" ? "entrega" : "balcao"}&pedido=${encodeURIComponent(pedido.id)}`}>✏️ Abrir pedido</Link>
           )}
         </span>
         {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.ids)}>Voltar um passo</button>}
@@ -681,110 +561,9 @@ function Pedidos() {
     </div>
   );
 
-  const fecharPagar = () => setPagarPedido(null);
-  // Balcão acumulado junta várias viagens: não há uma pessoa só pegando.
-  const perguntaQuemPega = !!pagarPedido && pagarPedido.tipo !== "mesa" && !pagarPedido.acumulado;
-  const faltaQuemPega = perguntaQuemPega && !quemPega.trim();
-  function irParaPagamento() {
-    if (faltaQuemPega) return;
-    if (perguntaQuemPega) setPagarPedido({ ...pagarPedido, retiradoPor: quemPega.trim().slice(0, 40) });
-    setEtapaPagar("pagamento");
-  }
-  const modalPagamento = pagarPedido && (etapaPagar === "opcoes" ? (
-    <div className="modal-overlay" onClick={fecharPagar}>
-      <div className="modal-card" role="dialog" aria-label="Finalizar pedido" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-icon">{pagarPedido.tipo === "mesa" ? "🍽️" : pagarPedido.tipo === "entrega" ? "🛵" : "🛍️"}</div>
-        <h2>Finalizar {tituloPedido(pagarPedido)}?</h2>
-        <p className="modal-total-encerrar">
-          Total: <strong>R$ {formatarMoeda(pagarPedido.total)}</strong>
-        </p>
-        {pagarPedido.pagamento && (
-          <p className="modal-total-encerrar">
-            Cliente escolheu: <strong>{pagarPedido.pagamento}</strong>
-            {pagarPedido.troco ? ` (troco para R$ ${formatarMoeda(pagarPedido.troco)})` : ""}
-          </p>
-        )}
-        {perguntaQuemPega && (
-          <label className="pagar-quem">
-            Nome de quem está pegando
-            <input
-              className="input-cliente-mesa"
-              type="text"
-              value={quemPega}
-              onChange={(e) => setQuemPega(e.target.value)}
-              placeholder="Ex.: Maria"
-              maxLength={40}
-              autoFocus
-            />
-          </label>
-        )}
-        <div className="modal-acoes coluna">
-          <button
-            type="button"
-            className="modal-btn confirmar"
-            disabled={faltaQuemPega}
-            onClick={() => {
-              setComprovantePagar(true);
-              irParaPagamento();
-            }}
-          >
-            🖨️ Emitir comprovante
-          </button>
-          <button
-            type="button"
-            className="modal-btn secundario"
-            disabled={faltaQuemPega}
-            onClick={() => {
-              setComprovantePagar(false);
-              irParaPagamento();
-            }}
-          >
-            Finalizar sem comprovante
-          </button>
-          <button type="button" className="modal-btn cancelar" onClick={fecharPagar}>
-            Cancelar
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : (
-    <div className="modal-overlay" onClick={fecharPagar}>
-      <div className="modal-card pagar-card" role="dialog" aria-label="Forma de pagamento" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-icon">💳</div>
-        <h2>Forma de pagamento</h2>
-        <p className="modal-total-encerrar">
-          {tituloPedido(pagarPedido)} · Total: <strong>R$ {formatarMoeda(pagarPedido.total)}</strong>
-        </p>
-        <FormasPagamento valor={Number(pagarPedido.total || 0)} partes={partesPagar} onChange={setPartesPagar} />
-        <div className="modal-acoes">
-          <button type="button" className="modal-btn cancelar" onClick={() => setEtapaPagar("opcoes")}>
-            Voltar
-          </button>
-          <button
-            type="button"
-            className="modal-btn confirmar"
-            onClick={() => {
-              const r = resolverPartes(Number(pagarPedido.total || 0), partesPagar, null);
-              if (!r.ok) return window.alert(r.erro);
-              const p = pagarPedido;
-              const lista = r.lista.map(({ forma, valor }) => ({ forma, valor }));
-              setPagarPedido(null);
-              void (async () => {
-                if (comprovantePagar) await imprimirComprovante(p, lista, r.troco || 0);
-                await removerPedido(p, lista);
-              })();
-            }}
-          >
-            {comprovantePagar ? "Imprimir e finalizar" : "Confirmar e finalizar"}
-          </button>
-        </div>
-      </div>
-    </div>
-  ));
-
   return (
     <div className="container pedidos-pagina">
-      {modalPagamento}
+      {finalizarPedido.modal}
       {modalCancelarIfood}
       <Link to="/" className="voltar">
         ← Voltar
@@ -802,18 +581,25 @@ function Pedidos() {
       </div>
 
       <div className="pedidos-filtros" role="tablist" aria-label="Tipo de pedido">
-        {[{ id: "todos", rotulo: "Todos" }, ...GRUPOS].map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            role="tab"
-            aria-selected={filtro === g.id}
-            className={filtro === g.id ? "ativo" : ""}
-            onClick={() => setFiltro(g.id)}
-          >
-            {g.rotulo} <small>{g.id === "todos" ? exibidos.length : contagem[g.id] || 0}</small>
-          </button>
-        ))}
+        {[{ id: "todos", rotulo: "Todos" }, ...GRUPOS].map((g) =>
+          // Balcão e Entregas abrem a tela própria, onde dá para mexer nos itens do pedido.
+          g.id === "balcao" || g.id === "entrega" ? (
+            <Link key={g.id} to={`/balcao?aba=${g.id}`} role="tab" aria-selected="false">
+              {g.rotulo} <small>{contagem[g.id] || 0}</small>
+            </Link>
+          ) : (
+            <button
+              key={g.id}
+              type="button"
+              role="tab"
+              aria-selected={filtro === g.id}
+              className={filtro === g.id ? "ativo" : ""}
+              onClick={() => setFiltro(g.id)}
+            >
+              {g.rotulo} <small>{g.id === "todos" ? exibidos.length : contagem[g.id] || 0}</small>
+            </button>
+          )
+        )}
       </div>
 
       <input
