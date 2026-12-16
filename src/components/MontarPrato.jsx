@@ -165,6 +165,15 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
       {st && <span className={`montar-status ${st.ok === true ? "ok" : st.ok === false ? "falta" : ""}`}>{st.txt}</span>}
     </h3>
   );
+  // Escolha de 1 que não define o preço (o refri do combo, por exemplo): o cliente pode dispensar.
+  // Fica escrito "sem refri" na comanda, para a cozinha não mandar o que ele não quis. O preço do
+  // combo não muda sozinho — quem atende troca o valor na linha do pedido, se for o caso.
+  const textoSem = (g) => `sem ${String(g.nome || "").toLowerCase()}`;
+  const podeRecusar = (g) => !g.meio && !g.livre && !g.maxDe && maxDoGrupo(g) === 1 && g !== grupoPreco;
+  const naoQuer = (g) => escolhidas(escolha.escolhas[g.nome]).includes(textoSem(g));
+  const recusar = (g) =>
+    setEscolha({ ...escolha, escolhas: { ...escolha.escolhas, [g.nome]: naoQuer(g) ? "" : textoSem(g) } });
+
   const grupoNaTela = (g) => {
     const tiles = ehEscolhaDeTamanho(g) && (g.opcoes || []).length <= 4;
     return (
@@ -195,6 +204,11 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
               </button>
             );
           })}
+          {podeRecusar(g) && (
+            <button type="button" className={naoQuer(g) ? "montar-op escolhida" : "montar-op"} aria-pressed={naoQuer(g)} onClick={() => recusar(g)}>
+              {naoQuer(g) ? "✓ " : ""}Não quero
+            </button>
+          )}
           {aprende(g) && novoGrupo !== g.nome && (
             <button type="button" className="montar-op montar-outro" onClick={() => { setNovoGrupo(g.nome); setNovoTxt(""); }}>
               + Outro {String(g.nome).toLowerCase()}
