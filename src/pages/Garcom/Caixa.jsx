@@ -74,8 +74,10 @@ function Caixa() {
   const movs = useLista(() => query(collection(db, ...L(), "caixaMov"), orderBy("em", "desc"), limit(300)), []);
   const hoje = useLista(() => collection(db, ...L(), "vendasDia"), []);
   const dias = useLista(() => query(collection(db, ...L(), "relatorioGerencial"), orderBy("criadoEm", "desc"), limit(15)), []);
-  const [ver, setVer] = useState(null);
+  const [verId, setVerId] = useState(null);
   const taxas = useTaxas();
+  // Guarda só o id: assim a tela acompanha o caixa ao vivo e mostra a correção assim que ela é salva.
+  const ver = verId ? (caixas || []).find((c) => c.id === verId) || null : null;
   const carregando = caixas === null || movs === null || hoje === null || dias === null;
   const aberto = (caixas || []).find((c) => c.status === "aberto") || null;
   const fechados = (caixas || []).filter((c) => c.status === "fechado");
@@ -92,7 +94,7 @@ function Caixa() {
       {carregando ? (
         <p className="fin-carregando"><span className="if-carrega" aria-hidden="true"><i /></span>Carregando…</p>
       ) : ver ? (
-        <Fechamento caixa={ver} r={resumoCaixa(ver, vendasDoCaixa(ver, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(ver, dias, hoje)} nomeLoja={nomeLoja} voltar={() => setVer(null)} />
+        <Fechamento caixa={ver} r={resumoCaixa(ver, vendasDoCaixa(ver, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(ver, dias, hoje)} nomeLoja={nomeLoja} voltar={() => setVerId(null)} />
       ) : aberto ? (
         <Aberto caixa={aberto} r={resumoCaixa(aberto, vendasDoCaixa(aberto, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(aberto, dias, hoje)} />
       ) : (
@@ -114,7 +116,7 @@ function Caixa() {
                 <span className={`fin-valor ${Number(c.diferenca) < 0 ? "fin-neg" : Number(c.diferenca) > 0 ? "fin-pos" : ""}`}>
                   {Number(c.diferenca) === 0 ? "Bateu" : Number(c.diferenca) > 0 ? `Sobrou ${R(c.diferenca)}` : `Faltou ${R(-c.diferenca)}`}
                 </span>
-                <button type="button" className="ins-btn" onClick={() => setVer(c)}>Ver</button>
+                <button type="button" className="ins-btn" onClick={() => setVerId(c.id)}>Ver</button>
               </li>
             ))}
           </ul>
@@ -440,15 +442,23 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
         return { ...f, vendido: v, valor: v, temQueTer: v, caiNaConta: v };
       });
       const totalCorrigido = Math.round(totalFormas * 100) / 100;
+      const produtosCorrigidos = produtosEdit
+        .map((p) => ({ nome: p.nome, qtd: parseInt(p.qtdEdit, 10) || 0, total: Math.round((parseFloat(String(p.totalEdit).replace(",", ".")) || 0) * 100) / 100 }))
+        .filter((p) => p.qtd > 0)
+        .sort((a, b) => b.total - a.total);
+      // O relatório impresso lê os produtos de resumoDia (vendasDia já foi apagada no encerramento),
+      // então a correção precisa chegar lá também, senão reimprime o valor errado.
       await updateDoc(doc(db, ...L(), "caixas", caixa.id), {
         "resumo.formas": formasCorrigidas,
         "resumo.total": totalCorrigido,
+        ...(caixa.resumoDia ? {
+          "resumoDia.total": totalCorrigido,
+          "resumoDia.formas": formasCorrigidas.map((f) => ({ forma: f.nome, valor: f.vendido })),
+          ...(produtosCorrigidos.length ? { "resumoDia.produtos": produtosCorrigidos } : {}),
+        } : {}),
         corrigidoEm: new Date().toISOString(),
       });
-      if (regHistorico) {
-        const produtosCorrigidos = produtosEdit
-          .map((p) => ({ nome: p.nome, qtd: parseInt(p.qtdEdit, 10) || 0, total: Math.round((parseFloat(String(p.totalEdit).replace(",", ".")) || 0) * 100) / 100 }))
-          .filter((p) => p.qtd > 0);
+      if (regHistorico && produtosCorrigidos.length) {
         const totalProdutos = Math.round(produtosCorrigidos.reduce((s, p) => s + p.total, 0) * 100) / 100;
         await updateDoc(doc(db, ...L(), "historicoDias", regHistorico.id), {
           produtos: produtosCorrigidos,
