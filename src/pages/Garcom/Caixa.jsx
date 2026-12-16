@@ -2,8 +2,10 @@ import { L } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { addDoc, collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
+import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
 import { registrar } from "../../utils/registro";
+import { useSouDono } from "../../tenant";
+import { useComSenha } from "../../components/SenhaDona";
 import { auth, db } from "../../firebase";
 import { lerValor } from "../../utils/financas";
 import { disponivelParaTirar, resumoCaixa, vendasDoCaixa } from "../../utils/caixa";
@@ -204,9 +206,75 @@ function Aberto({ caixa, r, vendas }) {
         )}
         <button type="button" className="btn-verde cx-fechar" onClick={() => setFechar(true)}>Fechar caixa</button>
       </div>
+      <VendasDoDia vendas={vendas} />
       {mov && <Movimento caixa={caixa} tipo={mov} r={r} fechar={() => setMov(null)} />}
       {fechar && <Fechar caixa={caixa} r={r} vendas={vendas} cancelar={() => setFechar(false)} />}
     </>
+  );
+}
+
+/**
+ * As vendas já finalizadas de hoje, uma a uma, com cancelamento para o dono. Cancelar apaga a venda
+ * de vendasDia, e com isso o caixa, o fechamento e os relatórios saem certos sozinhos — sem precisar
+ * corrigir valor por valor depois. Só entram as vendas de hoje: dia já encerrado não tem mais volta.
+ */
+function VendasDoDia({ vendas }) {
+  const souDono = useSouDono();
+  const [pedirSenha, janelaSenha] = useComSenha();
+  const [aberta, setAberta] = useState(false);
+  const [confirmar, setConfirmar] = useState(null);
+  const lista = (vendas || []).filter((v) => v.id).sort((a, b) => String(b.finalizadoEm || "").localeCompare(String(a.finalizadoEm || "")));
+  if (!souDono || !lista.length) return null;
+
+  async function cancelar(v) {
+    setConfirmar(null);
+    await deleteDoc(doc(db, ...L(), "vendasDia", v.id)).catch(() => {});
+    registrar({
+      area: "pedidos",
+      acao: "Cancelou venda",
+      texto: `${v.titulo || "Venda"}${v.cliente ? ` (${v.cliente})` : ""} · R$ ${fmt(v.total)}`,
+      valor: -Number(v.total || 0),
+      motivo: "Lançamento errado, cancelado pelo dono antes do fechamento",
+      detalhes: (v.itens || []).map((i) => `${i.qtd || 1}x ${i.nome || ""}`),
+    });
+  }
+
+  return (
+    <div className="relatorio-documento no-print">
+      <h2>Vendas de hoje</h2>
+      <p className="fin-explica">Lançou errado? Cancele a venda aqui e o caixa se refaz sozinho.</p>
+      {!aberta ? (
+        <button type="button" className="ins-btn" onClick={() => setAberta(true)}>Ver as {lista.length} vendas</button>
+      ) : (
+        <>
+          <ul className="fin-despesas">
+            {lista.map((v) => (
+              <li key={v.id}>
+                <div>
+                  <strong>{v.titulo || "Venda"}{v.cliente ? ` · ${v.cliente}` : ""}</strong>
+                  <small>
+                    {hora(v.finalizadoEm)}
+                    {v.totalItens ? ` · ${v.totalItens} ${v.totalItens === 1 ? "item" : "itens"}` : ""}
+                    {v.formaPagamento ? ` · ${v.formaPagamento}` : ""}
+                  </small>
+                </div>
+                <span className="fin-valor">{R(Number(v.total || 0))}</span>
+                {confirmar === v.id ? (
+                  <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                    <button type="button" className="ins-btn" style={{ color: "var(--red, #dc2626)", fontWeight: 700 }} onClick={() => cancelar(v)}>Cancelar venda</button>
+                    <button type="button" className="ins-btn" onClick={() => setConfirmar(null)}>Não</button>
+                  </span>
+                ) : (
+                  <button type="button" className="ins-btn" onClick={() => pedirSenha(() => setConfirmar(v.id))}>🗑 Cancelar</button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="ins-btn" onClick={() => setAberta(false)}>Esconder</button>
+        </>
+      )}
+      {janelaSenha}
+    </div>
   );
 }
 
