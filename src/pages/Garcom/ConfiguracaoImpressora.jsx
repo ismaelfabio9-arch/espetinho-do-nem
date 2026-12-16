@@ -1,5 +1,6 @@
 import { CartaoImpressoraBt } from "../../components/ImpressoraBt";
 import { L } from "../../loja";
+import { modoDaComanda } from "../../hooks/useConfigImpressora";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, doc, onSnapshot, setDoc } from "../../firestore";
@@ -358,23 +359,35 @@ function ConfiguracaoImpressora() {
       <div className="config-card impressora-card">
         <div className="config-icon">🧾</div>
         <div style={{ flex: 1 }}>
-          <h2>Imprimir comanda automaticamente</h2>
-          <p>Ao salvar um pedido na mesa, para viagem ou entrega, e ao chegar um pedido pago pelo cardápio online, imprime a comanda na cozinha sem precisar tocar em nada. Desligue aqui se quiser voltar a confirmar cada impressão.</p>
+          <h2>Comanda da cozinha ao salvar o pedido</h2>
+          <p>
+            Vale ao salvar um pedido na mesa, para viagem ou entrega, e quando chega um pedido pago pelo cardápio
+            online. O que você escolher aqui fica valendo — o sistema não muda isto sozinho.
+          </p>
+          <div className="online-opcoes" role="radiogroup" aria-label="Comanda da cozinha ao salvar o pedido">
+            {[
+              ["perguntar", "Perguntar antes", "Mostra “Imprimir na cozinha?” e espera você confirmar."],
+              ["sozinho", "Imprimir sozinho", "Sai na hora, sem perguntar nada."],
+              ["nao", "Não imprimir", "Não sai nem pergunta. Quem quiser imprime pelo botão da tela."],
+            ].map(([valor, titulo, ajuda]) => (
+              <label key={valor} className="taxas-passar">
+                <input
+                  type="radio"
+                  name="modo-comanda"
+                  value={valor}
+                  checked={modoDaComanda(config) === valor}
+                  disabled={!config.habilitada}
+                  onChange={() => atualizarCampo("modoComanda", valor)}
+                />
+                <span>
+                  <b>{titulo}</b>
+                  <br />
+                  <small>{ajuda}</small>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
-        <label className="switch">
-          <input
-            type="checkbox"
-            checked={config.autoImprimirPedido}
-            disabled={!config.habilitada}
-            onChange={(e) => {
-              // Mexeu na chave: está decidido. O sistema para de perguntar e passa a obedecer isto,
-              // ligado ou desligado — senão a pergunta do próximo pedido religava sozinha.
-              atualizarCampo("autoImprimirPedido", e.target.checked);
-              atualizarCampo("impressaoRespondida", true);
-            }}
-          />
-          <span className="slider"></span>
-        </label>
       </div>
 
       <div className="config-card impressora-card">

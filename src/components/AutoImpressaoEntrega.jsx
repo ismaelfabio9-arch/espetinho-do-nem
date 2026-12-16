@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { collection, onSnapshot, query, orderBy } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
-import { useConfigImpressora } from "../hooks/useConfigImpressora";
+import { modoDaComanda, useConfigImpressora } from "../hooks/useConfigImpressora";
 import { useRecurso } from "../recursos";
 import { imprimirPedidoEntrega, imprimirPedidoMesaQr, jaImprimiu, marcarComoImpresso } from "../utils/print";
 
@@ -23,7 +23,9 @@ export default function AutoImpressaoEntrega() {
   const configRef = useRef(configImpressora);
   useEffect(() => {
     configRef.current = configImpressora;
-    autoImprimirRef.current = Boolean(configImpressora.habilitada && imprimirLigado && configImpressora.autoImprimirPedido);
+    // Pedido do cardápio online: ninguém está na tela para confirmar, então só sai sozinho no
+    // modo "sozinho". Em "perguntar" ou "nao" a comanda sai pelo botão, quando abrirem o pedido.
+    autoImprimirRef.current = Boolean(configImpressora.habilitada && imprimirLigado && modoDaComanda(configImpressora) === "sozinho");
   }, [configImpressora, imprimirLigado]);
 
   useEffect(() => {

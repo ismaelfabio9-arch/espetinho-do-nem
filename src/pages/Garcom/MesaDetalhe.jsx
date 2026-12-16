@@ -20,7 +20,7 @@ import { auth, db } from "../../firebase";
 import { ordenarGruposPorCategoria, salvarOrdemPorNomes } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
 import { ordenarItensCategoria, moverItemCategoria } from "../../utils/produtosOrdem";
-import { lembrarAutoImprimirPedido, useConfigImpressora } from "../../hooks/useConfigImpressora";
+import { modoDaComanda, useConfigImpressora } from "../../hooks/useConfigImpressora";
 import {
   gerarComandaHTML,
   gerarComprovanteHTML,
@@ -123,6 +123,8 @@ function MesaDetalhe() {
   const [paraImprimir, setParaImprimir] = useState(null); // { itens, total, alterado }
   const [alterouPedidoMesa, setAlterouPedidoMesa] = useState(false);
   const configImpressora = useConfigImpressora();
+  // "perguntar" (padrão), "sozinho" ou "nao" — escolhido em Configurações → Impressora.
+  const modoComanda = modoDaComanda(configImpressora);
   // Funções que a IFTech pode desligar só nesta loja (Central da Loja).
   const montarLigado = useRecurso("montar-prato");
   const imprimirLigado = useRecurso("imprimir-cozinha");
@@ -525,8 +527,8 @@ if (pedidosDaMesa.length === 0) {
     // A cozinha precisa saber para embalar.
     if (viagem && configImpressora.habilitada && imprimirLigado) {
       const p = { itens: [linha], total: totalDe([linha]), viagem: true };
-      if (configImpressora.autoImprimirPedido) imprimirViagem(p).then((ok) => !ok && setParaImprimir(p));
-      else if (!configImpressora.impressaoRespondida) setParaImprimir(p);
+      if (modoComanda === "sozinho") imprimirViagem(p).then((ok) => !ok && setParaImprimir(p));
+      else if (modoComanda === "perguntar") setParaImprimir(p);
     }
   }
 
@@ -817,9 +819,10 @@ if (pedidosDaMesa.length === 0) {
 
       if (configImpressora.habilitada && imprimirLigado) {
         // "Imprimir automaticamente" ligado na configuração: tenta direto; se o celular bloquear, pergunta.
-        const impresso = configImpressora.autoImprimirPedido ? await imprimirComandaAgora(itensImpressos, totalImpresso) : false;
-        // Já respondeu que não quer impressão automática: não pergunta de novo a cada pedido.
-        if (!impresso && !(configImpressora.impressaoRespondida && !configImpressora.autoImprimirPedido))
+        const impresso = modoComanda === "sozinho" ? await imprimirComandaAgora(itensImpressos, totalImpresso) : false;
+        // Em "nao" o sistema não pergunta nada; nos outros dois, pergunta (em "sozinho" só quando
+        // a impressão automática não foi adiante, para dar a chance de tentar de novo).
+        if (!impresso && modoComanda !== "nao")
           setParaImprimir({ itens: itensImpressos, total: totalImpresso, alterado: false, voltar: voltarAoSalvar });
         else if (voltarAoSalvar) voltarAoPainel();
       } else if (voltarAoSalvar) voltarAoPainel();
@@ -903,8 +906,6 @@ if (pedidosDaMesa.length === 0) {
     const p = paraImprimir;
     setParaImprimir(null);
     if (!p) return;
-    // Perguntou uma vez, respondeu que sim: fica gravado na loja e das próximas a comanda já sai sozinha.
-    if (!configImpressora.autoImprimirPedido) lembrarAutoImprimirPedido(true);
     const abriu = p.viagem ? await imprimirViagem(p) : p.alterado ? await imprimirAlteracao(p) : await imprimirComandaAgora(p.itens, p.total, "");
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
     else if (p.voltar) voltarAoPainel();
@@ -927,8 +928,8 @@ if (pedidosDaMesa.length === 0) {
       if (entrou.length || saiu.length) {
         const p = { itens: entrou, total: totalDe(entrou), alterado: true, saiu };
         // "Imprimir automaticamente" ligado: já manda; se o aparelho bloquear, pergunta.
-        if (configImpressora.autoImprimirPedido) imprimirAlteracao(p).then((ok) => !ok && setParaImprimir(p));
-        else if (!configImpressora.impressaoRespondida) setParaImprimir(p);
+        if (modoComanda === "sozinho") imprimirAlteracao(p).then((ok) => !ok && setParaImprimir(p));
+        else if (modoComanda === "perguntar") setParaImprimir(p);
       }
     }
     setAlterouPedidoMesa(false);
@@ -1709,11 +1710,6 @@ if (pedidosDaMesa.length === 0) {
                   ].join("") + "?"
                 : `Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}
             </p>
-            {!configImpressora.autoImprimirPedido && (
-              <p style={{ fontSize: 13, opacity: 0.75, marginTop: -4 }}>
-                Perguntamos só desta vez: clicando em imprimir, das próximas a comanda já sai sozinha na cozinha.
-              </p>
-            )}
             <div className="modal-acoes">
               <button
                 type="button"
