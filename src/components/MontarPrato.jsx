@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cobraEscolhas, ehEscolhaDeTamanho, escolhaPadrao, escolhidas, grupoCortado, limparEscolha, maxDoGrupo, maxNaEscolha, nomeMontado, precoMontado, precoOpcao, sortear, tipoDe, tipoInfo } from "../utils/montagem";
 import "./MontarPrato.css";
-import { lerPeso, textoKg } from "./PesarItem";
+import { lerPeso, lerValor, textoKg } from "./PesarItem";
 import { MAX_OPCOES, lembrarOpcao, limparOpcaoNova, opcaoIgual } from "../utils/lembrarOpcao";
 
 const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
@@ -91,7 +91,11 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   const precoSemKg = precoMontado(produto, escolha);
   const precoPrato = opKg ? Math.round((precoKg * kg + (precoSemKg - precoKg)) * 100) / 100 : precoSemKg;
   const faltaPeso = !!opKg && !(kg > 0 && kg <= 50);
-  const total = precoPrato * (comQtd ? qtd : 1) + bebidas.filter((b) => bebidasEscolhidas.includes(b.id)).reduce((s, b) => s + Number(b.preco || 0), 0);
+  // Valor trocado na hora (vazio = cobra o preço normal deste prato).
+  const [precoTxt, setPrecoTxt] = useState("");
+  const digitado = lerValor(precoTxt);
+  const precoTrocado = digitado > 0 && digitado <= 100000 ? digitado : 0;
+  const total = (precoTrocado || precoPrato) * (comQtd ? qtd : 1) + bebidas.filter((b) => bebidasEscolhidas.includes(b.id)).reduce((s, b) => s + Number(b.preco || 0), 0);
 
   // Tirar/voltar um item do prato: a escolha com o mesmo nome some junto (e volta com a 1ª opção).
   function alternarVem(v) {
@@ -118,14 +122,18 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
 
   function adicionar() {
     if (faltaRecheio || faltaPeso) return;
+    // Valor trocado na hora: o combo vem com algo que o cliente dispensou, então quem atende diz
+    // quanto vai ficar. Vale só neste item; o preço do cardápio continua o mesmo.
+    const precoFinal = precoTrocado || precoPrato;
     const final = limparEscolha(produto, escolha);
     onAdicionar({
       prato: {
         produtoId: produto.id,
         nome: `${nomeMontado(produto, final)}${opKg ? ` · ${textoKg(kg)}` : ""}`,
         nomeBase: produto.nome,
-        preco: precoPrato,
+        preco: precoFinal,
         montagem: final,
+        ...(precoFinal !== precoPrato ? { valorTrocado: true } : {}),
         ...(opKg ? { pesoKg: kg, precoKg } : {}),
       },
       bebidas: bebidas.filter((b) => bebidasEscolhidas.includes(b.id)),
@@ -346,6 +354,26 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
                 ))}
               </section>
             )}
+
+            <section className="montar-passo">
+              <h3 className="montar-passo-titulo">
+                <span className="montar-passo-nome">Valor deste item</span>
+                <span className="montar-status">{precoTrocado ? `✓ R$ ${moeda(precoTrocado)}` : `R$ ${moeda(precoPrato)}`}</span>
+              </h3>
+              <input
+                className="montar-obs"
+                inputMode="decimal"
+                placeholder={`Deixe vazio para cobrar R$ ${moeda(precoPrato)}`}
+                value={precoTxt}
+                maxLength={12}
+                onChange={(e) => setPrecoTxt(e.target.value)}
+                aria-label="Valor deste item em reais"
+              />
+              <p className="montar-ajuda">
+                Tirou algo que vinha incluso? Escreva aqui quanto vai ficar. Vale só neste pedido — o preço do
+                cardápio não muda.
+              </p>
+            </section>
 
             <section className="montar-passo">
               <h3 className="montar-passo-titulo">

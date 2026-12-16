@@ -128,3 +128,11 @@ html body :is(.montar-fundo) :is(span, p, small, b, strong, h2, h3, li) { color:
 .montar-outro-linha button[type="button"] { background: var(--m-card2); color: var(--m-txt); border: 1px solid var(--m-linha); }
 .montar-outro-linha button:disabled { opacity: .5; cursor: default; }
 .montar-dica { display: block; margin-top: 6px; color: var(--m-mute); font-size: 12.5px; }
+
+/* Explicação curta embaixo do valor trocado na hora. */
+.montar-ajuda {
+  margin: 6px 2px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
