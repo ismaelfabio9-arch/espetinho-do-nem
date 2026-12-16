@@ -177,7 +177,11 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
   // Fica escrito "sem refri" na comanda, para a cozinha não mandar o que ele não quis. O preço do
   // combo não muda sozinho — quem atende troca o valor na linha do pedido, se for o caso.
   const textoSem = (g) => `sem ${String(g.nome || "").toLowerCase()}`;
-  const podeRecusar = (g) => !g.meio && !g.livre && !g.maxDe && maxDoGrupo(g) === 1 && g !== grupoPreco;
+  // Só fica de fora a escolha que REALMENTE define quanto custa (tamanho, Normal/Artesanal). No
+  // combo de preço fixo o refri parecia ser essa escolha, porque o cadastro guarda preço nas opções
+  // mesmo sem cobrar por elas — e aí o "Não quero" não aparecia justamente onde ele era preciso.
+  const defineOPreco = (g) => g === grupoPreco && cobraEscolhas(produto);
+  const podeRecusar = (g) => !g.meio && !g.livre && !g.maxDe && maxDoGrupo(g) === 1 && !defineOPreco(g);
   const naoQuer = (g) => escolhidas(escolha.escolhas[g.nome]).includes(textoSem(g));
   const recusar = (g) =>
     setEscolha({ ...escolha, escolhas: { ...escolha.escolhas, [g.nome]: naoQuer(g) ? "" : textoSem(g) } });
