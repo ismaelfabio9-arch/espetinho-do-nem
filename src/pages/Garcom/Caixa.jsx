@@ -16,6 +16,7 @@ import "../../styles/Garcom/Financas.css";
 import "../../styles/Garcom/Insumos.css";
 
 const fmt = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (v) => parseFloat(String(v ?? "").replace(",", ".")) || 0;
 const R = (v) => (v < 0 ? `− R$ ${fmt(-v)}` : `R$ ${fmt(v)}`);
 /**
  * Relatório do fechamento de caixa no papel (impressora do salão/caixa): vendas, mais vendidos, como
@@ -408,65 +409,94 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
   const [editando, setEditando] = useState(false);
   const [formasEdit, setFormasEdit] = useState([]);
   const [produtosEdit, setProdutosEdit] = useState([]);
+  const [formaAjuste, setFormaAjuste] = useState("");
   const [regHistorico, setRegHistorico] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  const paraEditar = (lista) =>
+    (lista || []).filter((p) => p.qtd > 0).sort((a, b) => b.total - a.total).map((p) => ({
+      nome: p.nome,
+      qtdEdit: String(p.qtd),
+      unitEdit: String(Math.round((p.total / p.qtd) * 100) / 100),
+      totalEdit: String(p.total),
+    }));
+
   function abrirEdicao() {
-    setFormasEdit((res.formas || []).map((f) => ({ ...f, vendidoEdit: String(f.vendido ?? f.valor ?? 0) })));
     setErro("");
+    const formas = (res.formas || []).map((f) => ({ ...f, vendidoEdit: String(f.vendido ?? f.valor ?? 0) }));
+    setFormasEdit(formas);
+    // A diferença cai sozinha na forma que mais vendeu, que é onde o lançamento errado entrou.
+    setFormaAjuste(formas.reduce((a, b) => (num(b.vendidoEdit) > num(a?.vendidoEdit ?? "-1") ? b : a), null)?.nome || "");
+    setProdutosEdit(paraEditar(caixa.resumoDia?.produtos));
     getDocs(query(collection(db, ...L(), "historicoDias"), orderBy("criadoEm", "desc"), limit(1)))
       .then((snap) => {
-        if (!snap.empty) {
-          const d = snap.docs[0];
-          const data = d.data();
-          setRegHistorico({ id: d.id, ...data });
-          setProdutosEdit(
-            (data.produtos || []).filter((p) => p.qtd > 0).sort((a, b) => b.total - a.total)
-              .map((p) => ({ ...p, qtdEdit: String(p.qtd), totalEdit: String(p.total) }))
-          );
-        }
+        if (snap.empty) return;
+        const d = snap.docs[0];
+        const data = d.data();
+        setRegHistorico({ id: d.id, ...data });
+        setProdutosEdit((atual) => (atual.length ? atual : paraEditar(data.produtos)));
       })
       .catch(() => {});
     setEditando(true);
   }
 
-  const totalFormas = formasEdit.reduce((s, f) => s + (parseFloat(String(f.vendidoEdit).replace(",", ".")) || 0), 0);
+  // Mexeu na quantidade ou no preço: o total da linha se refaz. Mexeu no total: o preço se refaz.
+  function mudarProduto(i, campo, valor) {
+    setProdutosEdit((prev) => prev.map((p, j) => {
+      if (j !== i) return p;
+      const n = { ...p, [campo]: valor };
+      const q = parseInt(n.qtdEdit, 10) || 0;
+      if (campo === "totalEdit") n.unitEdit = q ? String(Math.round((num(n.totalEdit) / q) * 100) / 100) : n.unitEdit;
+      else n.totalEdit = String(Math.round(q * num(n.unitEdit) * 100) / 100);
+      return n;
+    }));
+  }
+
+  const totalProdutos = produtosEdit.reduce((s, p) => s + num(p.totalEdit), 0);
+  const itensTotal = produtosEdit.reduce((s, p) => s + (parseInt(p.qtdEdit, 10) || 0), 0);
+  const outrasFormas = formasEdit.filter((f) => f.nome !== formaAjuste).reduce((s, f) => s + num(f.vendidoEdit), 0);
+  const valorAjuste = Math.round((totalProdutos - outrasFormas) * 100) / 100;
+  const valorDaForma = (f) => (f.nome === formaAjuste ? valorAjuste : Math.round(num(f.vendidoEdit) * 100) / 100);
 
   async function salvarCorrecao() {
     setSalvando(true);
     setErro("");
     try {
-      const formasCorrigidas = formasEdit.map((f) => {
-        const v = Math.round((parseFloat(String(f.vendidoEdit).replace(",", ".")) || 0) * 100) / 100;
-        return { ...f, vendido: v, valor: v, temQueTer: v, caiNaConta: v };
-      });
-      const totalCorrigido = Math.round(totalFormas * 100) / 100;
       const produtosCorrigidos = produtosEdit
-        .map((p) => ({ nome: p.nome, qtd: parseInt(p.qtdEdit, 10) || 0, total: Math.round((parseFloat(String(p.totalEdit).replace(",", ".")) || 0) * 100) / 100 }))
+        .map((p) => ({ nome: p.nome, qtd: parseInt(p.qtdEdit, 10) || 0, total: Math.round(num(p.totalEdit) * 100) / 100 }))
         .filter((p) => p.qtd > 0)
         .sort((a, b) => b.total - a.total);
-      // O relatório impresso lê os produtos de resumoDia (vendasDia já foi apagada no encerramento),
+      const total = Math.round(totalProdutos * 100) / 100;
+      const formasCorrigidas = formasEdit.map((f) => {
+        const { vendidoEdit, ...limpo } = f;
+        const v = valorDaForma(f);
+        return { ...limpo, vendido: v, valor: v, temQueTer: v, caiNaConta: v };
+      });
+      const pedidos = Number(res.pedidos || caixa.resumoDia?.pedidos || 0);
+      // O relatório impresso lê de resumoDia (vendasDia já foi apagada no encerramento do dia),
       // então a correção precisa chegar lá também, senão reimprime o valor errado.
       await updateDoc(doc(db, ...L(), "caixas", caixa.id), {
         "resumo.formas": formasCorrigidas,
-        "resumo.total": totalCorrigido,
+        "resumo.total": total,
         ...(caixa.resumoDia ? {
-          "resumoDia.total": totalCorrigido,
+          "resumoDia.total": total,
+          "resumoDia.itens": itensTotal,
+          "resumoDia.ticket": pedidos ? Math.round((total / pedidos) * 100) / 100 : 0,
           "resumoDia.formas": formasCorrigidas.map((f) => ({ forma: f.nome, valor: f.vendido })),
           ...(produtosCorrigidos.length ? { "resumoDia.produtos": produtosCorrigidos } : {}),
         } : {}),
         corrigidoEm: new Date().toISOString(),
       });
       if (regHistorico && produtosCorrigidos.length) {
-        const totalProdutos = Math.round(produtosCorrigidos.reduce((s, p) => s + p.total, 0) * 100) / 100;
         await updateDoc(doc(db, ...L(), "historicoDias", regHistorico.id), {
           produtos: produtosCorrigidos,
-          totalVendido: totalProdutos,
+          totalVendido: total,
+          totalItens: itensTotal,
           corrigidoEm: new Date().toISOString(),
         });
       }
-      registrar({ area: "dinheiro", acao: "Corrigiu caixa fechado", texto: `Total ajustado para R$ ${fmt(totalCorrigido)}` });
+      registrar({ area: "dinheiro", acao: "Corrigiu caixa fechado", texto: `Total ajustado para R$ ${fmt(total)}` });
       setEditando(false);
     } catch (e) {
       setErro("Erro ao salvar: " + e.message);
@@ -481,61 +511,82 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
         <div className="relatorio-cabecalho">
           <div><span>Corrigir fechamento</span><h1>{nomeLoja || "Caixa"}</h1></div>
         </div>
-        <div className="relatorio-secao">
-          <h2>Formas de pagamento</h2>
-          <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Edite o valor vendido em cada forma.</p>
-          <ul className="cx-formas">
-            {formasEdit.map((f, i) => (
-              <li key={f.nome} className="cx-forma">
-                <div className="cx-forma-topo">
-                  <strong>{f.nome}</strong>
-                  <input
-                    type="text" inputMode="decimal"
-                    value={f.vendidoEdit}
-                    onChange={(e) => setFormasEdit((prev) => prev.map((x, j) => j === i ? { ...x, vendidoEdit: e.target.value } : x))}
-                    style={{ width: 110, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 8px", fontSize: 14 }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", fontWeight: 700, fontSize: 15, borderTop: "2px solid var(--border)" }}>
-            <span>Total corrigido</span>
-            <span style={{ color: "var(--green)" }}>R$ {fmt(totalFormas)}</span>
-          </div>
-        </div>
         {produtosEdit.length > 0 && (
           <div className="relatorio-secao">
             <h2>Produtos</h2>
-            <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Edite a quantidade e o valor de cada produto.</p>
+            <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Mude a quantidade ou o preço de cada um: o valor se refaz sozinho.</p>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ color: "var(--muted)", borderBottom: "1px solid var(--border)" }}>
                   <th style={{ textAlign: "left", paddingBottom: 6 }}>Produto</th>
-                  <th style={{ textAlign: "center", paddingBottom: 6, width: 60 }}>Qtd</th>
-                  <th style={{ textAlign: "right", paddingBottom: 6, width: 90 }}>Total (R$)</th>
+                  <th style={{ textAlign: "center", paddingBottom: 6, width: 52 }}>Qtd</th>
+                  <th style={{ textAlign: "right", paddingBottom: 6, width: 74 }}>Preço</th>
+                  <th style={{ textAlign: "right", paddingBottom: 6, width: 86 }}>Valor</th>
                 </tr>
               </thead>
               <tbody>
                 {produtosEdit.map((p, i) => (
                   <tr key={p.nome} style={{ borderBottom: "1px solid var(--border)" }}>
-                    <td style={{ padding: "7px 0", paddingRight: 8 }}>{p.nome}</td>
+                    <td style={{ padding: "7px 8px 7px 0" }}>{p.nome}</td>
                     <td style={{ padding: "7px 0", textAlign: "center" }}>
-                      <input type="text" inputMode="numeric" value={p.qtdEdit}
-                        onChange={(e) => setProdutosEdit((prev) => prev.map((x, j) => j === i ? { ...x, qtdEdit: e.target.value } : x))}
-                        style={{ width: 54, textAlign: "center", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 6px", fontSize: 13 }} />
+                      <input type="text" inputMode="numeric" aria-label={`Quantidade de ${p.nome}`} value={p.qtdEdit}
+                        onChange={(e) => mudarProduto(i, "qtdEdit", e.target.value)}
+                        style={{ width: 48, textAlign: "center", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 4px", fontSize: 13 }} />
                     </td>
                     <td style={{ padding: "7px 0", textAlign: "right" }}>
-                      <input type="text" inputMode="decimal" value={p.totalEdit}
-                        onChange={(e) => setProdutosEdit((prev) => prev.map((x, j) => j === i ? { ...x, totalEdit: e.target.value } : x))}
-                        style={{ width: 84, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 6px", fontSize: 13 }} />
+                      <input type="text" inputMode="decimal" aria-label={`Preço de ${p.nome}`} value={p.unitEdit}
+                        onChange={(e) => mudarProduto(i, "unitEdit", e.target.value)}
+                        style={{ width: 68, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 6px", fontSize: 13 }} />
+                    </td>
+                    <td style={{ padding: "7px 0", textAlign: "right" }}>
+                      <input type="text" inputMode="decimal" aria-label={`Valor de ${p.nome}`} value={p.totalEdit}
+                        onChange={(e) => mudarProduto(i, "totalEdit", e.target.value)}
+                        style={{ width: 80, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 6px", fontSize: 13 }} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", fontWeight: 700, fontSize: 16, borderTop: "2px solid var(--border)" }}>
+              <span>Total vendido</span>
+              <span style={{ color: "var(--green)" }}>R$ {fmt(totalProdutos)}</span>
+            </div>
+            <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{itensTotal} itens vendidos</p>
           </div>
         )}
+        <div className="relatorio-secao">
+          <h2>Formas de pagamento</h2>
+          <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
+            A diferença desce sozinha em <strong>{formaAjuste || "—"}</strong>. Toque em outra forma para a diferença cair nela.
+          </p>
+          <ul className="cx-formas">
+            {formasEdit.map((f, i) => {
+              const ajuste = f.nome === formaAjuste;
+              return (
+                <li key={f.nome} className="cx-forma">
+                  <div className="cx-forma-topo">
+                    <button type="button" onClick={() => setFormaAjuste(f.nome)}
+                      style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: ajuste ? "var(--green)" : "var(--text)", cursor: "pointer" }}>
+                      {ajuste ? "● " : "○ "}{f.nome}
+                    </button>
+                    {ajuste ? (
+                      <strong style={{ color: valorAjuste < 0 ? "var(--red)" : "var(--green)", fontSize: 14 }}>R$ {fmt(valorAjuste)}</strong>
+                    ) : (
+                      <input type="text" inputMode="decimal" aria-label={`Valor em ${f.nome}`} value={f.vendidoEdit}
+                        onChange={(e) => setFormasEdit((prev) => prev.map((x, j) => j === i ? { ...x, vendidoEdit: e.target.value } : x))}
+                        style={{ width: 110, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 8px", fontSize: 14 }} />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {valorAjuste < 0 && (
+            <p style={{ color: "var(--red)", fontSize: 13 }}>
+              As outras formas já passam do total. Baixe alguma delas ou escolha outra forma para receber a diferença.
+            </p>
+          )}
+        </div>
         {erro && <p style={{ color: "var(--red)", padding: "0 0 12px", fontSize: 14 }}>{erro}</p>}
         <div className="ins-modal-botoes no-print">
           <button type="button" className="ins-btn" onClick={() => setEditando(false)}>Cancelar</button>
