@@ -636,3 +636,30 @@ body.dark { --rolagem: rgba(34, 197, 94, 0.4); --rolagem-forte: #22c55e; }
 @-moz-document url-prefix() {
   * { scrollbar-width: thin; scrollbar-color: var(--rolagem) transparent; }
 }
+
+/* ── IMPRESSÃO E "SALVAR EM PDF" ──
+   No papel o fundo é sempre branco: o navegador não imprime o fundo escuro do tema. Com o tema
+   escuro ligado o texto continuava branco, e a folha saía em branco. Aqui o papel usa sempre as
+   cores do tema claro, e o que é de tela (menu de baixo, avisos, modais) fica de fora. */
+@media print {
+  body,
+  body.dark {
+    --bg: #ffffff;
+    --card: #ffffff;
+    --card-2: #ffffff;
+    --card-3: #f3f4f6;
+    --text: #111827;
+    --muted: #374151;
+    --border: #d1d5db;
+    --green: #15803d;
+    --green-bg: #ffffff;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .toast,
+  .modal-fundo,
+  .modal-overlay,
+  .bottom-nav-ref {
+    display: none !important;
+  }
+}
