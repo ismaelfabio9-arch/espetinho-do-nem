@@ -1727,13 +1727,15 @@ if (pedidosDaMesa.length === 0) {
       <div className="md-acoes">
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setContaParcial(true)}>
-          Conta parcial{pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}
+          Conta parcial (caixa){pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}
         </button>
       )}
 
+      {/* Único botão desta tela que vai para a impressora da cozinha — está escrito nele de propósito.
+          Todo o resto (conta parcial, encerrar mesa, comprovante) sai na do caixa. */}
       {configImpressora.habilitada && totalItensMesa > 0 && (
         <button className="btn-imprimir-comanda" onClick={imprimirComandaManual} data-atalho="F1">
-          Imprimir comanda
+          Imprimir comanda (cozinha)
         </button>
       )}
 
