@@ -916,8 +916,9 @@ if (pedidosDaMesa.length === 0) {
       return;
     }
 
-    // Imprime quantas vezes a equipe quiser (papel rasgou, segunda via para a cozinha…).
-    await imprimirComandaAgora(itensMesa, totalMesa);
+    // Botão do balcão: sai na impressora do caixa. A comanda da cozinha é a que sai ao salvar o
+    // pedido (automática, ou pelo "Imprimir na cozinha"), e só ela vai para lá.
+    await imprimirComandaAgora(itensMesa, totalMesa, "", "salao");
   }
 
   const [comComprovante, setComComprovante] = useState(true);
@@ -1733,11 +1734,11 @@ if (pedidosDaMesa.length === 0) {
         </button>
       )}
 
-      {/* Único botão desta tela que vai para a impressora da cozinha — está escrito nele de propósito.
-          Todo o resto (conta parcial, encerrar mesa, comprovante) sai na do caixa. */}
+      {/* Nenhum botão desta tela vai para a cozinha: a comanda da cozinha sai ao salvar o pedido.
+          Aqui é tudo impressora do caixa, e está escrito em cada botão. */}
       {configImpressora.habilitada && totalItensMesa > 0 && (
         <button className="btn-imprimir-comanda" onClick={imprimirComandaManual} data-atalho="F1">
-          Imprimir comanda (cozinha)
+          Imprimir comanda (caixa)
         </button>
       )}
 
