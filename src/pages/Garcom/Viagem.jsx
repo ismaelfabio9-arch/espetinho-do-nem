@@ -373,7 +373,7 @@ function Viagem({ modo = "balcao", topo = null }) {
     if (!p) return;
     const abriu = await imprimirViagem(p);
     if (!abriu) mostrarNotificacao("O celular bloqueou a janela de impressão. Libere as janelas (pop-ups) do site e tente de novo.");
-    else if (p.voltar) navigate("/pedidos");
+    else if (p.voltar) voltarParaOPedido();
   }
 
   function abrirDadosEntrega() {
@@ -480,6 +480,14 @@ function Viagem({ modo = "balcao", topo = null }) {
     }
   }
 
+  // Terminou de mexer num pedido já salvo: volta para a tela do balcão, com ele aberto.
+  const voltarParaOPedido = () =>
+    navigate(
+      editandoPedido
+        ? `/balcao?aba=${editandoPedido.dados?.tipo === "entrega" ? "entrega" : "balcao"}&pedido=${encodeURIComponent(editandoPedido.id)}`
+        : "/pedidos"
+    );
+
   const salvar = () => (editandoPedido ? salvarEdicao() : ehEntrega ? abrirDadosEntrega() : salvarPedidoViagem());
 
   /** Salva a alteração do pedido e manda para a cozinha só o que mudou (acréscimo ou cancelamento). */
@@ -533,7 +541,7 @@ function Viagem({ modo = "balcao", topo = null }) {
         const impresso = modoComanda === "sozinho" ? await imprimirViagem(p) : false;
         if (!impresso && modoComanda !== "nao") return setParaImprimir(p);
       }
-      navigate("/pedidos");
+      voltarParaOPedido();
     } catch (e) {
       console.error("Erro ao alterar pedido:", e);
       mostrarNotificacao("Não foi possível salvar a alteração. Confira a internet e tente de novo.");
@@ -758,7 +766,7 @@ function Viagem({ modo = "balcao", topo = null }) {
             <h2>{paraImprimir.voltar ? "Pedido alterado" : paraImprimir.titulo === "ENTREGA" ? "Entrega salva" : "Pedido viagem salvo"}</h2>
             <p>{`Imprimir ${paraImprimir.itens.reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) na cozinha?`}</p>
             <div className="modal-acoes">
-              <button type="button" className="modal-btn cancelar" onClick={() => { const v = paraImprimir?.voltar; setParaImprimir(null); if (v) navigate("/pedidos"); }}>
+              <button type="button" className="modal-btn cancelar" onClick={() => { const v = paraImprimir?.voltar; setParaImprimir(null); if (v) voltarParaOPedido(); }}>
                 Agora não
               </button>
               <button type="button" className="modal-btn confirmar" onClick={confirmarImpressaoCozinha} data-atalho="F1">
@@ -812,7 +820,7 @@ function Viagem({ modo = "balcao", topo = null }) {
           {editandoPedido ? "Salvar alteração" : ehEntrega ? "Continuar para a entrega" : "Salvar pedido viagem"}
         </button>
 
-        <button className="btn-cinza" onClick={editandoPedido ? () => navigate("/pedidos") : limparPedido}>
+        <button className="btn-cinza" onClick={editandoPedido ? voltarParaOPedido : limparPedido}>
           {editandoPedido ? "Cancelar edição" : "Limpar pedido"}
         </button>
       </div>

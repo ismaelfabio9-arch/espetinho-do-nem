@@ -691,10 +691,11 @@ function Dashboard() {
       )}
 
       {viagemLigado && (
-        <nav className="novo-rapido-ref" aria-label="Novo pedido">
+        <nav className="novo-rapido-ref" aria-label="Balcão e entregas">
           <Link to="/novo">🍽️<span>Mesa</span></Link>
-          <Link to="/novo?aba=balcao">🛍️<span>Balcão</span></Link>
-          <Link to="/novo?aba=entrega">🛵<span>Entrega</span></Link>
+          {/* Balcão e Entrega abrem a tela deles (os pedidos abertos e o "+ Novo pedido" juntos). */}
+          <Link to="/balcao?aba=balcao">🛍️<span>Balcão</span></Link>
+          <Link to="/balcao?aba=entrega">🛵<span>Entrega</span></Link>
         </nav>
       )}
 
