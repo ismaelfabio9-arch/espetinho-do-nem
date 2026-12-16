@@ -10,6 +10,7 @@ import {
   onSnapshot,
   doc,
   updateDoc,
+  deleteDoc,
   query,
   orderBy,
 } from "../../firestore";
@@ -24,6 +25,8 @@ import { mostrarFone, numeroWhats, propsWhatsEquipe, textoMotoboy, useAppWhats, 
 import useFinalizarPedido from "../../components/FinalizarPedido";
 import "../../components/QuerMais.css";
 import { useEntrega } from "../../utils/entrega";
+import { useSouDono } from "../../tenant";
+import { useComSenha } from "../../components/SenhaDona";
 
 // Painel: separa os pedidos em Mesas, Balcão (viagem) e Entregas. No computador, uma coluna para cada.
 const GRUPOS = [
@@ -89,6 +92,9 @@ function agruparMesas(lista) {
 function Pedidos() {
   const configImpressora = useConfigImpressora();
   const nomeLoja = useNomeLoja();
+  const souDono = useSouDono();
+  const [pedirSenha, janelaSenha] = useComSenha();
+  const [confirmarExcluir, setConfirmarExcluir] = useState(null);
   const motoboy = useMotoboy();
   const appWhats = useAppWhats();
   const temIfood = useEntrega().ifood === true;
@@ -285,6 +291,13 @@ function Pedidos() {
     });
     await imprimir(html, configImpressora.larguraPapel, { destino: "cozinha" }).catch(() => {});
     registrar({ area: "pedidos", acao: "Mandou a alteração para a cozinha", texto: `${tituloPedido(pedido)}: ${[...entrou.map((i) => `+ ${textoDoItem(i)}`), ...saiu.map((i) => `− ${textoDoItem(i)}`)].join(", ")}` });
+  }
+
+  async function excluirPedido(pedido) {
+    const ids = pedido.ids?.length ? pedido.ids : [pedido.id];
+    for (const id of ids) await deleteDoc(doc(db, ...L(), "pedidos", id)).catch(() => {});
+    registrar({ area: "pedidos", acao: "Excluiu pedido", texto: tituloPedido(pedido), valor: -Number(pedido.total || 0), motivo: "Excluído pelo dono antes do fechamento" });
+    setConfirmarExcluir(null);
   }
 
   async function reimprimir(pedido, conta = false) {
@@ -531,6 +544,16 @@ function Pedidos() {
           )}
         </span>
         {passo > 0 && !soTirou && <button type="button" onClick={() => alterarStatus(pedido.id, PASSOS[passo - 1] === "aberto" ? "aberto" : PASSOS[passo - 1], pedido.ids)}>Voltar um passo</button>}
+        {souDono && pedido.tipo !== "mesa" && (
+          confirmarExcluir === pedido.id ? (
+            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+              <button type="button" style={{ color: "var(--red, #dc2626)", fontWeight: 700 }} onClick={() => excluirPedido(pedido)}>Excluir</button>
+              <button type="button" onClick={() => setConfirmarExcluir(null)}>Não</button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => pedirSenha(() => setConfirmarExcluir(pedido.id))}>🗑 Excluir pedido</button>
+          )
+        )}
       </div>
     </div>
     );
@@ -565,6 +588,7 @@ function Pedidos() {
     <div className="container pedidos-pagina">
       {finalizarPedido.modal}
       {modalCancelarIfood}
+      {janelaSenha}
       <Link to="/" className="voltar">
         ← Voltar
       </Link>
