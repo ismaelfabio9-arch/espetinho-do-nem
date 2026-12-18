@@ -62,6 +62,7 @@ function Dashboard() {
   const [toastsPagamento, setToastsPagamento] = useState([]);
   const [toastsEstoque, setToastsEstoque] = useState([]);
   const [pagamentoAberto, setPagamentoAberto] = useState(null);
+  const [pedidosViagem, setPedidosViagem] = useState({ count: 0, total: 0 });
 
   // ── Organizar mesas (mesma ordem/posicao usada na tela Mesas) ──
   const [modoOrganizar, setModoOrganizar] = useState(false);
@@ -125,6 +126,14 @@ function Dashboard() {
         });
       }
       setMesas(listaMesas);
+
+      const abertosViagem = ultimosPedidos.filter(
+        (p) => (p.tipo === "viagem" || p.tipo === "entrega") && p.status === "aberto" && !p.acumulado
+      );
+      setPedidosViagem({
+        count: abertosViagem.length,
+        total: abertosViagem.reduce((s, p) => s + Number(p.total || 0), 0),
+      });
     };
 
     const cancelarMesas = onSnapshot(mesasRef, (snapshot) => {
@@ -793,6 +802,22 @@ function Dashboard() {
             </Link>
           );
         })}
+
+        {viagemLigado && (
+          <Link to="/novo?aba=balcao" className="table-link-ref">
+            <article className={`table-card-ref ${pedidosViagem.count > 0 ? "aberta" : "livre"}`}>
+              <span className={`table-dot-ref ${pedidosViagem.count > 0 ? "aberta" : "livre"}`}></span>
+              <div className="mesa-nome-linha">
+                <h3>Viagem</h3>
+              </div>
+              <div className={`table-icon-ref ${pedidosViagem.count > 0 ? "aberta" : "livre"}`}>
+                <ShoppingBag size={29} strokeWidth={1.9} />
+              </div>
+              <strong>{semValores ? (pedidosViagem.count > 0 ? "Aberta" : "Livre") : valor(pedidosViagem.total)}</strong>
+              <small>{pedidosViagem.count > 0 ? `${pedidosViagem.count} pedido(s)` : "Sem pedidos"}</small>
+            </article>
+          </Link>
+        )}
       </section>
 
       <nav className="bottom-nav-ref">
