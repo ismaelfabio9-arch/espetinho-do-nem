@@ -44,7 +44,7 @@ function Abas({ aba, onTroca, abas = ABAS }) {
   );
 }
 
-function EscolherMesa() {
+function EscolherMesa({ viagemLigado }) {
   const [mesas, setMesas] = useState([]);
   const [abertas, setAbertas] = useState({});
 
@@ -95,6 +95,12 @@ function EscolherMesa() {
             </Link>
           );
         })}
+        {viagemLigado && (
+          <Link to="?aba=balcao" className="novo-mesa">
+            <strong>🛍️ Viagem</strong>
+            <span>Novo pedido</span>
+          </Link>
+        )}
       </div>
     </>
   );
@@ -114,7 +120,7 @@ export default function NovoPedido() {
   return (
     <div className="mesa-page">
       {topo}
-      <EscolherMesa />
+      <EscolherMesa viagemLigado={viagemLigado} />
     </div>
   );
 }

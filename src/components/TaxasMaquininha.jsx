@@ -77,7 +77,7 @@ export default function TaxasMaquininha() {
             </p>
             <div className="taxas-linha">
               <div className="taxas-pix-fixa">
-                Pix no QR Code: <b>0,85%</b> (taxa fixa da paggpix)
+                Pix no QR Code: <b>0,85%</b>
               </div>
               <label className="taxas-passar">
                 <input type="checkbox" checked={form.passarPix} onChange={(e) => setForm({ ...form, passarPix: e.target.checked })} />
@@ -85,7 +85,7 @@ export default function TaxasMaquininha() {
               </label>
             </div>
             <p className="taxas-ajuda">
-              Vale só para o <b>Pix pelo QR Code</b> (paggpix). A taxa é fixa em 0,85%. Marcado: quando o cliente paga a conta lendo o QR Code, o valor sobe o necessário para você receber a conta inteira — a taxa fica por conta de quem paga. Desmarcado: a loja paga a taxa do Pix.
+              Vale só para o <b>Pix pelo QR Code</b> (paggpix). Marcado: o cliente paga a taxa de 0,85% — a loja recebe o valor cheio da conta. Desmarcado: a loja paga a taxa.
             </p>
 
             <div className="taxas-divisor">Crédito parcelado</div>

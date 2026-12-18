@@ -1,6 +1,7 @@
 import { L, MULTI } from "../../loja";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useRecurso } from "../../recursos";
 import {
   collection,
   onSnapshot,
@@ -55,6 +56,8 @@ function Mesas() {
   const [sobreNumero, setSobreNumero] = useState(null);
   const [posicaoArraste, setPosicaoArraste] = useState({ x: 0, y: 0 });
   const [adicionandoMesa, setAdicionandoMesa] = useState(false);
+  const [pedidosViagem, setPedidosViagem] = useState({ count: 0, total: 0 });
+  const viagemLigado = useRecurso("viagem");
 
   const gridRef = useRef(null);
   const origemRef = useRef({ x: 0, y: 0, width: 0, height: 0 });
@@ -122,6 +125,14 @@ function Mesas() {
       }
 
       setPedidosPorMesa(resultado);
+
+      const abertosViagem = pedidos.filter(
+        (p) => (p.tipo === "viagem" || p.tipo === "entrega") && p.status === "aberto" && !p.acumulado
+      );
+      setPedidosViagem({
+        count: abertosViagem.length,
+        total: abertosViagem.reduce((s, p) => s + Number(p.total || 0), 0),
+      });
     });
 
     return () => {
@@ -442,6 +453,20 @@ function Mesas() {
             </Link>
           );
         })}
+
+        {viagemLigado && (
+          <Link to="/novo?aba=balcao" style={{ textDecoration: "none" }}>
+            <div className={`mesa-card ${pedidosViagem.count > 0 ? "aberta" : "livre"}`}>
+              <div className={`status-bolinha ${pedidosViagem.count > 0 ? "aberta" : "livre"}`}></div>
+              <div className="mesa-nome-linha">
+                <h3>Viagem</h3>
+              </div>
+              <div className="mesa-icone">🛍️</div>
+              <p>R$ {formatarMoeda(pedidosViagem.total)}</p>
+              <small>{pedidosViagem.count > 0 ? `${pedidosViagem.count} pedido(s)` : "Sem pedidos"}</small>
+            </div>
+          </Link>
+        )}
       </div>
 
       <div className="menu-inferior">
