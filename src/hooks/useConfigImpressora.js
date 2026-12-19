@@ -9,10 +9,12 @@ export const CONFIG_IMPRESSORA_PADRAO = {
   // Já respondeu "Imprimir na cozinha?" uma vez (lojas antigas; hoje quem manda é modoComanda).
   impressaoRespondida: false,
   // O que fazer com a comanda da cozinha ao salvar um pedido:
-  //   "perguntar" — mostra "Imprimir na cozinha?" e espera a confirmação (padrão de sempre);
+  //   "perguntar" — mostra "Imprimir na cozinha?" e espera a confirmação;
   //   "sozinho"   — imprime na hora, sem perguntar;
   //   "nao"       — não imprime e não pergunta (quem quiser usa o botão da tela).
-  modoComanda: "perguntar",
+  // Este campo NÃO entra aqui com um padrão: o objeto é espalhado por cima do que está gravado na
+  // loja, então um padrão tapa o campo em branco e mata a regra das lojas antigas lá embaixo — foi
+  // o que fez toda loja que imprimia sozinha voltar a perguntar. Quem resolve o valor é modoDaComanda().
   autoImprimirComprovante: false,
   larguraPapel: "58mm",
   // Nas lojas do site da IFTech o nome vem da contratação (gravado em configuracoes/impressora).
@@ -25,13 +27,18 @@ export const CONFIG_IMPRESSORA_PADRAO = {
 };
 
 /**
- * O modo da comanda da loja. Lojas que nunca mexeram nisto não têm o campo gravado: aí vale o que
- * a chave antiga dizia — ligada, imprimia sozinho; desligada, perguntava. Ninguém fica no escuro.
+ * O modo da comanda da loja. Lojas que nunca mexeram nisto não têm o campo gravado: aí vale
+ * exatamente o que elas já faziam pelas chaves antigas —
+ *   chave ligada ................................. imprimia sozinho;
+ *   chave desligada e nunca respondeu o aviso ..... perguntava;
+ *   chave desligada e já respondeu o aviso ........ não imprimia nem perguntava.
+ * Ninguém muda de comportamento sem alguém escolher na tela.
  */
 export function modoDaComanda(config) {
   const m = config?.modoComanda;
   if (m === "sozinho" || m === "perguntar" || m === "nao") return m;
-  return config?.autoImprimirPedido === true ? "sozinho" : "perguntar";
+  if (config?.autoImprimirPedido === true) return "sozinho";
+  return config?.impressaoRespondida === true ? "nao" : "perguntar";
 }
 
 export function useConfigImpressora() {

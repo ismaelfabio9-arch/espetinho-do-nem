@@ -205,6 +205,8 @@ function ConfiguracaoImpressora() {
         doc(db, ...L(), "configuracoes", "impressora"),
         {
           ...config,
+          // Loja antiga ainda não tem o campo: grava o que ela já fazia, e nunca undefined.
+          modoComanda: modoDaComanda(config),
           atualizadoEm: new Date().toISOString(),
         },
         { merge: true }
