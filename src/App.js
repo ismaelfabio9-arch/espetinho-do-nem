@@ -69,6 +69,7 @@ function App() {
       <Routes>
         {MULTI && <Route path="/c/:loja/mesa-cliente/:mesa" element={<MesaDaLoja />} />}
         {MULTI && <Route path="/c/:loja/cardapio" element={<CardapioDaLoja />} />}
+        {MULTI && <Route path="/c/:loja/totem" element={<TotemDaLoja />} />}
         {MULTI && <Route path="/c/:loja/pedido/:pedidoId" element={<PedidoDaLoja />} />}
         {MULTI && <Route path="/entrar" element={<EntrarPorLink />} />}
         {!MULTI && <Route path="/mesa-cliente/:mesa" element={<ErroTela><CardapioMesa /></ErroTela>} />}
@@ -111,6 +112,18 @@ function CardapioDaLoja() {
     <ErroTela>
       <LojaDoEndereco id={loja}>
         <CardapioOnline />
+      </LojaDoEndereco>
+    </ErroTela>
+  );
+}
+
+/** Autoatendimento: tablet/totem da própria loja, o cliente monta o pedido e paga no Pix (sem login). */
+function TotemDaLoja() {
+  const { loja } = useParams();
+  return (
+    <ErroTela>
+      <LojaDoEndereco id={loja}>
+        <CardapioOnline totem />
       </LojaDoEndereco>
     </ErroTela>
   );

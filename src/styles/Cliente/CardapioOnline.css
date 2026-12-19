@@ -75,3 +75,13 @@ html body .online .online-dados .erro, html body .online .online-rotulo.erro { c
 body.dark .online-pix-taxa {
   color: #9aa4b2;
 }
+
+/* Autoatendimento (totem da loja): o nome com que o pedido vai ser chamado no balcão. */
+.online-totem-nome {
+  margin: 14px 0 4px;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+.online-totem-nome strong {
+  font-size: 1.3rem;
+}

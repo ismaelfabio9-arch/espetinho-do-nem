@@ -53,6 +53,8 @@ export const RECURSOS = {
   "encerrar-7h": false,
   // Nota fiscal (NF-e e NFC-e) pelo Notaas da própria loja (pedido de cliente B2B).
   "nota-fiscal": false,
+  // Autoatendimento: tela no tablet/totem da loja, o próprio cliente monta o pedido e paga no Pix.
+  autoatendimento: false,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,
@@ -67,7 +69,7 @@ export const NIVEL_FUNCAO_PADRAO = {
   "montar-prato": "basico", "imprimir-cozinha": "basico", "mais-vendidos": "basico", registro: "basico",
   viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo", "whatsapp-auto": "completo",
   "qr-pedido": "premium", "chamar-garcom": "premium", "pedir-conta": "premium", "pedido-online": "premium", custos: "premium",
-  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "balcao-acumulado": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", "nota-fiscal": "quem-pediu", beta: "quem-pediu",
+  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "balcao-acumulado": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", "nota-fiscal": "quem-pediu", autoatendimento: "quem-pediu", beta: "quem-pediu",
 };
 const RANK = { basico: 0, completo: 1, premium: 2, "quem-pediu": 9 };
 let cfgPlanos = null;

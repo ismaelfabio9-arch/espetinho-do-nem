@@ -34,7 +34,12 @@ function lerGuardado() {
   }
 }
 
-export default function CardapioOnline() {
+/**
+ * Cardápio do cliente. Com `totem`, é a tela de autoatendimento no aparelho da própria loja: sempre
+ * retirada no balcão, pagamento só no Pix da tela, nada do cliente anterior guardado no aparelho, e
+ * a tela volta sozinha ao cardápio quando o pagamento é confirmado ou quando o cliente vai embora.
+ */
+export default function CardapioOnline({ totem = false }) {
   useTemaClaro();
   const nomeLoja = useNomeLoja();
   // Título da aba do cardápio: nome da loja + "Cardápio" (sem "Sistema de Mesas" e sem o código).
@@ -48,6 +53,8 @@ export default function CardapioOnline() {
   const [sacolaAberta, setSacolaAberta] = useState(false);
   const entrega = useEntrega();
   const ligadoNoPlano = useRecurso("pedido-online");
+  // Autoatendimento é função à parte: a IFTech liga na Central da Loja de quem pediu.
+  const totemLigado = useRecurso("autoatendimento");
   const montarLigado = useRecurso("montar-prato");
   // Fotos dos produtos (planos Completo e Premium).
   const fotos = useFotos(useRecurso("fotos"));
@@ -67,8 +74,9 @@ export default function CardapioOnline() {
   // "Vai querer mais alguma coisa?": oferecido uma vez em cada pedido, antes dos dados.
   const [querMais, setQuerMais] = useState(null); // sugestões guardadas ao abrir (o que o cliente toca não some)
   const [ofereceu, setOfereceu] = useState(false);
-  const g = lerGuardado();
-  const [form, setForm] = useState({ modo: "entrega", cliente: g.cliente || "", telefone: g.telefone || "", endereco: g.endereco || "", referencia: g.referencia || "", cep: g.cep || "", rua: g.rua || "", numero: g.numero || "", complemento: g.complemento || "", bairro: g.bairro || "", cidade: g.cidade || "", uf: g.uf || "", pagamento: "", troco: "", obs: "" });
+  // Aparelho da loja é compartilhado: no totem não se lê nem se guarda nada do cliente anterior.
+  const g = totem ? {} : lerGuardado();
+  const [form, setForm] = useState({ modo: totem ? "retirada" : "entrega", cliente: g.cliente || "", telefone: g.telefone || "", endereco: g.endereco || "", referencia: g.referencia || "", cep: g.cep || "", rua: g.rua || "", numero: g.numero || "", complemento: g.complemento || "", bairro: g.bairro || "", cidade: g.cidade || "", uf: g.uf || "", pagamento: "", troco: "", obs: "" });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState({ texto: "", campo: "" });
   const [feito, setFeito] = useState(null);
@@ -155,7 +163,7 @@ export default function CardapioOnline() {
   const subtotal = linhas.reduce((s, l) => s + l.preco * l.quantidade, 0);
   const qtdItens = linhas.reduce((s, l) => s + l.quantidade, 0);
   const temRetirada = entrega.retirada;
-  const modo = temRetirada ? form.modo : "entrega";
+  const modo = totem ? "retirada" : temRetirada ? form.modo : "entrega";
   const ehKm = entrega.modoTaxa === "km";
   const ehIfood = entrega.ifood === true; // entregador do iFood: endereço em partes + GPS
   const distancia = ehKm && entrega.loja && local ? distanciaKm(entrega.loja, local) : null;
@@ -181,7 +189,7 @@ export default function CardapioOnline() {
   const bloqueiaEnvio = precisaLocal || foraDeArea || cotando;
   // Loja que só aceita pedido pago antes: o cliente paga o Pix na hora, como na entrega pelo iFood.
   const soPago = entrega.pagoAntes === true;
-  const pagamentos = peloIfood || soPago ? ["Pix"] : modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS;
+  const pagamentos = totem || peloIfood || soPago ? ["Pix"] : modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS;
 
   useEffect(() => {
     if (!chaveCot) return;
@@ -197,8 +205,8 @@ export default function CardapioOnline() {
 
   // Entrega pelo iFood e loja de pedido pago antes são só com Pix: já deixa o Pix escolhido.
   useEffect(() => {
-    if ((peloIfood || soPago) && form.pagamento !== "Pix") setForm((f) => ({ ...f, pagamento: "Pix", troco: "" }));
-  }, [peloIfood, soPago, form.pagamento]);
+    if ((totem || peloIfood || soPago) && form.pagamento !== "Pix") setForm((f) => ({ ...f, pagamento: "Pix", troco: "" }));
+  }, [totem, peloIfood, soPago, form.pagamento]);
   const porProduto = useMemo(() => {
     const m = {};
     linhas.forEach((l) => (m[l.produtoId] = (m[l.produtoId] || 0) + l.quantidade));
@@ -285,13 +293,16 @@ export default function CardapioOnline() {
         },
         false
       );
-      try {
-        localStorage.setItem(GUARDADO, JSON.stringify({ cliente: form.cliente, telefone: form.telefone, endereco: form.endereco, referencia: form.referencia, cep: form.cep, rua: form.rua, numero: form.numero, complemento: form.complemento, bairro: form.bairro, cidade: form.cidade, uf: form.uf }));
-      } catch {
-        /* sem armazenamento */
+      // No totem o aparelho é da loja: nem os dados nem o pedido do cliente ficam guardados nele.
+      if (!totem) {
+        try {
+          localStorage.setItem(GUARDADO, JSON.stringify({ cliente: form.cliente, telefone: form.telefone, endereco: form.endereco, referencia: form.referencia, cep: form.cep, rua: form.rua, numero: form.numero, complemento: form.complemento, bairro: form.bairro, cidade: form.cidade, uf: form.uf }));
+        } catch {
+          /* sem armazenamento */
+        }
+        guardarMeuPedido(r.pedidoId);
       }
       setPagoPix(false);
-      guardarMeuPedido(r.pedidoId);
       setFeito({ ...r, modo, pagamento: form.pagamento });
       setCarrinho({});
       setEtapa("feito");
@@ -322,6 +333,76 @@ export default function CardapioOnline() {
     };
   }, [feito, pagoPix]);
 
+  // Totem: a tela do aparelho da loja não pode apagar sozinha no meio do atendimento.
+  useEffect(() => {
+    if (!totem || !navigator.wakeLock) return undefined;
+    let trava = null;
+    let vivo = true;
+    const pegar = () =>
+      navigator.wakeLock
+        .request("screen")
+        .then((t) => {
+          if (vivo) trava = t;
+          else t.release().catch(() => {});
+        })
+        .catch(() => {});
+    pegar();
+    const voltou = () => document.visibilityState === "visible" && pegar();
+    document.addEventListener("visibilitychange", voltou);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", voltou);
+      if (trava) trava.release().catch(() => {});
+    };
+  }, [totem]);
+
+  // Totem: deixa a tela pronta para o próximo cliente (sem nome, sem telefone, sem sacola).
+  function zerarTotem() {
+    setCarrinho({});
+    setFeito(null);
+    setPagoPix(false);
+    setEtapa("cardapio");
+    setSacolaAberta(false);
+    setOfereceu(false);
+    setQuerMais(null);
+    setErro({ texto: "", campo: "" });
+    setForm((f) => ({ ...f, cliente: "", telefone: "", obs: "", troco: "" }));
+  }
+
+  // Totem: pagamento confirmado — mostra o comprovante e volta sozinho ao cardápio.
+  const [voltaEm, setVoltaEm] = useState(0);
+  useEffect(() => {
+    if (!totem || !pagoPix) return undefined;
+    setVoltaEm(20);
+    const conta = setInterval(() => setVoltaEm((n) => (n <= 1 ? 0 : n - 1)), 1000);
+    const volta = setTimeout(zerarTotem, 20000);
+    return () => {
+      clearInterval(conta);
+      clearTimeout(volta);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [totem, pagoPix]);
+
+  // Totem: o cliente foi embora no meio do pedido? A tela zera sozinha e não deixa a sacola dele
+  // para o próximo. Esperando o Pix a espera é maior, para ninguém perder o QR Code pagando.
+  useEffect(() => {
+    if (!totem || pagoPix) return undefined;
+    const temCoisa = Object.keys(carrinho).length > 0 || etapa !== "cardapio" || !!form.cliente;
+    if (!temCoisa) return undefined;
+    const ms = etapa === "feito" ? 600000 : 180000;
+    let id = setTimeout(zerarTotem, ms);
+    const mexeu = () => {
+      clearTimeout(id);
+      id = setTimeout(zerarTotem, ms);
+    };
+    for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, mexeu);
+    return () => {
+      clearTimeout(id);
+      for (const ev of ["pointerdown", "keydown"]) document.removeEventListener(ev, mexeu);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [totem, pagoPix, etapa, carrinho, form.cliente]);
+
   async function copiarPix() {
     try {
       await navigator.clipboard.writeText(feito.pix.payload);
@@ -342,7 +423,8 @@ export default function CardapioOnline() {
   if (!entrega.carregado) return <div className="online cl-pagina"><p className="online-vazio"><span className="if-carrega" aria-hidden="true"><i /></span>Carregando o cardápio…</p></div>;
   const agora = new Date(minuto * 60000);
   const noHorario = lojaNoHorario(entrega, agora);
-  const aberta = ligadoNoPlano && entrega.ligado && noHorario;
+  // No totem vale o cardápio online mais a função de autoatendimento ligada para esta loja.
+  const aberta = ligadoNoPlano && entrega.ligado && noHorario && (!totem || totemLigado);
   const fechadoPorHorario = ligadoNoPlano && entrega.ligado && !noHorario;
   const abreEm = fechadoPorHorario ? proximaAbertura(entrega, agora) : "";
 
@@ -399,7 +481,7 @@ export default function CardapioOnline() {
             <span className="if-carrega" aria-hidden="true"><i /></span>
             Esperando o pagamento… assim que cair, a loja recebe o pedido na hora. Pode deixar esta tela aberta.
           </p>
-          {whatsLoja && (
+          {whatsLoja && !totem && (
             <a className="whats-btn online-whats-pedido" href={linkWhats(whatsLoja, `Olá! Fiz o pedido #${feito.numero} pelo cardápio online (${form.cliente}) e vou pagar no Pix. `)} target="_blank" rel="noopener noreferrer">
               Falar com a loja
             </a>
@@ -428,18 +510,19 @@ export default function CardapioOnline() {
             {feito.pix ? "Pago no Pix." : `Pagamento na ${feito.modo === "entrega" ? "entrega" : "retirada"}: ${feito.pagamento}`}
             {feito.troco ? ` · troco para R$ ${moeda(feito.troco)}` : ""}
           </p>
-          {pedidoUrl(feito.pedidoId) && (
+          {pedidoUrl(feito.pedidoId) && !totem && (
             <a className="online-btn online-acompanhar" href={pedidoUrl(feito.pedidoId)}>
               Acompanhar o pedido
             </a>
           )}
-          {whatsLoja && (
+          {whatsLoja && !totem && (
             <a className="whats-btn online-whats-pedido" href={linkWhats(whatsLoja, `Olá! Fiz o pedido #${feito.numero} pelo cardápio online (${form.cliente}). `)} target="_blank" rel="noopener noreferrer">
               Falar com a loja sobre o pedido #{feito.numero}
             </a>
           )}
-          <button type="button" className="online-btn" onClick={() => { setFeito(null); setPagoPix(false); setOfereceu(false); setEtapa("cardapio"); }}>
-            Fazer outro pedido
+          {totem && <p className="online-totem-nome">Retire no balcão no nome de <strong>{feito.cliente || form.cliente}</strong>.</p>}
+          <button type="button" className="online-btn" onClick={totem ? zerarTotem : () => { setFeito(null); setPagoPix(false); setOfereceu(false); setEtapa("cardapio"); }}>
+            Fazer outro pedido{totem && voltaEm > 0 ? ` (${voltaEm}s)` : ""}
           </button>
         </section>
       ) : etapa === "dados" ? (
@@ -467,7 +550,7 @@ export default function CardapioOnline() {
             ))}
           </ul>
 
-          {temRetirada && (
+          {temRetirada && !totem && (
             <div className="online-opcoes" role="radiogroup" aria-label="Entrega ou retirada">
               {[["entrega", ehIfood ? "Entrega (calcular pelo endereço)" : ehKm ? "Entrega (calcular pela distância)" : `Entrega (R$ ${moeda(entrega.taxa)})`], ["retirada", "Retirar no balcão"]].map(([v, t]) => (
                 <button type="button" key={v} className={modo === v ? "ativo" : ""} aria-pressed={modo === v} onClick={() => setForm({ ...form, modo: v, pagamento: v === "entrega" && form.pagamento === "Cartão" ? "" : form.pagamento })}>
@@ -560,7 +643,7 @@ export default function CardapioOnline() {
               )}
             </>
           )}
-          <p className={`online-rotulo ${erro.campo === "pagamento" ? "erro" : ""}`}>{peloIfood ? "Pagamento (Pix aqui no cardápio)" : `Pagamento na ${modo === "entrega" ? "entrega" : "retirada"}`}</p>
+          <p className={`online-rotulo ${erro.campo === "pagamento" ? "erro" : ""}`}>{totem ? "Pagamento no Pix, aqui na tela" : peloIfood ? "Pagamento (Pix aqui no cardápio)" : `Pagamento na ${modo === "entrega" ? "entrega" : "retirada"}`}</p>
           <div className="online-opcoes">
             {/* Cartão só na retirada (com a maquininha de verdade do balcão): na entrega não tem como passar o cartão. */}
             {pagamentos.map((p) => (
