@@ -1,0 +1,41 @@
+name: Conferência do Sistema de Mesas
+
+# Roda as travas e monta o app a cada envio. Serve para uma mudança feita para uma loja não
+# passar quebrando o comportamento das outras: o sistema é um só para todas, então o que vale
+# para todo mundo tem que continuar valendo.
+#
+# Não publica nada. Só confere.
+on:
+  push:
+    branches: [iftech-multiloja, main]
+  pull_request:
+  workflow_dispatch: {}
+
+concurrency:
+  group: conferencia-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar as dependências
+        run: npm ci
+
+      - name: Travas de comportamento por loja
+        run: npm test -- --watchAll=false
+        env:
+          CI: "true"
+
+      - name: Montar o app (aviso vira erro)
+        run: npm run build
+        env:
+          CI: "true"
+          REACT_APP_MULTI: "1"
