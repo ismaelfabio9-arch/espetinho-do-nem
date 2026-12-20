@@ -45,6 +45,7 @@ export async function ponteStatus() {
           const separadas = typeof d.separadas === "boolean" ? d.separadas : Boolean(d.cozinha && d.balcao);
           status = { cozinha: Boolean(d.cozinha), balcao: Boolean(d.balcao), separadas };
           anotarSeparadas(separadas);
+          anotarPresente();
         }
       }
     } catch {
@@ -59,6 +60,33 @@ export async function ponteStatus() {
 
 function chaveSeparadas() {
   return "ponte_duas_impressoras_" + (getLoja() || "loja");
+}
+
+function chavePresente() {
+  return "ponte_ja_vista_" + (getLoja() || "loja");
+}
+
+/**
+ * Este computador já viu a ponte respondendo alguma vez (não precisa das duas impressoras, só uma
+ * já conta). Enquanto isso nunca aconteceu aqui, cada impressão pulava direto para perguntar a esta
+ * porta e esperar a resposta (ou o tempo esgotar) antes de imprimir — uma pergunta nova em toda
+ * impressão, em toda loja, mesmo que nunca tenha instalado a ponte. Lojas que nunca a viram aqui
+ * perguntam de novo só uma vez por sessão (reabrir a aba), para notar se alguém instala depois.
+ */
+export function ponteJaVistaAqui() {
+  try {
+    return localStorage.getItem(chavePresente()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function anotarPresente() {
+  try {
+    localStorage.setItem(chavePresente(), "1");
+  } catch {
+    // sem localStorage: vale só nesta abertura
+  }
 }
 
 /**
