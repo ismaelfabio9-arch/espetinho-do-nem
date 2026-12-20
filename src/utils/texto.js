@@ -12,3 +12,12 @@ export function slugify(texto) {
 export function formatarMoeda(valor) {
   return Number(valor || 0).toFixed(2).replace(".", ",");
 }
+
+// Normaliza texto para busca: minúsculas e sem acentos ("Picanha" == "picanha", "Açaí" == "acai").
+export function normalizarBusca(texto) {
+  return String(texto || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}

@@ -16,6 +16,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { ordenarGruposPorCategoria, trocarOrdemCategorias } from "../../utils/categorias";
+import { normalizarBusca } from "../../utils/texto";
 import { ordenarItensCategoria, moverItemCategoria } from "../../utils/produtosOrdem";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
 import {
@@ -35,6 +36,7 @@ function MesaDetalhe() {
 
   const [produtos, setProdutos] = useState([]);
   const [categoriaAberta, setCategoriaAberta] = useState("");
+  const [buscaProduto, setBuscaProduto] = useState("");
   const [categoriaOrganizando, setCategoriaOrganizando] = useState("");
   const [organizandoCategorias, setOrganizandoCategorias] = useState(false);
   const [pedido, setPedido] = useState({});
@@ -635,6 +637,15 @@ if (pedidosDaMesa.length === 0) {
     }
   }
 
+  const termoBusca = normalizarBusca(buscaProduto);
+  const resultadosBusca = termoBusca
+    ? produtos.flatMap((categoria) =>
+        categoria.itens
+          .filter((item) => normalizarBusca(item.nome).includes(termoBusca))
+          .map((item) => ({ ...item, categoria: categoria.categoria }))
+      )
+    : [];
+
   return (
     <div className="mesa-page">
       {notificacao && <div className="toast">{notificacao}</div>}
@@ -904,7 +915,7 @@ if (pedidosDaMesa.length === 0) {
       <div className="titulo-secao-linha">
         <h2 className="titulo-secao">Adicionar pedido</h2>
 
-        {produtos.length > 1 && (
+        {produtos.length > 1 && !termoBusca && (
           <button
             type="button"
             className={`btn-organizar-categorias ${
@@ -917,11 +928,65 @@ if (pedidosDaMesa.length === 0) {
         )}
       </div>
 
+      {produtos.length > 0 && !organizandoCategorias && (
+        <div className="busca-produto">
+          <span className="busca-produto-icone">🔍</span>
+          <input
+            type="search"
+            className="busca-produto-input"
+            placeholder="Buscar produto..."
+            value={buscaProduto}
+            onChange={(e) => setBuscaProduto(e.target.value)}
+          />
+          {buscaProduto && (
+            <button
+              type="button"
+              className="busca-produto-limpar"
+              onClick={() => setBuscaProduto("")}
+              title="Limpar busca"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      )}
+
       {produtos.length === 0 ? (
         <div className="card-principal">
           <h2>Nenhum produto cadastrado</h2>
           <p>Importe o cardápio na tela Produtos.</p>
         </div>
+      ) : termoBusca && !organizandoCategorias ? (
+        resultadosBusca.length === 0 ? (
+          <div className="card-principal">
+            <h2>Nenhum produto encontrado</h2>
+            <p>Nenhum produto com "{buscaProduto.trim()}".</p>
+          </div>
+        ) : (
+          <div className="produtos-grid busca-resultados">
+            {resultadosBusca.map((item) => {
+              const quantidade = pedido[item.nome]?.qtd || 0;
+
+              return (
+                <div className="produto-card" key={item.id}>
+                  <div className="produto-info">
+                    <small className="busca-produto-categoria">
+                      {item.categoria}
+                    </small>
+                    <strong>{item.nome}</strong>
+                    <span>R$ {formatarMoeda(item.preco)}</span>
+                  </div>
+
+                  <div className="contador">
+                    <button onClick={() => removerItem(item)}>-</button>
+                    <span>{quantidade}</span>
+                    <button onClick={() => adicionarItem(item)}>+</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : (
         produtos.map((categoria, indiceCategoria) => {
           const aberta = categoriaAberta === categoria.categoria;

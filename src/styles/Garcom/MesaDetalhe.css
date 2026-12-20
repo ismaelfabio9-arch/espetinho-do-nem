@@ -929,3 +929,88 @@ body.dark .categoria-reordenar button {
   background: rgba(99, 102, 241, 0.18) !important;
   color: #a5b4fc !important;
 }
+
+/* ============================================================
+   BUSCA DE PRODUTO NA MESA (adicionado)
+   ============================================================ */
+
+.busca-produto {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.busca-produto-icone {
+  position: absolute;
+  left: 14px;
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.busca-produto-input {
+  width: 100%;
+  padding: 14px 44px 14px 42px;
+  border-radius: 16px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+  font-size: 16px;
+  outline: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.06);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.busca-produto-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.busca-produto-input:focus {
+  border-color: #22c55e;
+}
+
+.busca-produto-limpar {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.busca-resultados {
+  margin-top: 0;
+  margin-bottom: 15px;
+}
+
+.produto-info .busca-produto-categoria {
+  display: block;
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 2px;
+}
+
+body.dark .busca-produto-input {
+  background: #141414;
+  color: #f0f0f0;
+  border-color: #2a2a2a;
+  box-shadow: none;
+}
+
+body.dark .busca-produto-input::placeholder {
+  color: #888888;
+}
+
+body.dark .busca-produto-limpar {
+  background: #2a2a2a;
+  color: #f0f0f0;
+}
+
+body.dark .produto-info .busca-produto-categoria {
+  color: #888888;
+}
