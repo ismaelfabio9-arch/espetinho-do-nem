@@ -381,6 +381,9 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .ni-preparos-nota { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .pr-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pr-topo .btn-verde { width: auto; flex: 0 0 auto; padding-left: 22px; padding-right: 22px; }
+.ficha-ident { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 10px; }
+.ficha-ident span { display: flex; flex-direction: column; font-size: 14px; color: var(--text); }
+.ficha-ident b { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; }
 @media (min-width: 900px) {
   .pr-lista { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
   .pr-ed { max-width: 560px; }

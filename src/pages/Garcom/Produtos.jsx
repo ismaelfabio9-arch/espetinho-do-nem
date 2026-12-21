@@ -51,7 +51,7 @@ const normalizar = (t) =>
  * Escolhas do produto com 2 ou mais opções (ex.: Tamanho: Pequeno, Médio, Grande), com o preço de venda de
  * cada opção, para a ficha dizer o ingrediente que muda com a escolha e o custo e a sobra de cada uma.
  */
-function gruposDaFicha(ficha) {
+export function gruposDaFicha(ficha) {
   const n = (t) => {
     const v = Number(String(t ?? "").trim().replace(/\./g, "").replace(",", "."));
     return Number.isFinite(v) ? v : 0;

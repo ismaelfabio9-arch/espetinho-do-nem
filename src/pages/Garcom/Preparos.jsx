@@ -162,7 +162,7 @@ export default function Preparos() {
   );
 }
 
-function EditarPreparo({ insumos, porId, inicial, fechar }) {
+export function EditarPreparo({ insumos, porId, inicial, fechar }) {
   const ed = inicial.preparo;
   const insIni = inicial.insumo;
   const baseIni = ed ? Number(ed.base) || 1 : 1;
