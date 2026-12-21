@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { btConectada, btConectar, btDesconectar, btErro, btImprimirCanvas, btNomeSalvo, btOuvir, btReconectar, btSuportado } from "../utils/impressoraBt";
 import { cupomEmCanvas } from "../utils/print";
+import { isInstalled } from "../utils/installPrompt";
 import "./ImpressoraBt.css";
 
 function useBt() {
@@ -45,6 +46,13 @@ export function CartaoImpressoraBt({ larguraPapel = "58mm", nomeLoja = "" }) {
             <p className={`bt-status ${conectada ? "ok" : nome ? "off" : ""}`}>
               {conectada ? `Conectada: ${nome}` : nome ? `${nome} desconectada` : "Nenhuma impressora conectada"}
             </p>
+            {!conectada && !nome && isInstalled() && (
+              <p className="bt-aviso">
+                Pelo app instalado (ícone), a caixa de escolher a impressora pode fechar o app no meio. Se isso
+                acontecer, abra o sistema pelo link normal do navegador (não pelo ícone) só para parear uma vez —
+                depois disso o app reconecta sozinho, sem precisar escolher de novo.
+              </p>
+            )}
             <div className="bt-botoes">
               {!conectada && (
                 <button type="button" className="bt-btn principal" disabled={!!ocupado} onClick={() => fazer("conectar", async () => (nome && (await btReconectar())) || btConectar())}>
