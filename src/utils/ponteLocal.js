@@ -68,10 +68,10 @@ function chavePresente() {
 
 /**
  * Este computador já viu a ponte respondendo alguma vez (não precisa das duas impressoras, só uma
- * já conta). Enquanto isso nunca aconteceu aqui, cada impressão pulava direto para perguntar a esta
- * porta e esperar a resposta (ou o tempo esgotar) antes de imprimir — uma pergunta nova em toda
- * impressão, em toda loja, mesmo que nunca tenha instalado a ponte. Lojas que nunca a viram aqui
- * perguntam de novo só uma vez por sessão (reabrir a aba), para notar se alguém instala depois.
+ * já conta). Enquanto isso nunca aconteceu aqui, a impressão não pergunta nada a esta porta: a espera
+ * (ou o tempo esgotando) antes de imprimir atrasava o print() o bastante para o Chrome parar de
+ * imprimir calado, em todo computador, mesmo sem ponte nenhuma. Quem nunca a viu aqui só volta a
+ * perguntar depois de instalar a ponte de verdade (ela mesma avisa quando responde pela primeira vez).
  */
 export function ponteJaVistaAqui() {
   try {

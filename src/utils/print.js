@@ -435,8 +435,6 @@ export function mandarParaPcDaLoja(banco, lojaId, nomeLoja, conteudoHTML, largur
  * (e este aparelho não é ele); senão abre a impressão aqui mesmo.
  * soAqui: imprime neste aparelho (Bluetooth ou a impressão do aparelho), sem mandar para o computador.
  */
-let tentouPonteNestaAba = false;
-
 export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = false, destino = "cozinha" } = {}) {
   // Aparelho que imprime só a cozinha (ou só o salão) manda o outro destino para a fila da loja.
   const papel = papelEsteAparelho();
@@ -453,12 +451,11 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   // Windows NÃO serve de reserva, porque a impressora padrão deste computador costuma ser a da
   // cozinha — e lá só pode sair comanda, senão a cozinha prepara um pedido que não existe.
   let ponteSemSaida = false;
-  // Loja que nunca viu a ponte aqui: pular esta pergunta todo santo dia, em toda impressão, custava
-  // uma ida e volta de rede antes de cada comanda sair. Confere uma vez por aba aberta (para notar se
-  // alguém instala a ponte depois) e, no resto das impressões dessa aba, só pergunta de novo quem já
-  // viu a ponte alguma vez aqui — exatamente como era antes de a ponte existir.
-  const valePerguntar = !ehCelular() && (ponteJaVistaAqui() || ponteLojaSeparada() || !tentouPonteNestaAba);
-  if (!ehCelular()) tentouPonteNestaAba = true;
+  // Loja que nunca viu a ponte aqui não pergunta mais nada: essa ida e volta de rede antes de
+  // imprimir atrasava o print() a ponto de o Chrome não aceitar mais imprimir calado (a prévia
+  // voltava a aparecer), em todo computador, mesmo sem ponte nenhuma instalada. Só pergunta quem
+  // já viu a ponte responder alguma vez aqui — exatamente como era antes de a ponte existir.
+  const valePerguntar = !ehCelular() && (ponteJaVistaAqui() || ponteLojaSeparada());
   if (valePerguntar) {
     let saiuEm = false;
     try {

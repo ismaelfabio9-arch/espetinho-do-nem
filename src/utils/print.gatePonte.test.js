@@ -1,5 +1,5 @@
 // Prova a trava que impede a pergunta nova (ponteImprimirCanvas) de rodar em toda impressão, em
-// toda loja. Loja que nunca viu a ponte paga essa pergunta só UMA vez por aba, não a cada comanda.
+// toda loja. Loja que nunca viu a ponte não paga essa pergunta nenhuma vez.
 
 jest.mock("./impressoraBt", () => ({ btConectada: () => false, btNomeSalvo: () => false, escposDaImagem: () => new Uint8Array() }));
 jest.mock("./texto", () => ({ formatarMoeda: (v) => String(v) }));
@@ -47,9 +47,9 @@ beforeEach(() => {
   });
 });
 
-test("loja sem ponte: a pergunta nova roda só uma vez por aba, não em toda impressão", async () => {
+test("loja sem ponte: a pergunta nova nunca roda, em nenhuma impressão", async () => {
   for (let i = 0; i < 5; i++) await imprimir("<p>cupom</p>", "58mm", { destino: "cozinha" });
-  expect(mockChamadasPonte).toBe(1);
+  expect(mockChamadasPonte).toBe(0);
 });
 
 test("loja que já usa a ponte: continua perguntando em toda impressão, como sempre", async () => {
