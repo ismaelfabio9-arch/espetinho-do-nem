@@ -43,6 +43,16 @@ function intervalos(periodo, agora = new Date()) {
   return { ini, fim: amanha, aIni: new Date(ini - n * DIA), aFim: ini, dias: n };
 }
 
+/**
+ * O dia de verdade de uma venda do dia ainda aberto (vendasDia): pela hora que ela terminou, não
+ * pelo dia de hoje. Loja que atrasa ou esquece de encerrar o dia acumula ali vendas de dias
+ * diferentes, e sem isto todas elas contavam como "hoje" — juntando dias no Painel do Dono.
+ */
+function diaRealDaVenda(v, hoje) {
+  const f = v.finalizadoEm ? new Date(v.finalizadoEm) : null;
+  return f && !Number.isNaN(f.getTime()) ? zero(f) : hoje;
+}
+
 /** Cada venda da loja com o dia dela: os dias fechados (relatório) e o dia aberto (hoje). */
 function vendasComDia(loja, hoje = zero(new Date())) {
   const out = [];
@@ -50,7 +60,7 @@ function vendasComDia(loja, hoje = zero(new Date())) {
     const dia = dataBR(d.data);
     if (dia) (d.vendasDia || []).forEach((v) => out.push({ v, dia }));
   });
-  (loja.hoje || []).forEach((v) => out.push({ v, dia: hoje }));
+  (loja.hoje || []).forEach((v) => out.push({ v, dia: diaRealDaVenda(v, hoje) }));
   return out;
 }
 const entre = (lista, ini, fim) => lista.filter((x) => x.dia >= ini && x.dia < fim).map((x) => x.v);

@@ -20,13 +20,20 @@ const rotuloDia = (s) => {
   return `${w[0].toUpperCase()}${w.slice(1)} · ${s.slice(0, 5)}`;
 };
 
-/** { "dd/mm/aaaa": { lojaId: [vendas] } } — os dias fechados e o dia aberto (hoje). */
+/**
+ * { "dd/mm/aaaa": { lojaId: [vendas] } } — os dias fechados e o dia aberto (hoje), cada venda do dia
+ * aberto no seu dia de verdade (pela hora que terminou). Loja que atrasa ou esquece de encerrar o dia
+ * acumula ali vendas de dias diferentes; sem isto todas contavam como "hoje" e juntavam os dias.
+ */
 function vendasPorDia(lojas) {
   const dias = {};
   const por = (data, id) => ((dias[data] = dias[data] || {})[id] = dias[data][id] || []);
   lojas.forEach((l) => {
     (l.dias || []).forEach((f) => f.data && por(f.data, l.id).push(...(f.vendasDia || [])));
-    if ((l.hoje || []).length) por(hojeBR(), l.id).push(...l.hoje);
+    (l.hoje || []).forEach((v) => {
+      const f = v.finalizadoEm ? new Date(v.finalizadoEm) : null;
+      por(f && !Number.isNaN(f.getTime()) ? f.toLocaleDateString("pt-BR") : hojeBR(), l.id).push(v);
+    });
   });
   return dias;
 }
