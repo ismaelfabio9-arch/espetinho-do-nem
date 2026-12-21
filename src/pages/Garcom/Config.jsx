@@ -187,33 +187,36 @@ function Config() {
         ...documento.data(),
       }));
 
-      const totalVendido = vendasDia.reduce(
-        (soma, venda) => soma + Number(venda.total || 0),
-        0
-      );
+      const diaAtual = diaDaAbertura(caixa, vendasDia);
+      const chaveAtual = diaAtual.toLocaleDateString("pt-BR");
 
-      const totalItens = vendasDia.reduce(
-        (soma, venda) => soma + Number(venda.totalItens || 0),
-        0
-      );
-
-      const produtosVendidos = {};
-
+      // Agrupa pelo dia de verdade de cada venda (pela hora que terminou), não pelo dia de hoje.
+      // Loja que esquece de encerrar por vários dias seguidos não perde nem mistura esses dias:
+      // cada um vira seu próprio registro no histórico, em vez de tudo virar um só.
+      const gruposPorDia = new Map();
       vendasDia.forEach((venda) => {
-        (venda.itens || []).forEach((item) => {
-          if (!produtosVendidos[nomeProduto(item)]) {
-            produtosVendidos[nomeProduto(item)] = {
-              nome: nomeProduto(item),
-              qtd: 0,
-              total: 0,
-            };
-          }
-
-          produtosVendidos[nomeProduto(item)].qtd += Number(item.qtd || 0);
-          produtosVendidos[nomeProduto(item)].total +=
-            Number(item.preco || 0) * Number(item.qtd || 0);
-        });
+        const f = venda.finalizadoEm ? new Date(venda.finalizadoEm) : null;
+        const chave = f && !Number.isNaN(f.getTime()) ? f.toLocaleDateString("pt-BR") : chaveAtual;
+        if (!gruposPorDia.has(chave)) gruposPorDia.set(chave, []);
+        gruposPorDia.get(chave).push(venda);
       });
+      if (!gruposPorDia.has(chaveAtual)) gruposPorDia.set(chaveAtual, []);
+
+      function resumoDoGrupo(vendasGrupo) {
+        const totalVendido = vendasGrupo.reduce((soma, venda) => soma + Number(venda.total || 0), 0);
+        const totalItens = vendasGrupo.reduce((soma, venda) => soma + Number(venda.totalItens || 0), 0);
+        const produtosVendidos = {};
+        vendasGrupo.forEach((venda) => {
+          (venda.itens || []).forEach((item) => {
+            if (!produtosVendidos[nomeProduto(item)]) {
+              produtosVendidos[nomeProduto(item)] = { nome: nomeProduto(item), qtd: 0, total: 0 };
+            }
+            produtosVendidos[nomeProduto(item)].qtd += Number(item.qtd || 0);
+            produtosVendidos[nomeProduto(item)].total += Number(item.preco || 0) * Number(item.qtd || 0);
+          });
+        });
+        return { totalVendido, totalItens, produtosVendidos };
+      }
 
       // Gaveta: o caixa aberto fecha junto (sem contagem: vale o que tinha que ter). O que a dona tirou vira
       // uma retirada do dono no Dinheiro e o resto fica de troco para amanhã.
@@ -241,30 +244,34 @@ function Config() {
         await movCaixaLoja({ tipo: "entrada", valor: fechamento.paraCaixaLoja, motivo: "Separado no fechamento do dia", origem: "fechamento" }).catch(() => {});
       }
       if (fechamento?.donaTirou > 0) {
-        await addDoc(collection(db, ...L(), "despesas"), { data: isoDia(diaDaAbertura(caixa, vendasDia)), tipo: "retirada", grupo: "retirada", valor: fechamento.donaTirou, descricao: "Tirou no fechamento do dia", categoria: "", criadoEm: serverTimestamp() }).catch(() => {});
+        await addDoc(collection(db, ...L(), "despesas"), { data: isoDia(diaAtual), tipo: "retirada", grupo: "retirada", valor: fechamento.donaTirou, descricao: "Tirou no fechamento do dia", categoria: "", criadoEm: serverTimestamp() }).catch(() => {});
         registrar({ area: "dinheiro", acao: "Retirada no fechamento", texto: `A dona tirou R$ ${Number(fechamento.donaTirou).toFixed(2).replace(".", ",")} · caixa da loja R$ ${Number(fechamento.paraCaixaLoja || 0).toFixed(2).replace(".", ",")} · gaveta R$ ${Number(fechamento.ficaNoCaixa || 0).toFixed(2).replace(".", ",")}`, valor: -fechamento.donaTirou, motivo: fechamento.sugeridoDona && fechamento.donaTirou > fechamento.sugeridoDona ? `Tirou R$ ${(fechamento.donaTirou - fechamento.sugeridoDona).toFixed(2).replace(".", ",")} a mais que o certo para a meta` : "" });
       }
       // O que acabou hoje volta para o cardápio de amanhã.
       const acabados = (await getDocs(collection(db, ...L(), "produtos"))).docs.filter((d) => d.data().acabouEm);
       for (const d of acabados) await setDoc(doc(db, ...L(), "produtos", d.id), { foraHoje: false, acabouEm: null }, { merge: true });
 
-      const fechamentoDoDia = {
-  ...extra,
-  data: diaDaAbertura(caixa, vendasDia).toLocaleDateString("pt-BR"),
-  horario: new Date().toLocaleTimeString("pt-BR"),
-  totalVendido,
-  totalPedidos: vendasDia.length,
-  totalItens,
-  produtos: Object.values(produtosVendidos),
-  vendasDia,
-  // Mesas que estavam abertas e fecharam no encerramento (o Painel do Dono mostra no relatório do dia).
-  fechadasNoEncerramento: fechadas || 0,
-  criadoEm: serverTimestamp(),
-};
+      const horarioFechamento = new Date().toLocaleTimeString("pt-BR");
+      for (const [chave, vendasGrupo] of gruposPorDia) {
+        const souDiaAtual = chave === chaveAtual;
+        const { totalVendido, totalItens, produtosVendidos } = resumoDoGrupo(vendasGrupo);
+        const fechamentoDoDia = {
+          ...(souDiaAtual ? extra : {}),
+          data: chave,
+          horario: horarioFechamento,
+          totalVendido,
+          totalPedidos: vendasGrupo.length,
+          totalItens,
+          produtos: Object.values(produtosVendidos),
+          vendasDia: vendasGrupo,
+          // Mesas que estavam abertas e fecharam no encerramento (o Painel do Dono mostra no relatório do dia).
+          fechadasNoEncerramento: souDiaAtual ? fechadas || 0 : 0,
+          criadoEm: serverTimestamp(),
+        };
 
-await addDoc(collection(db, ...L(), "historicoDias"), fechamentoDoDia);
-
-await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
+        await addDoc(collection(db, ...L(), "historicoDias"), fechamentoDoDia);
+        await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
+      }
 
       for (const venda of vendasSnapshot.docs) {
         await deleteDoc(doc(db, ...L(), "vendasDia", venda.id));
