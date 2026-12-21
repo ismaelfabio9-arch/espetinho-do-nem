@@ -48,6 +48,21 @@ import "../../components/QuerMais.css";
 // Prato montado ("Peito empanado — feijão preto, …") conta no relatório como o prato.
 const nomeProduto = (item) => item.nomeBase || String(item.nome || "").split(" — ")[0];
 
+/**
+ * O dia do fechamento é o dia em que o caixa abriu, não o momento em que a dona aperta "Encerrar":
+ * loja que abre dia 13 e só encerra depois da meia-noite (já dia 14) continua fechando como dia 13,
+ * sem misturar com as vendas que já começaram no dia novo. Sem caixa aberto (encerramento rápido,
+ * sem abrir o Caixa), usa a venda mais antiga do dia; sem nenhuma, só resta o agora mesmo.
+ */
+function diaDaAbertura(caixa, vendasDia) {
+  if (caixa?.abertoEm) {
+    const d = new Date(caixa.abertoEm);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const tempos = vendasDia.map((v) => new Date(v.finalizadoEm || v.criadoEm || 0).getTime()).filter((t) => t > 0);
+  return tempos.length ? new Date(Math.min(...tempos)) : new Date();
+}
+
 
 function Config() {
   // Configurações da loja, Dinheiro e Preço certo: só o dono. A equipe fica com a impressora e o tema.
@@ -226,7 +241,7 @@ function Config() {
         await movCaixaLoja({ tipo: "entrada", valor: fechamento.paraCaixaLoja, motivo: "Separado no fechamento do dia", origem: "fechamento" }).catch(() => {});
       }
       if (fechamento?.donaTirou > 0) {
-        await addDoc(collection(db, ...L(), "despesas"), { data: isoDia(), tipo: "retirada", grupo: "retirada", valor: fechamento.donaTirou, descricao: "Tirou no fechamento do dia", categoria: "", criadoEm: serverTimestamp() }).catch(() => {});
+        await addDoc(collection(db, ...L(), "despesas"), { data: isoDia(diaDaAbertura(caixa, vendasDia)), tipo: "retirada", grupo: "retirada", valor: fechamento.donaTirou, descricao: "Tirou no fechamento do dia", categoria: "", criadoEm: serverTimestamp() }).catch(() => {});
         registrar({ area: "dinheiro", acao: "Retirada no fechamento", texto: `A dona tirou R$ ${Number(fechamento.donaTirou).toFixed(2).replace(".", ",")} · caixa da loja R$ ${Number(fechamento.paraCaixaLoja || 0).toFixed(2).replace(".", ",")} · gaveta R$ ${Number(fechamento.ficaNoCaixa || 0).toFixed(2).replace(".", ",")}`, valor: -fechamento.donaTirou, motivo: fechamento.sugeridoDona && fechamento.donaTirou > fechamento.sugeridoDona ? `Tirou R$ ${(fechamento.donaTirou - fechamento.sugeridoDona).toFixed(2).replace(".", ",")} a mais que o certo para a meta` : "" });
       }
       // O que acabou hoje volta para o cardápio de amanhã.
@@ -235,7 +250,7 @@ function Config() {
 
       const fechamentoDoDia = {
   ...extra,
-  data: new Date().toLocaleDateString("pt-BR"),
+  data: diaDaAbertura(caixa, vendasDia).toLocaleDateString("pt-BR"),
   horario: new Date().toLocaleTimeString("pt-BR"),
   totalVendido,
   totalPedidos: vendasDia.length,
