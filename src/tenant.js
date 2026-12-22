@@ -121,14 +121,43 @@ if (process.env.REACT_APP_EMULATOR === "1") {
 /** Acesso criado pelo link de entrada da IFTech (cliente sem acesso ao e-mail). Mesmo padrão das regras do banco. */
 export const ehAcessoPorLink = (email) => /^c[a-z0-9]{20}@acesso\.iftechpe\.com\.br$/.test(String(email || "").toLowerCase());
 
-/** Entra com o link de entrada (/mesas/entrar#<código>): o servidor cria o acesso deste celular. */
+const chaveLink = (token) => `mesas_link_${token}`;
+
+/**
+ * Entra com o link de entrada (/mesas/entrar#<código>): o servidor cria o acesso deste celular.
+ * Guarda esse acesso aqui (por token): se este mesmo celular abrir o mesmo link de novo (saiu e
+ * entrou, link de vários aparelhos reaberto sem querer, clicou de novo no link do WhatsApp…), entra
+ * com a MESMA conta em vez de pedir outra ao servidor — senão virava "mais um aparelho" toda vez,
+ * mesmo sendo sempre o mesmo celular.
+ */
 export async function entrarComLink(token) {
+  const chave = chaveLink(token);
+  let salvo = null;
+  try {
+    salvo = JSON.parse(localStorage.getItem(chave) || "null");
+  } catch {
+    salvo = null;
+  }
+  if (salvo?.email && salvo?.senha) {
+    try {
+      await signInWithEmailAndPassword(auth, salvo.email, salvo.senha);
+      try {
+        localStorage.setItem(SAVED_KEY, salvo.lojaId);
+      } catch {
+        /* sem armazenamento: escolhe a loja na próxima tela */
+      }
+      return salvo;
+    } catch {
+      // Esse acesso salvo não vale mais (ex.: apagado pela IFTech): pede um novo ao servidor.
+    }
+  }
   const r = await mesasApi("entrar", { token }, false);
   await signInWithEmailAndPassword(auth, r.email, r.senha);
   try {
     localStorage.setItem(SAVED_KEY, r.lojaId);
+    localStorage.setItem(chave, JSON.stringify(r));
   } catch {
-    /* sem armazenamento: escolhe a loja na próxima tela */
+    /* sem armazenamento: escolhe a loja na próxima tela, mas não lembra da próxima vez */
   }
   return r;
 }
