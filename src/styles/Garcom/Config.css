@@ -193,3 +193,34 @@ body.dark .equipe-email { background: var(--card-2, #181818); border-color: var(
 .whats-app-opcoes button { margin: 0; width: auto; min-height: 44px; padding: 8px 6px; border-radius: 10px; border: none; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 13.5px; line-height: 1.2; cursor: pointer; }
 .whats-app-opcoes button.ativo { background: #16a34a; color: #fff; }
 body.dark .whats-app-opcoes { background: var(--card-3, #222); }
+
+/* Trancar o aparelho na Tela de Cozinha: a confirmação, que explica o que vai acontecer. */
+.config-aviso {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-left: 5px solid #b45309;
+  border-radius: 10px;
+  background: #fffbeb;
+  padding: 12px 14px;
+}
+.config-aviso p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #78350f;
+}
+.config-aviso p:last-of-type {
+  margin-bottom: 0;
+}
+.config-bts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.config-bts .config-btn {
+  margin: 0;
+}
+.config-aviso strong {
+  color: #78350f;
+}

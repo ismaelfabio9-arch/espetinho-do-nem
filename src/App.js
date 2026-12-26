@@ -7,6 +7,7 @@ import LojaGate, { LojaDoEndereco } from "./components/LojaGate";
 
 import { useEffect } from "react";
 import { bloquear as bloquearSenha } from "./utils/senhaDona";
+import TrancaCozinha from "./components/TrancaCozinha";
 import "./App.css";
 import Dashboard from "./pages/Garcom/Dashboard";
 import MesaDetalhe from "./pages/Garcom/MesaDetalhe";
@@ -162,6 +163,7 @@ function BloqueioSenha() {
 function TelasEquipe() {
   return (
     <>
+    <TrancaCozinha />
     <BloqueioSenha />
     <Atalhos />
     <EstacaoImpressao />

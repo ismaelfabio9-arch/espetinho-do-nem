@@ -31,6 +31,7 @@ import WhatsAppAuto from "../../components/WhatsAppAuto";
 import { ConfigNotaFiscal } from "../../components/NotaFiscal";
 import MotoboyConfig from "../../components/MotoboyConfig";
 import SonsConfig from "../../components/SonsConfig";
+import ModoCozinhaConfig from "../../components/ModoCozinhaConfig";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
 import FechamentoDia from "../../components/FechamentoDia";
@@ -424,16 +425,7 @@ function Config() {
         </div>
       </Link>
 
-      <Link to="/cozinha" style={{ textDecoration: "none" }}>
-        <div className="config-card">
-          <div className="config-icon">👩‍🍳</div>
-          <div>
-            <h2>Tela de Cozinha</h2>
-            <p>Para quem não tem impressora na cozinha: o pedido aparece num tablet lá dentro e a cozinha toca em "Pronto".</p>
-            <strong>Abrir a Tela de Cozinha</strong>
-          </div>
-        </div>
-      </Link>
+      <ModoCozinhaConfig />
 
       <SonsConfig />
 

@@ -7,6 +7,22 @@
 jest.mock("../../firebase", () => ({ db: {} }));
 jest.mock("../../loja", () => ({ L: () => ["lojas", "teste"], MULTI: false, getLoja: () => "teste" }));
 jest.mock("../../utils/registro", () => ({ registrar: jest.fn() }));
+
+// A senha da dona: controlada pelo teste. O componente de verdade carrega o login da loja inteiro,
+// que não tem como subir aqui; o que importa é se a tela PEDE a senha na hora certa.
+const mockSenha = { cfg: {}, liberado: null };
+jest.mock("../../utils/senhaDona", () => ({
+  useSenhaDona: () => mockSenha.cfg,
+  useLiberado: () => mockSenha.liberado,
+  bloquear: jest.fn(),
+  liberar: jest.fn(),
+  conferirSenha: jest.fn(),
+  novaSenha: jest.fn(),
+  salvarSenhas: jest.fn(),
+}));
+jest.mock("../../components/SenhaDona", () => ({
+  TelaSenha: () => <p>pedindo a senha</p>,
+}));
 jest.mock("../../utils/sons", () => ({
   liberarSomNoPrimeiroToque: jest.fn(),
   ligarSons: jest.fn(),
@@ -43,6 +59,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Cozinha from "./Cozinha";
+import { ligarModoCozinha } from "../../utils/modoCozinha";
 
 const montar = () => render(<Cozinha />, { wrapper: MemoryRouter });
 
@@ -68,6 +85,9 @@ beforeEach(() => {
   DADOS.produtos = PRODUTOS;
   DADOS.cozinha = null;
   gravados.length = 0;
+  ligarModoCozinha(false);
+  mockSenha.cfg = {};
+  mockSenha.liberado = null;
 });
 
 describe("o que a cozinha vê", () => {
@@ -214,5 +234,65 @@ describe("observação e item acrescentado", () => {
     montar();
     const linha = screen.getByText(/Batata frita/).closest(".cozinha-item");
     expect(within(linha).getByText("ITEM NOVO")).toBeInTheDocument();
+  });
+});
+
+describe("modo cozinha (este aparelho é só da cozinha)", () => {
+  const umPedido = () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }])];
+  };
+
+  test("desligado: o botão Sair volta para o sistema", () => {
+    umPedido();
+    montar();
+    expect(screen.getByRole("link", { name: "Sair" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /modo cozinha/i })).not.toBeInTheDocument();
+  });
+
+  test("ligado: não tem mais como sair para o sistema", () => {
+    ligarModoCozinha(true);
+    umPedido();
+    montar();
+    expect(screen.queryByRole("link", { name: "Sair" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sair do modo cozinha" })).toBeInTheDocument();
+  });
+
+  test("ligado e com senha criada: sair pede a senha da dona", async () => {
+    ligarModoCozinha(true);
+    mockSenha.cfg = { dona: { sal: "x", hash: "y" } };
+    umPedido();
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Sair do modo cozinha" }));
+    expect(screen.getByText("pedindo a senha")).toBeInTheDocument();
+  });
+
+  test("ligado e com senha criada: mexer no que a cozinha faz também pede a senha", async () => {
+    ligarModoCozinha(true);
+    mockSenha.cfg = { dona: { sal: "x", hash: "y" } };
+    umPedido();
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Ajustes" }));
+    expect(screen.getByText("pedindo a senha")).toBeInTheDocument();
+    expect(screen.queryByText("O que a cozinha faz")).not.toBeInTheDocument();
+  });
+
+  test("ligado mas a loja nunca criou senha: não tranca o dono para fora", async () => {
+    ligarModoCozinha(true);
+    mockSenha.cfg = {};
+    umPedido();
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Ajustes" }));
+    expect(screen.getByText("O que a cozinha faz")).toBeInTheDocument();
+    expect(screen.queryByText("pedindo a senha")).not.toBeInTheDocument();
+  });
+
+  test("senha já liberada neste aparelho: não pede de novo", async () => {
+    ligarModoCozinha(true);
+    mockSenha.cfg = { dona: { sal: "x", hash: "y" } };
+    mockSenha.liberado = { quem: "Dona", ate: Date.now() + 60000 };
+    umPedido();
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Ajustes" }));
+    expect(screen.getByText("O que a cozinha faz")).toBeInTheDocument();
   });
 });

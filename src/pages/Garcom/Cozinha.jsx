@@ -13,7 +13,7 @@
 // - Bebida não aparece. A cozinha não faz cerveja, e num cardápio com 6 categorias de bebida a tela
 //   viraria lixo na primeira noite. O dono ajusta a lista em "Ajustes" nesta própria tela.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { collection, doc, onSnapshot, setDoc, updateDoc } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
@@ -21,6 +21,9 @@ import { agruparMesas } from "../../utils/pedidosAgrupados";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { liberarSomNoPrimeiroToque, ligarSons, sonsLigados, tocarSom } from "../../utils/sons";
+import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
+import { useLiberado, useSenhaDona } from "../../utils/senhaDona";
+import { TelaSenha } from "../../components/SenhaDona";
 import "../../styles/Garcom/Cozinha.css";
 
 /** Passando disso o cartão fica amarelo; do segundo, vermelho. */
@@ -57,6 +60,16 @@ function separarObservacao(detalhes) {
 }
 
 function Cozinha() {
+  const navegar = useNavigate();
+  // Modo Cozinha: este tablet só abre esta tela. Para sair dele, ou mexer no que a cozinha faz,
+  // pede a senha da dona — a mesma das telas de dinheiro. Loja que nunca criou senha não é
+  // barrada (seria trancar o dono para fora do próprio sistema); a tela de Configurações avisa isso.
+  const trancado = useModoCozinha();
+  const cfgSenha = useSenhaDona();
+  const liberado = useLiberado();
+  const precisaSenha = trancado && !!cfgSenha?.dona && !liberado;
+  /** Ação esperando a senha: "ajustes" ou "sair". */
+  const [pedindo, setPedindo] = useState(null);
   const [pedidos, setPedidos] = useState([]);
   const [nomesMesas, setNomesMesas] = useState({});
   /** id do produto -> categoria. O item salvo no pedido não guarda a categoria, só o id do produto. */
@@ -223,6 +236,25 @@ function Cozinha() {
     return () => clearTimeout(t);
   }, [desfazer]);
 
+  const fazer = useCallback(
+    (acao) => {
+      if (acao === "ajustes") setAjustes(true);
+      if (acao === "sair") {
+        ligarModoCozinha(false);
+        navegar("/");
+      }
+    },
+    [navegar]
+  );
+  const pedir = (acao) => (precisaSenha ? setPedindo(acao) : fazer(acao));
+  // Digitou a senha certa: faz o que estava esperando.
+  useEffect(() => {
+    if (pedindo && liberado) {
+      fazer(pedindo);
+      setPedindo(null);
+    }
+  }, [pedindo, liberado, fazer]);
+
   async function salvarCategorias(lista) {
     setEscolhidas(lista);
     await setDoc(doc(db, ...L(), "configuracoes", "cozinha"), { categorias: lista, em: new Date().toISOString() }, { merge: true }).catch(() => {});
@@ -247,12 +279,18 @@ function Cozinha() {
         >
           {som ? "Som ligado" : "Som desligado"}
         </button>
-        <button type="button" className="cozinha-btn-barra" onClick={() => setAjustes(true)}>
+        <button type="button" className="cozinha-btn-barra" onClick={() => pedir("ajustes")}>
           Ajustes
         </button>
-        <Link to="/" className="cozinha-btn-barra">
-          Sair
-        </Link>
+        {trancado ? (
+          <button type="button" className="cozinha-btn-barra" onClick={() => pedir("sair")}>
+            Sair do modo cozinha
+          </button>
+        ) : (
+          <Link to="/" className="cozinha-btn-barra">
+            Sair
+          </Link>
+        )}
       </header>
 
       {fila.length === 0 ? (
@@ -310,6 +348,8 @@ function Cozinha() {
           </button>
         </div>
       )}
+
+      {pedindo && <TelaSenha cfg={cfgSenha} titulo="Senha da dona" emJanela onCancelar={() => setPedindo(null)} />}
 
       {ajustes && (
         <div className="cozinha-janela" role="dialog" aria-label="Ajustes da Tela de Cozinha">
