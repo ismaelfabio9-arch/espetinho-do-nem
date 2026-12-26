@@ -50,10 +50,16 @@ function tituloDoPedido(p, nomesMesas) {
   return `Balcão${p.cliente ? ` · ${p.cliente}` : ""}`;
 }
 
-/** Quem lançou a mesa, para a cozinha chamar a pessoa certa. Vazio nos pedidos antigos e nos do QR. */
+/** Quem lançou, para a cozinha saber a quem entregar.
+ *
+ *  Pedido do QR da mesa e do cardápio online não tem garçom: ninguém vai aparecer para explicar, e
+ *  no online tem cliente esperando em casa. Dizer de onde veio vale mais que deixar a linha vazia. */
 function quemLancou(p) {
   const nomes = p.porNomes?.length ? p.porNomes : p.porNome ? [String(p.porNome)] : [];
-  return nomes.join(" · ");
+  if (nomes.length) return nomes.join(" · ");
+  if (p.origem === "qrcode") return "Pelo QR da mesa";
+  if (p.origem === "online") return "Pelo cardápio online";
+  return "";
 }
 
 /** A observação do item ("Obs.: sem feijão", "sem cebola") sai da lista de detalhes para a faixa amarela. */
@@ -203,6 +209,9 @@ function Cozinha() {
   const fila = useMemo(() => {
     const emAberto = pedidos.filter((p) => {
       const st = String(p.status || "aberto");
+      // Pix do cardápio ainda não pago: o pedido existe no banco, mas a cozinha NÃO pode começar.
+      // Quando o Pix cai, o servidor troca para "aberto" com pago: true e ele entra na fila sozinho.
+      if (st === "aguardando_pagamento" || (p.pagamentoOnline === true && p.pago === false)) return false;
       return st !== "Pronto" && st !== "Entregue" && st !== "Cancelado";
     });
     return agruparMesas(emAberto)

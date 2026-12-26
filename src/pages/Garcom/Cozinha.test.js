@@ -483,3 +483,59 @@ describe("praça: cada tela mostra a sua", () => {
     expect(screen.queryByText("Mesa 5")).not.toBeInTheDocument();
   });
 });
+
+describe("pedido que o cliente faz sozinho", () => {
+  // O servidor grava QR e cardápio na mesma coleção dos pedidos da equipe (worker/mesas.ts).
+  const doQR = (mesa) => ({
+    id: `m${mesa}-abc`, mesa, status: "aberto", tipo: "mesa", origem: "qrcode", lancamentos: 1,
+    salvoEm: new Date(Date.now() - 120000).toISOString(),
+    itens: [{ produtoId: "p-file", nome: "Galinha Assada", qtd: 2, quantidade: 2, preco: 30, cliente: "Cliente" }],
+  });
+  const doCardapio = (extra) => ({
+    id: "ped-1", tipo: "entrega", modo: "entrega", numero: 41, titulo: "Pedido #41", cliente: "Ana",
+    status: "aberto", origem: "online", salvoEm: new Date(Date.now() - 180000).toISOString(),
+    itens: [{ produtoId: "p-file", nome: "Cupim Assado", qtd: 1, quantidade: 1, preco: 45 }],
+    ...extra,
+  });
+
+  test("QR da mesa: cai na cozinha e diz de onde veio", () => {
+    DADOS.pedidos = [doQR(3)];
+    montar();
+    expect(screen.getByText("Mesa 3")).toBeInTheDocument();
+    expect(screen.getByText("2x Galinha Assada")).toBeInTheDocument();
+    expect(screen.getByText("Pelo QR da mesa")).toBeInTheDocument();
+  });
+
+  test("cardápio online: cai na cozinha e diz de onde veio", () => {
+    DADOS.pedidos = [doCardapio()];
+    montar();
+    expect(screen.getByText("1x Cupim Assado")).toBeInTheDocument();
+    expect(screen.getByText("Pelo cardápio online")).toBeInTheDocument();
+  });
+
+  test("Pix do cardápio ainda não pago NÃO vai para a cozinha", () => {
+    DADOS.pedidos = [doCardapio({ status: "aguardando_pagamento", pago: false, pagamentoOnline: true })];
+    const { container } = montar();
+    expect(container.querySelector(".cozinha-cartao")).toBeNull();
+    expect(screen.queryByText(/Cupim Assado/)).not.toBeInTheDocument();
+  });
+
+  test("Pix pago entra na fila", () => {
+    DADOS.pedidos = [doCardapio({ pago: true, pagamentoOnline: true })];
+    montar();
+    expect(screen.getByText("1x Cupim Assado")).toBeInTheDocument();
+  });
+
+  test("cliente pede pelo QR numa mesa que o garçom já abriu: um cartão só", () => {
+    DADOS.pedidos = [
+      pedidoMesa("a", 3, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 10 }], { porNome: "João", minutos: 8 }),
+      doQR(3),
+    ];
+    const { container } = montar();
+    expect(container.querySelectorAll(".cozinha-cartao")).toHaveLength(1);
+    expect(screen.getByText("2x Galinha Assada")).toBeInTheDocument();
+    expect(screen.getByText("1x Filé")).toBeInTheDocument();
+    // Tem garçom na mesa: o nome dele vale mais que "veio do QR".
+    expect(screen.getByText("João")).toBeInTheDocument();
+  });
+});
