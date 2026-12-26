@@ -67,6 +67,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Cozinha from "./Cozinha";
+import { salvarCategoriasDaTela } from "../../utils/telaCozinha";
 import { ligarModoCozinha } from "../../utils/modoCozinha";
 
 const montar = () => render(<Cozinha />, { wrapper: MemoryRouter });
@@ -415,5 +416,70 @@ describe("o garçom tira um item da mesa", () => {
     ];
     montar();
     expect(screen.getByText("2x Filé")).toBeInTheDocument();
+  });
+});
+
+describe("praça: cada tela mostra a sua", () => {
+  // O cozinheiro da comida e o do bar, cada um no seu aparelho, sem senha e sem mexer na loja.
+  beforeEach(() => salvarCategoriasDaTela(null));
+  afterEach(() => salvarCategoriasDaTela(null));
+
+  const mesaMista = () => [
+    pedidoMesa("a", 2, [
+      { id: "p-file", nome: "Filé", qtd: 1, preco: 10 },
+      { id: "p-cerva", nome: "Cerveja", qtd: 2, preco: 8 },
+    ]),
+  ];
+
+  test("sem escolher nada, vale o padrão da loja (bebida fora)", () => {
+    DADOS.produtos = [
+      { id: "p-file", categoria: "Pratos principais" },
+      { id: "p-cerva", categoria: "Bebidas" },
+    ];
+    DADOS.pedidos = mesaMista();
+    montar();
+    expect(screen.getByText(/Filé/)).toBeInTheDocument();
+    expect(screen.queryByText(/Cerveja/)).not.toBeInTheDocument();
+  });
+
+  test("tela do bar: mostra a bebida e esconde o prato", () => {
+    salvarCategoriasDaTela(["Bebidas"]);
+    DADOS.produtos = [
+      { id: "p-file", categoria: "Pratos principais" },
+      { id: "p-cerva", categoria: "Bebidas" },
+    ];
+    DADOS.pedidos = mesaMista();
+    montar();
+    expect(screen.getByText(/Cerveja/)).toBeInTheDocument();
+    expect(screen.queryByText(/Filé/)).not.toBeInTheDocument();
+  });
+
+  test("tela da comida: mostra o prato e esconde a bebida", () => {
+    salvarCategoriasDaTela(["Pratos principais"]);
+    DADOS.produtos = [
+      { id: "p-file", categoria: "Pratos principais" },
+      { id: "p-cerva", categoria: "Bebidas" },
+    ];
+    DADOS.pedidos = mesaMista();
+    montar();
+    expect(screen.getByText(/Filé/)).toBeInTheDocument();
+    expect(screen.queryByText(/Cerveja/)).not.toBeInTheDocument();
+  });
+
+  test("a praça não precisa de senha: o botão abre direto", async () => {
+    mockSenha.cfg = { dona: "1234" };
+    DADOS.pedidos = [];
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Esta tela" }));
+    expect(screen.getByText("O que esta tela mostra")).toBeInTheDocument();
+    expect(screen.queryByText("Senha da dona")).not.toBeInTheDocument();
+  });
+
+  test("mesa que só tinha bebida não vira cartão na tela da comida", () => {
+    salvarCategoriasDaTela(["Pratos principais"]);
+    DADOS.produtos = [{ id: "p-cerva", categoria: "Bebidas" }];
+    DADOS.pedidos = [pedidoMesa("a", 5, [{ id: "p-cerva", nome: "Cerveja", qtd: 2, preco: 8 }])];
+    montar();
+    expect(screen.queryByText("Mesa 5")).not.toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ import { db } from "../../firebase";
 import { L } from "../../loja";
 import { agruparMesas } from "../../utils/pedidosAgrupados";
 import CategoriasCozinha from "../../components/CategoriasCozinha";
+import { salvarCategoriasDaTela, useCategoriasDaTela } from "../../utils/telaCozinha";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
@@ -88,6 +89,9 @@ function Cozinha() {
   const [online, setOnline] = useState(typeof navigator === "undefined" || navigator.onLine !== false);
   const [som, setSom] = useState(sonsLigados());
   const [ajustes, setAjustes] = useState(false);
+  /** Praça desta tela: cozinheiro da comida e cara do bar cada um na sua. null = padrão da loja. */
+  const daTela = useCategoriasDaTela();
+  const [praca, setPraca] = useState(false);
   /** Cartões marcados agora, ainda dentro do tempo de desfazer: { [id]: { titulo, ids, volta } } */
   const [desfazer, setDesfazer] = useState(null);
   const vistos = useRef(null);
@@ -178,10 +182,16 @@ function Cozinha() {
     };
   }, []);
 
-  /** A cozinha faz esta categoria? Sem lista escolhida, faz tudo menos bebida. */
+  /** A LOJA manda esta categoria para a cozinha? Sem lista escolhida, tudo menos bebida. */
   const vaiParaCozinha = useCallback(
     (categoria) => (escolhidas ? escolhidas.includes(categoria) : !ehCategoriaDeBebida(categoria)),
     [escolhidas]
+  );
+
+  /** ESTA tela mostra esta categoria? A praça do aparelho manda; sem praça, vale o padrão da loja. */
+  const apareceAqui = useCallback(
+    (categoria) => (daTela ? daTela.includes(categoria) : vaiParaCozinha(categoria)),
+    [daTela, vaiParaCozinha]
   );
 
   /** Cartões para fazer: só o que ainda não ficou pronto, só com os itens que são da cozinha.
@@ -201,13 +211,19 @@ function Cozinha() {
           const cat = categoriaDoProduto[i.id ?? i.produtoId];
           // Item escrito na hora, fora do cardápio: não dá para saber a categoria, então vai para a
           // cozinha. Errar mostrando é melhor que errar escondendo um prato.
-          return cat === undefined ? true : vaiParaCozinha(cat);
+          return cat === undefined ? true : apareceAqui(cat);
         });
         return itens.length ? { ...p, itens } : null;
       })
       .filter(Boolean)
       .sort((a, b) => (Date.parse(a.salvoEm || "") || 0) - (Date.parse(b.salvoEm || "") || 0));
-  }, [pedidos, categoriaDoProduto, vaiParaCozinha]);
+  }, [pedidos, categoriaDoProduto, apareceAqui]);
+
+  // Trocar a praça muda a fila inteira de uma vez. Sem isto, os cartões que passaram a aparecer
+  // contariam como "pedido novo" e a tela apitaria à toa logo depois do ajuste.
+  useEffect(() => {
+    vistos.current = null;
+  }, [daTela]);
 
   // Som quando entra pedido novo. Na primeira carga não toca (senão apita tudo ao abrir a tela), e
   // vários juntos tocam uma vez só.
@@ -320,6 +336,11 @@ function Cozinha() {
         >
           {som ? "Som ligado" : "Som desligado"}
         </button>
+        {/* Sem senha de propósito: escolher a praça muda só o que ESTA tela mostra. Não mexe em
+            dado da loja nem em dinheiro, e o cozinheiro precisa poder acertar a tela dele sozinho. */}
+        <button type="button" className="cozinha-btn-barra" onClick={() => setPraca(true)}>
+          Esta tela
+        </button>
         <button type="button" className="cozinha-btn-barra" onClick={() => pedir("ajustes")}>
           Ajustes
         </button>
@@ -393,6 +414,48 @@ function Cozinha() {
       )}
 
       {pedindo && <TelaSenha cfg={cfgSenha} titulo="Senha da dona" emJanela onCancelar={() => setPedindo(null)} />}
+
+      {praca && (
+        <div className="cozinha-janela" role="dialog" aria-label="O que esta tela mostra">
+          <div className="cozinha-janela-caixa">
+            <h2>O que esta tela mostra</h2>
+            <p>
+              Para separar as praças: o cozinheiro da comida marca os pratos, o do bar marca as bebidas. Vale só neste aparelho
+              e não atrapalha as outras telas.
+            </p>
+            <div className="cozinha-lista">
+              {categorias.map((c) => (
+                <label key={c}>
+                  <input
+                    type="checkbox"
+                    checked={apareceAqui(c)}
+                    onChange={(e) =>
+                      salvarCategoriasDaTela(
+                        e.target.checked
+                          ? [...categorias.filter((x) => x !== c && apareceAqui(x)), c]
+                          : categorias.filter((x) => x !== c && apareceAqui(x))
+                      )
+                    }
+                  />
+                  {c}
+                </label>
+              ))}
+              {categorias.length === 0 && <p className="cozinha-aviso">Nenhuma categoria cadastrada ainda.</p>}
+            </div>
+            {daTela?.length === 0 && categorias.length > 0 && (
+              <p className="cozinha-aviso">Nada marcado: esta tela vai ficar vazia.</p>
+            )}
+            {daTela && (
+              <button type="button" className="cozinha-fechar" onClick={() => salvarCategoriasDaTela(null)}>
+                Voltar ao que a loja manda para a cozinha
+              </button>
+            )}
+            <button type="button" className="cozinha-fechar" onClick={() => setPraca(false)}>
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
 
       {ajustes && (
         <div className="cozinha-janela" role="dialog" aria-label="Ajustes da Tela de Cozinha">
