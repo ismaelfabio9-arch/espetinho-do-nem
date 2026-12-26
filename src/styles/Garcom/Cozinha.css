@@ -336,3 +336,16 @@
     overflow-y: auto;
   }
 }
+
+/* O motivo de a marcação não ter pegado. Vermelho: é recusa, não aviso. */
+.cozinha .cozinha-erro,
+.cozinha-janela .cozinha-erro {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}

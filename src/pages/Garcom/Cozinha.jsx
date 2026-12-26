@@ -18,6 +18,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { agruparMesas } from "../../utils/pedidosAgrupados";
+import CategoriasCozinha from "../../components/CategoriasCozinha";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
@@ -289,8 +290,15 @@ function Cozinha() {
   }, [pedindo, liberado, fazer]);
 
   async function salvarCategorias(lista) {
+    const antes = escolhidas;
     setEscolhidas(lista);
-    await setDoc(doc(db, ...L(), "configuracoes", "cozinha"), { categorias: lista, em: new Date().toISOString() }, { merge: true }).catch(() => {});
+    try {
+      await setDoc(doc(db, ...L(), "configuracoes", "cozinha"), { categorias: lista, em: new Date().toISOString() }, { merge: true });
+    } catch (e) {
+      // Volta ao que era e deixa o erro subir: quem mostra o motivo é CategoriasCozinha.
+      setEscolhidas(antes);
+      throw e;
+    }
   }
 
   return (
@@ -391,15 +399,7 @@ function Cozinha() {
           <div className="cozinha-janela-caixa">
             <h2>O que a cozinha faz</h2>
             <p>Marque as categorias que aparecem nesta tela. Bebida costuma ficar de fora.</p>
-            <div className="cozinha-lista">
-              {categorias.map((c) => (
-                <label key={c}>
-                  <input type="checkbox" checked={vaiParaCozinha(c)} onChange={(e) => salvarCategorias(e.target.checked ? [...categorias.filter((x) => vaiParaCozinha(x)), c] : categorias.filter((x) => x !== c && vaiParaCozinha(x)))} />
-                  {c}
-                </label>
-              ))}
-              {categorias.length === 0 && <p className="cozinha-aviso">Nenhuma categoria cadastrada ainda.</p>}
-            </div>
+            <CategoriasCozinha categorias={categorias} escolhidas={escolhidas} vaiParaCozinha={vaiParaCozinha} aoSalvar={salvarCategorias} />
             <button type="button" className="cozinha-fechar" onClick={() => setAjustes(false)}>
               Fechar
             </button>
