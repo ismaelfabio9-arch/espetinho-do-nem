@@ -2,13 +2,17 @@
 // garçom) em qualquer tela da equipe — não só no Painel. Não toca o que já estava lá ao abrir o sistema,
 // nem o pedido feito pela equipe (mesa, balcão, entrega): só o que o cliente faz.
 import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { collection, onSnapshot } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { liberarSomNoPrimeiroToque, meuAparelho, somDoAviso, tocarSom } from "../utils/sons";
 
 export default function AvisosSom() {
+  // A Tela de Cozinha toca o som dela mesma: aqui fica quieto para o aviso não sair duas vezes.
+  const naCozinha = useLocation().pathname.startsWith("/cozinha");
   useEffect(() => {
+    if (naCozinha) return;
     liberarSomNoPrimeiroToque();
     const eu = meuAparelho();
     let primeira = true;
@@ -33,6 +37,6 @@ export default function AvisosSom() {
       () => {}
     );
     return sair;
-  }, []);
+  }, [naCozinha]);
   return null;
 }

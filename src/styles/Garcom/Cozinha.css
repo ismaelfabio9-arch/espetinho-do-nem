@@ -1,0 +1,321 @@
+/* Tela de Cozinha: tablet na parede. Tudo grande, nada de rolar, alvo de toque folgado para quem
+   está com a mão molhada. As cores vêm do tema do sistema (App.css). */
+.cozinha {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  overflow: hidden;
+}
+
+.cozinha-barra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #111827;
+  color: #fff;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.cozinha-marca {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.cozinha-sem-net {
+  background: #b91c1c;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+.cozinha-fila {
+  margin-left: auto;
+  font-size: 16px;
+  color: #d1d5db;
+}
+.cozinha-fila strong {
+  font-size: 22px;
+  color: #fff;
+}
+.cozinha-btn-barra {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.cozinha-grade {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  align-content: start;
+  gap: 14px;
+  /* Rolar é ruim (mão suja não rola), por isso só entram CABEM cartões. Mas se um pedido vier com
+     muita coisa, rolar ainda é melhor do que cortar um prato ou uma observação. */
+  overflow-y: auto;
+}
+
+.cozinha-cartao {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--card);
+  border: 3px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+}
+/* A cor repete o que o relógio já diz, para ninguém precisar ler número nenhum. */
+.cozinha-atencao {
+  border-color: #b45309;
+  background: #fffbeb;
+}
+.cozinha-atraso {
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+
+.cozinha-topo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.cozinha-mesa {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #111827;
+}
+.cozinha-tempo {
+  margin-left: auto;
+  font-size: 19px;
+  font-weight: 800;
+  color: #6b7280;
+  white-space: nowrap;
+}
+.cozinha-atencao .cozinha-tempo {
+  color: #b45309;
+}
+.cozinha-atraso .cozinha-tempo {
+  color: #b91c1c;
+}
+
+.cozinha-itens {
+  flex: 1 1 auto;
+  margin-top: 10px;
+}
+.cozinha-item + .cozinha-item {
+  margin-top: 8px;
+}
+.cozinha-item-nome {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.25;
+}
+.cozinha-item-det {
+  display: block;
+  font-size: 15px;
+  color: #4b5563;
+  line-height: 1.25;
+}
+.cozinha-novo {
+  margin-left: 8px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border-radius: 5px;
+  padding: 2px 6px;
+  vertical-align: middle;
+}
+/* Observação é onde o prato volta: fica impossível de não ver. */
+.cozinha-obs {
+  display: block;
+  margin-top: 5px;
+  background: #fef3c7;
+  border-left: 5px solid #b45309;
+  padding: 6px 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #78350f;
+  line-height: 1.25;
+}
+
+.cozinha-pronto {
+  flex-shrink: 0;
+  margin-top: 12px;
+  width: 100%;
+  min-height: 60px;
+  border: 0;
+  border-radius: 11px;
+  background: #15803d;
+  color: #fff;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.cozinha-pronto:active {
+  background: #166534;
+}
+
+.cozinha-esperando {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 3px dashed #9ca3af;
+  border-radius: 16px;
+  background: transparent;
+  color: #4b5563;
+  text-align: center;
+}
+.cozinha-esperando strong {
+  font-size: 38px;
+  font-weight: 800;
+}
+.cozinha-esperando span {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cozinha-vazio {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* Dedo escorrega: dá para voltar atrás por alguns segundos. */
+.cozinha-desfazer {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #111827;
+  color: #fff;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 12px 30px rgba(17, 24, 39, 0.35);
+}
+.cozinha-desfazer button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: #fff;
+  color: #111827;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cozinha-janela {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.cozinha-janela-caixa {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 22px;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+}
+.cozinha-janela-caixa h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.cozinha-janela-caixa p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.cozinha-lista {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cozinha-lista label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 17px;
+  cursor: pointer;
+}
+.cozinha-lista input {
+  width: 22px;
+  height: 22px;
+}
+.cozinha-aviso {
+  font-size: 15px;
+  color: var(--muted);
+}
+.cozinha-fechar {
+  margin-top: 16px;
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: 11px;
+  background: #111827;
+  color: #fff;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Tablet em pé e celular: duas colunas, depois uma. */
+@media (max-width: 900px) {
+  .cozinha-grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .cozinha-grade {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    overflow-y: auto;
+  }
+}

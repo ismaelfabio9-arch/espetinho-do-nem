@@ -424,6 +424,17 @@ function Config() {
         </div>
       </Link>
 
+      <Link to="/cozinha" style={{ textDecoration: "none" }}>
+        <div className="config-card">
+          <div className="config-icon">👩‍🍳</div>
+          <div>
+            <h2>Tela de Cozinha</h2>
+            <p>Para quem não tem impressora na cozinha: o pedido aparece num tablet lá dentro e a cozinha toca em "Pronto".</p>
+            <strong>Abrir a Tela de Cozinha</strong>
+          </div>
+        </div>
+      </Link>
+
       <SonsConfig />
 
       <div className="config-card">

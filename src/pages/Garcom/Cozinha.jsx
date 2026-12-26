@@ -1,0 +1,338 @@
+// Tela de Cozinha: o tablet (ou computador) que fica na parede da cozinha, para a loja que não tem
+// impressora lá dentro. Mostra só o que está para fazer, em cartão grande, sem preço e sem nada de
+// dinheiro: se alguém tocar errado, nada de ruim acontece.
+//
+// Regras que vieram da conversa com a loja, e por quê:
+// - Um cartão por mesa, igual à comanda de papel que a cozinha já conhece (a mesma conta da tela de
+//   Pedidos: utils/pedidosAgrupados).
+// - Mais velho primeiro, sempre na mesma ordem. Nada de ordenar por outra coisa.
+// - Não rola a tela: mão suja não rola. Os que não couberem ficam contados em "+N esperando".
+// - A cor diz o que o relógio diria: branco, amarelo passando do tempo, vermelho atrasado.
+// - Observação ("sem feijão") em caixa amarela, porque é onde a cozinha erra e o prato volta.
+// - Um toque só: entrar na tela já conta como "Em preparo", e o único toque é o PRONTO.
+// - Bebida não aparece. A cozinha não faz cerveja, e num cardápio com 6 categorias de bebida a tela
+//   viraria lixo na primeira noite. O dono ajusta a lista em "Ajustes" nesta própria tela.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { collection, doc, onSnapshot, setDoc, updateDoc } from "../../firestore";
+import { db } from "../../firebase";
+import { L } from "../../loja";
+import { agruparMesas } from "../../utils/pedidosAgrupados";
+import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
+import { registrar } from "../../utils/registro";
+import { liberarSomNoPrimeiroToque, ligarSons, sonsLigados, tocarSom } from "../../utils/sons";
+import "../../styles/Garcom/Cozinha.css";
+
+/** Passando disso o cartão fica amarelo; do segundo, vermelho. */
+const MIN_ATENCAO = 10;
+const MIN_ATRASO = 15;
+/** Cabem na tela sem rolar, em cartão grande o bastante para ler de longe. O resto espera. */
+const CABEM = 6;
+/** Tempo para desfazer um PRONTO tocado sem querer. */
+const DESFAZER_MS = 10000;
+
+const minutosDe = (iso, agora) => Math.max(0, Math.floor((agora - (Date.parse(iso || "") || agora)) / 60000));
+const nivelDe = (min) => (min >= MIN_ATRASO ? "atraso" : min >= MIN_ATENCAO ? "atencao" : "ok");
+
+/** Nome do cartão: "Mesa 7", "Balcão · Hellen", "Entrega #12". Sem valor nenhum. */
+function tituloDoPedido(p, nomesMesas) {
+  if (p.tipo === "mesa") {
+    const cliente = nomesMesas[String(p.mesa)];
+    return `Mesa ${p.mesa}${cliente ? ` · ${cliente}` : ""}`;
+  }
+  if (p.tipo === "entrega") return `${p.modo === "retirada" ? "Retirada" : "Entrega"}${p.numero ? ` #${p.numero}` : ""}${p.cliente ? ` · ${p.cliente}` : ""}`;
+  if (p.titulo) return p.titulo;
+  return `Balcão${p.cliente ? ` · ${p.cliente}` : ""}`;
+}
+
+/** A observação do item ("Obs.: sem feijão", "sem cebola") sai da lista de detalhes para a faixa amarela. */
+function separarObservacao(detalhes) {
+  const aviso = [];
+  const resto = [];
+  for (const d of detalhes || []) {
+    if (/^obs\.?:/i.test(d) || /^sem\s/i.test(d)) aviso.push(d.replace(/^obs\.?:\s*/i, ""));
+    else resto.push(d);
+  }
+  return { aviso, resto };
+}
+
+function Cozinha() {
+  const [pedidos, setPedidos] = useState([]);
+  const [nomesMesas, setNomesMesas] = useState({});
+  /** id do produto -> categoria. O item salvo no pedido não guarda a categoria, só o id do produto. */
+  const [categoriaDoProduto, setCategoriaDoProduto] = useState({});
+  const [categorias, setCategorias] = useState([]);
+  /** Categorias que a cozinha faz. null = ainda não escolheram: vale o padrão (tudo menos bebida). */
+  const [escolhidas, setEscolhidas] = useState(null);
+  const [agora, setAgora] = useState(Date.now());
+  const [online, setOnline] = useState(typeof navigator === "undefined" || navigator.onLine !== false);
+  const [som, setSom] = useState(sonsLigados());
+  const [ajustes, setAjustes] = useState(false);
+  /** Cartões marcados agora, ainda dentro do tempo de desfazer: { [id]: { titulo, ids, volta } } */
+  const [desfazer, setDesfazer] = useState(null);
+  const vistos = useRef(null);
+
+  // Relógio do "há X min".
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 20000);
+    return () => clearInterval(t);
+  }, []);
+
+  // A tela do tablet não pode apagar no meio do serviço, senão a cozinha acha que o sistema quebrou.
+  useEffect(() => {
+    let trava = null;
+    let vivo = true;
+    const pegar = () => {
+      if (!navigator.wakeLock?.request) return;
+      navigator.wakeLock
+        .request("screen")
+        .then((t) => {
+          if (!vivo) return t.release().catch(() => {});
+          trava = t;
+        })
+        .catch(() => {});
+    };
+    const devolta = () => document.visibilityState === "visible" && !trava && pegar();
+    pegar();
+    document.addEventListener("visibilitychange", devolta);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", devolta);
+      trava?.release?.().catch(() => {});
+    };
+  }, []);
+
+  // Internet caindo é normal em cozinha. Tem que aparecer, senão os pedidos entram calados.
+  useEffect(() => {
+    const sobe = () => setOnline(true);
+    const cai = () => setOnline(false);
+    window.addEventListener("online", sobe);
+    window.addEventListener("offline", cai);
+    return () => {
+      window.removeEventListener("online", sobe);
+      window.removeEventListener("offline", cai);
+    };
+  }, []);
+
+  useEffect(() => {
+    liberarSomNoPrimeiroToque();
+    const sairPedidos = onSnapshot(
+      collection(db, ...L(), "pedidos"),
+      (snap) => setPedidos(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {}
+    );
+    const sairMesas = onSnapshot(
+      collection(db, ...L(), "mesas"),
+      (snap) => {
+        const nomes = {};
+        snap.docs.forEach((d) => (nomes[d.id] = d.data().cliente || ""));
+        setNomesMesas(nomes);
+      },
+      () => {}
+    );
+    const sairProdutos = onSnapshot(
+      collection(db, ...L(), "produtos"),
+      (snap) => {
+        const porId = {};
+        const nomes = new Set();
+        snap.docs.forEach((d) => {
+          const cat = String(d.data().categoria || "");
+          porId[d.id] = cat;
+          if (cat) nomes.add(cat);
+        });
+        setCategoriaDoProduto(porId);
+        setCategorias([...nomes].sort((a, b) => a.localeCompare(b, "pt-BR")));
+      },
+      () => {}
+    );
+    const sairConfig = onSnapshot(
+      doc(db, ...L(), "configuracoes", "cozinha"),
+      (s) => setEscolhidas(Array.isArray(s.data()?.categorias) ? s.data().categorias : null),
+      () => setEscolhidas(null)
+    );
+    return () => {
+      sairPedidos();
+      sairMesas();
+      sairProdutos();
+      sairConfig();
+    };
+  }, []);
+
+  /** A cozinha faz esta categoria? Sem lista escolhida, faz tudo menos bebida. */
+  const vaiParaCozinha = useCallback(
+    (categoria) => (escolhidas ? escolhidas.includes(categoria) : !ehCategoriaDeBebida(categoria)),
+    [escolhidas]
+  );
+
+  /** Cartões para fazer: só o que ainda não ficou pronto, só com os itens que são da cozinha. */
+  const fila = useMemo(() => {
+    const emAberto = pedidos.filter((p) => {
+      const st = String(p.status || "aberto");
+      return st !== "Pronto" && st !== "Entregue" && st !== "Cancelado" && !p.ajuste;
+    });
+    return agruparMesas(emAberto)
+      .map((p) => {
+        const itens = (p.itens || []).filter((i) => {
+          const cat = categoriaDoProduto[i.id ?? i.produtoId];
+          // Item escrito na hora, fora do cardápio: não dá para saber a categoria, então vai para a
+          // cozinha. Errar mostrando é melhor que errar escondendo um prato.
+          return cat === undefined ? true : vaiParaCozinha(cat);
+        });
+        return itens.length ? { ...p, itens } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => (Date.parse(a.salvoEm || "") || 0) - (Date.parse(b.salvoEm || "") || 0));
+  }, [pedidos, categoriaDoProduto, vaiParaCozinha]);
+
+  // Som quando entra pedido novo. Na primeira carga não toca (senão apita tudo ao abrir a tela), e
+  // vários juntos tocam uma vez só.
+  useEffect(() => {
+    const agoraIds = new Set(fila.map((p) => p.id));
+    if (vistos.current === null) {
+      vistos.current = agoraIds;
+      return;
+    }
+    const novos = [...agoraIds].filter((id) => !vistos.current.has(id));
+    vistos.current = agoraIds;
+    if (novos.length && sonsLigados()) tocarSom("mesa");
+  }, [fila]);
+
+  const mostrados = fila.slice(0, CABEM);
+  const esperando = Math.max(0, fila.length - CABEM);
+
+  async function marcarPronto(p) {
+    const ids = p.ids?.length ? p.ids : [p.id];
+    const volta = {};
+    for (const id of ids) volta[id] = pedidos.find((x) => x.id === id)?.status || "aberto";
+    await Promise.all(ids.map((id) => updateDoc(doc(db, ...L(), "pedidos", id), { status: "Pronto" }).catch(() => {})));
+    registrar({ area: "pedidos", acao: "Cozinha marcou pronto", texto: tituloDoPedido(p, nomesMesas), depois: "Pronto" });
+    setDesfazer({ titulo: tituloDoPedido(p, nomesMesas), volta });
+  }
+
+  async function desfazerPronto() {
+    const alvo = desfazer;
+    setDesfazer(null);
+    if (!alvo) return;
+    await Promise.all(Object.entries(alvo.volta).map(([id, status]) => updateDoc(doc(db, ...L(), "pedidos", id), { status }).catch(() => {})));
+    registrar({ area: "pedidos", acao: "Cozinha desfez o pronto", texto: alvo.titulo });
+  }
+
+  useEffect(() => {
+    if (!desfazer) return;
+    const t = setTimeout(() => setDesfazer(null), DESFAZER_MS);
+    return () => clearTimeout(t);
+  }, [desfazer]);
+
+  async function salvarCategorias(lista) {
+    setEscolhidas(lista);
+    await setDoc(doc(db, ...L(), "configuracoes", "cozinha"), { categorias: lista, em: new Date().toISOString() }, { merge: true }).catch(() => {});
+  }
+
+  return (
+    <div className="cozinha">
+      <header className="cozinha-barra">
+        <span className="cozinha-marca">COZINHA</span>
+        {!online && <span className="cozinha-sem-net">SEM INTERNET — pedido novo pode demorar a aparecer</span>}
+        <span className="cozinha-fila">
+          <strong>{fila.length}</strong> na fila
+        </span>
+        <button
+          type="button"
+          className="cozinha-btn-barra"
+          onClick={() => {
+            ligarSons(!som);
+            setSom(!som);
+          }}
+          aria-label={som ? "Desligar o som dos avisos" : "Ligar o som dos avisos"}
+        >
+          {som ? "Som ligado" : "Som desligado"}
+        </button>
+        <button type="button" className="cozinha-btn-barra" onClick={() => setAjustes(true)}>
+          Ajustes
+        </button>
+        <Link to="/" className="cozinha-btn-barra">
+          Sair
+        </Link>
+      </header>
+
+      {fila.length === 0 ? (
+        <p className="cozinha-vazio">Nada para fazer agora.</p>
+      ) : (
+        <div className="cozinha-grade">
+          {mostrados.map((p) => {
+            const min = minutosDe(p.salvoEm, agora);
+            return (
+              <article key={p.id} className={`cozinha-cartao cozinha-${nivelDe(min)}`}>
+                <div className="cozinha-topo">
+                  <span className="cozinha-mesa">{tituloDoPedido(p, nomesMesas)}</span>
+                  <span className="cozinha-tempo">{min === 0 ? "agora" : `${min} min`}</span>
+                </div>
+                <div className="cozinha-itens">
+                  {p.itens.map((i, n) => {
+                    const { nome, detalhes } = partesDoItem(i);
+                    const { aviso, resto } = separarObservacao(detalhes);
+                    return (
+                      <div key={n} className="cozinha-item">
+                        <span className="cozinha-item-nome">
+                          {Number(i.qtd || 0)}x {nome}
+                          {i.acrescentado > 0 && <span className="cozinha-novo">ITEM NOVO</span>}
+                        </span>
+                        {resto.length > 0 && <span className="cozinha-item-det">{resto.join(" · ")}</span>}
+                        {aviso.length > 0 && <span className="cozinha-obs">{aviso.join(" · ")}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+                <button type="button" className="cozinha-pronto" onClick={() => marcarPronto(p)}>
+                  PRONTO
+                </button>
+              </article>
+            );
+          })}
+          {esperando > 0 && (
+            <div className="cozinha-esperando">
+              <strong>+{esperando}</strong>
+              <span>
+                esperando
+                <br />
+                entram quando sair um pronto
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {desfazer && (
+        <div className="cozinha-desfazer" role="status">
+          <span>{desfazer.titulo} saiu da fila.</span>
+          <button type="button" onClick={desfazerPronto}>
+            Desfazer
+          </button>
+        </div>
+      )}
+
+      {ajustes && (
+        <div className="cozinha-janela" role="dialog" aria-label="Ajustes da Tela de Cozinha">
+          <div className="cozinha-janela-caixa">
+            <h2>O que a cozinha faz</h2>
+            <p>Marque as categorias que aparecem nesta tela. Bebida costuma ficar de fora.</p>
+            <div className="cozinha-lista">
+              {categorias.map((c) => (
+                <label key={c}>
+                  <input type="checkbox" checked={vaiParaCozinha(c)} onChange={(e) => salvarCategorias(e.target.checked ? [...categorias.filter((x) => vaiParaCozinha(x)), c] : categorias.filter((x) => x !== c && vaiParaCozinha(x)))} />
+                  {c}
+                </label>
+              ))}
+              {categorias.length === 0 && <p className="cozinha-aviso">Nenhuma categoria cadastrada ainda.</p>}
+            </div>
+            <button type="button" className="cozinha-fechar" onClick={() => setAjustes(false)}>
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Cozinha;

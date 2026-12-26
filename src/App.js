@@ -12,6 +12,7 @@ import Dashboard from "./pages/Garcom/Dashboard";
 import MesaDetalhe from "./pages/Garcom/MesaDetalhe";
 import Viagem from "./pages/Garcom/Viagem";
 import Pedidos from "./pages/Garcom/Pedidos";
+import Cozinha from "./pages/Garcom/Cozinha";
 import Balcao from "./pages/Garcom/Balcao";
 import Mesas from "./pages/Garcom/Mesas";
 import Config from "./pages/Garcom/Config";
@@ -170,6 +171,7 @@ function TelasEquipe() {
     <Routes>
       <Route path="/" element={<Dashboard />} />
       <Route path="/pedidos" element={<Pedidos />} />
+      <Route path="/cozinha" element={<Cozinha />} />
       <Route path="/balcao" element={<Balcao />} />
       <Route path="/mesas" element={<Mesas />} />
       <Route path="/config" element={<Config />} />
