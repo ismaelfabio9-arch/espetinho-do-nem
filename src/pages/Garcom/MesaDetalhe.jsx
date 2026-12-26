@@ -42,6 +42,7 @@ import { ajustarPartes, falta as faltaDaConta, textoPagamentos, totalPago as tot
 import { MONTAGEM_ALMOCO, detalhesMontagem, nomeMeioAMeio, textoDoItem, emojiCategoria, pratosSemMontagem, sugestoesBebida, abreEscolha, comMeioAMeio } from "../../utils/montagem";
 import { baixarInsumos } from "../../utils/insumos";
 import { meuAparelho } from "../../utils/sons";
+import { meuNome } from "../../utils/quemSou";
 import { MOTIVOS_PEDIDO, registrar } from "../../utils/registro";
 import { registrarOcorrencia } from "../../utils/ocorrencias";
 import { useFotos } from "../../utils/fotos";
@@ -680,8 +681,10 @@ if (pedidosDaMesa.length === 0) {
       lancamentos: 0,
       status: "aberto",
       salvoEm: new Date().toISOString(),
-      // Quem lançou: a mesa é de quem atendeu, então o aviso de "pronto" volta só para este aparelho.
+      // Quem lançou: a mesa é de quem atendeu. O aparelho serve para o aviso de "pronto" voltar só
+      // para ele; o nome é o que a cozinha lê no cartão.
       por: meuAparelho(),
+      porNome: meuNome(),
       criadoEm: serverTimestamp(),
     });
   }
@@ -773,8 +776,10 @@ if (pedidosDaMesa.length === 0) {
         lancamentos: 1,
         status: "aberto",
         salvoEm: new Date().toISOString(),
-        // Quem lançou: a mesa é de quem atendeu, então o aviso de "pronto" volta só para este aparelho.
+        // Quem lançou: a mesa é de quem atendeu. O aparelho serve para o aviso de "pronto" voltar só
+        // para ele; o nome é o que a cozinha lê no cartão.
         por: meuAparelho(),
+        porNome: meuNome(),
         criadoEm: serverTimestamp(),
       });
 

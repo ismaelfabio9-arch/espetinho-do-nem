@@ -45,6 +45,8 @@ export function agruparMesas(lista) {
         ids: docs.map((d) => d.id),
         // Quem lançou nesta mesa. Dois garçons na mesma mesa: os dois são avisados.
         pors: [...new Set(docs.map((d) => d.por).filter(Boolean))],
+        // Os nomes, para a cozinha ver de quem é a mesa.
+        porNomes: [...new Set(docs.map((d) => String(d.porNome || "").trim()).filter(Boolean))],
         ajuste: false,
         status: PASSOS_MESA[menor],
         itens: novos ? itens.map((i) => (novos.has(chaveDoItem(i)) ? { ...i, acrescentado: Math.min(novos.get(chaveDoItem(i)), qtd(i)) } : i)) : itens,

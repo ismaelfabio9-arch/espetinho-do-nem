@@ -341,3 +341,35 @@ describe("avisar quem lançou quando o prato fica pronto", () => {
     expect(avisados).toHaveLength(0);
   });
 });
+
+describe("o nome de quem lançou, no cartão da cozinha", () => {
+  test("mostra o nome junto da mesa", () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }], { por: "cel", porNome: "João" })];
+    montar();
+    expect(screen.getByText("João")).toBeInTheDocument();
+  });
+
+  test("dois garçons na mesma mesa: os dois nomes", () => {
+    DADOS.pedidos = [
+      pedidoMesa("a1", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }], { porNome: "João", minutos: 6 }),
+      pedidoMesa("a2", 7, [{ id: "p-batata", nome: "Batata frita", qtd: 1, preco: 1 }], { porNome: "Maria", minutos: 3 }),
+    ];
+    montar();
+    expect(screen.getByText("João · Maria")).toBeInTheDocument();
+  });
+
+  test("o mesmo garçom lançando duas vezes não repete o nome", () => {
+    DADOS.pedidos = [
+      pedidoMesa("a1", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }], { porNome: "João", minutos: 6 }),
+      pedidoMesa("a2", 7, [{ id: "p-batata", nome: "Batata frita", qtd: 1, preco: 1 }], { porNome: "João", minutos: 3 }),
+    ];
+    montar();
+    expect(screen.getByText("João")).toBeInTheDocument();
+  });
+
+  test("pedido antigo, sem nome: o cartão não mostra linha vazia", () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }])];
+    const { container } = montar();
+    expect(container.querySelector(".cozinha-quem")).toBeNull();
+  });
+});

@@ -126,6 +126,15 @@
   color: #b91c1c;
 }
 
+/* Quem lançou a mesa. Discreto: a cozinha lê o prato primeiro, o nome só importa quando sai. */
+.cozinha .cozinha-quem {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #4b5563;
+}
+
 .cozinha-itens {
   flex: 1 1 auto;
   margin-top: 10px;

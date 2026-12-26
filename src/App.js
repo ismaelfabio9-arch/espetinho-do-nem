@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { bloquear as bloquearSenha } from "./utils/senhaDona";
 import TrancaCozinha from "./components/TrancaCozinha";
 import AvisoPronto from "./components/AvisoPronto";
+import PerguntarNome from "./components/PerguntarNome";
 import "./App.css";
 import Dashboard from "./pages/Garcom/Dashboard";
 import MesaDetalhe from "./pages/Garcom/MesaDetalhe";
@@ -171,6 +172,7 @@ function TelasEquipe() {
     <FundoLoja />
     <AvisosSom />
     <AvisoPronto />
+    <PerguntarNome />
     <AutoImpressaoEntrega />
     <Routes>
       <Route path="/" element={<Dashboard />} />

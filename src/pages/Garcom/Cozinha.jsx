@@ -48,6 +48,12 @@ function tituloDoPedido(p, nomesMesas) {
   return `Balcão${p.cliente ? ` · ${p.cliente}` : ""}`;
 }
 
+/** Quem lançou a mesa, para a cozinha chamar a pessoa certa. Vazio nos pedidos antigos e nos do QR. */
+function quemLancou(p) {
+  const nomes = p.porNomes?.length ? p.porNomes : p.porNome ? [String(p.porNome)] : [];
+  return nomes.join(" · ");
+}
+
 /** A observação do item ("Obs.: sem feijão", "sem cebola") sai da lista de detalhes para a faixa amarela. */
 function separarObservacao(detalhes) {
   const aviso = [];
@@ -327,6 +333,8 @@ function Cozinha() {
                   <span className="cozinha-mesa">{tituloDoPedido(p, nomesMesas)}</span>
                   <span className="cozinha-tempo">{min === 0 ? "agora" : `${min} min`}</span>
                 </div>
+                {/* De quem é a mesa: a cozinha vê na hora quem chamar quando o prato sai. */}
+                {quemLancou(p) && <span className="cozinha-quem">{quemLancou(p)}</span>}
                 <div className="cozinha-itens">
                   {p.itens.map((i, n) => {
                     const { nome, detalhes } = partesDoItem(i);

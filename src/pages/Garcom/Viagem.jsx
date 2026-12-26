@@ -17,6 +17,7 @@ import { registrar } from "../../utils/registro";
 import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import { meuAparelho } from "../../utils/sons";
+import { meuNome } from "../../utils/quemSou";
 import "../../styles/Garcom/MesaDetalhe.css";
 import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
@@ -422,8 +423,9 @@ function Viagem({ modo = "balcao", topo = null }) {
     const referencia = d.referencia.trim();
     const obs = d.obs.trim();
     const dadosPedido = {
-      // Quem lançou: o aviso de "pronto" volta só para este aparelho.
+      // Quem lançou: o aparelho recebe o aviso de "pronto"; o nome aparece para a cozinha.
       por: meuAparelho(),
+      porNome: meuNome(),
       idLocal: agora,
       tipo: "entrega",
       modo: "entrega",
@@ -632,8 +634,9 @@ function Viagem({ modo = "balcao", topo = null }) {
       : "Pedido Viagem";
 
     const dadosPedido = {
-      // Quem lançou: o aviso de "pronto" volta só para este aparelho.
+      // Quem lançou: o aparelho recebe o aviso de "pronto"; o nome aparece para a cozinha.
       por: meuAparelho(),
+      porNome: meuNome(),
       idLocal: idPedido,
       tipo: "viagem",
       cliente: nomeCliente,

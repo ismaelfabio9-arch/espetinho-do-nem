@@ -1,0 +1,60 @@
+/* Perguntado uma vez só, antes de a pessoa começar a lançar pedido. */
+.nome-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  background: rgba(17, 24, 39, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.nome-caixa {
+  width: min(380px, 100%);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 22px;
+}
+.nome-caixa h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.nome-caixa p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.nome-caixa .nome-campo {
+  margin-top: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--border);
+  border-radius: 11px;
+  background: var(--card-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 19px;
+}
+.nome-caixa .nome-ok {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 11px;
+  background: #15803d;
+  color: #fff;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.nome-caixa .nome-ok:disabled {
+  opacity: 0.5;
+}
+.nome-caixa .nome-rodape {
+  margin-top: 10px;
+  font-size: 13px;
+}
