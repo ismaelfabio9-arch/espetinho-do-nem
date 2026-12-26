@@ -24,6 +24,7 @@ jest.mock("../../components/SenhaDona", () => ({
   TelaSenha: () => <p>pedindo a senha</p>,
 }));
 jest.mock("../../utils/sons", () => ({
+  meuAparelho: () => "tablet-da-cozinha",
   liberarSomNoPrimeiroToque: jest.fn(),
   ligarSons: jest.fn(),
   sonsLigados: () => true,
@@ -33,8 +34,15 @@ jest.mock("../../utils/sons", () => ({
 // Cada coleção/documento devolve o que o teste pôs em DADOS, na hora em que a tela escuta.
 const DADOS = { pedidos: [], mesas: [], produtos: [], cozinha: null };
 const gravados = [];
+/** Avisos que a tela mandou (notificacoes). */
+const avisados = [];
 
 jest.mock("../../firestore", () => ({
+  serverTimestamp: () => "agora",
+  addDoc: (ref, dados) => {
+    if (ref.nome === "notificacoes") avisados.push(dados);
+    return Promise.resolve({ id: "novo" });
+  },
   collection: (_db, ...p) => ({ tipo: "col", nome: p[p.length - 1] }),
   doc: (_db, ...p) => ({ tipo: "doc", nome: p[p.length - 1], id: p[p.length - 1] }),
   onSnapshot: (ref, ok) => {
@@ -85,6 +93,7 @@ beforeEach(() => {
   DADOS.produtos = PRODUTOS;
   DADOS.cozinha = null;
   gravados.length = 0;
+  avisados.length = 0;
   ligarModoCozinha(false);
   mockSenha.cfg = {};
   mockSenha.liberado = null;
@@ -294,5 +303,41 @@ describe("modo cozinha (este aparelho é só da cozinha)", () => {
     montar();
     await userEvent.click(screen.getByRole("button", { name: "Ajustes" }));
     expect(screen.getByText("O que a cozinha faz")).toBeInTheDocument();
+  });
+});
+
+describe("avisar quem lançou quando o prato fica pronto", () => {
+  test("o aviso vai só para o aparelho que lançou a mesa", async () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }], { por: "cel-do-joao" })];
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "PRONTO" }));
+    await waitFor(() => expect(avisados).toHaveLength(1));
+    expect(avisados[0]).toMatchObject({ tipo: "pronto", som: "garcom", paras: ["cel-do-joao"] });
+    expect(avisados[0].mensagem).toMatch(/Mesa 7/);
+  });
+
+  test("dois garçons lançaram na mesma mesa: os dois são avisados", async () => {
+    DADOS.pedidos = [
+      pedidoMesa("a1", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }], { por: "cel-do-joao", minutos: 6 }),
+      pedidoMesa("a2", 7, [{ id: "p-batata", nome: "Batata frita", qtd: 1, preco: 1 }], { por: "cel-da-maria", minutos: 3 }),
+    ];
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "PRONTO" }));
+    await waitFor(() => expect(avisados).toHaveLength(1));
+    expect(avisados[0].paras.sort()).toEqual(["cel-da-maria", "cel-do-joao"]);
+  });
+
+  test("pedido sem dono (cliente no QR): vai sem destinatário, e aí todo mundo é avisado", async () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }])];
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "PRONTO" }));
+    await waitFor(() => expect(avisados).toHaveLength(1));
+    expect(avisados[0].paras).toEqual([]);
+  });
+
+  test("o aviso não vai antes de o pedido virar Pronto de verdade", async () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 1 }], { por: "cel-do-joao" })];
+    montar();
+    expect(avisados).toHaveLength(0);
   });
 });

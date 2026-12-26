@@ -43,6 +43,8 @@ export function agruparMesas(lista) {
         ...ultimo,
         id: docs[0].id,
         ids: docs.map((d) => d.id),
+        // Quem lançou nesta mesa. Dois garçons na mesma mesa: os dois são avisados.
+        pors: [...new Set(docs.map((d) => d.por).filter(Boolean))],
         ajuste: false,
         status: PASSOS_MESA[menor],
         itens: novos ? itens.map((i) => (novos.has(chaveDoItem(i)) ? { ...i, acrescentado: Math.min(novos.get(chaveDoItem(i)), qtd(i)) } : i)) : itens,

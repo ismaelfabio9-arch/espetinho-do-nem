@@ -14,13 +14,13 @@
 //   viraria lixo na primeira noite. O dono ajusta a lista em "Ajustes" nesta própria tela.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { collection, doc, onSnapshot, setDoc, updateDoc } from "../../firestore";
+import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { agruparMesas } from "../../utils/pedidosAgrupados";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
-import { liberarSomNoPrimeiroToque, ligarSons, sonsLigados, tocarSom } from "../../utils/sons";
+import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
 import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
 import { useLiberado, useSenhaDona } from "../../utils/senhaDona";
 import { TelaSenha } from "../../components/SenhaDona";
@@ -213,12 +213,34 @@ function Cozinha() {
   const mostrados = fila.slice(0, CABEM);
   const esperando = Math.max(0, fila.length - CABEM);
 
+  /**
+   * Avisa que o prato saiu. Vai só para o aparelho de quem lançou: na loja cada um cuida das mesas
+   * que atendeu, então o garçom da Mesa 3 não quer apito da Mesa 10.
+   * Sem ninguém guardado (pedido feito pelo cliente no QR, ou lançado antes desta versão), avisa a
+   * equipe toda — melhor um apito a mais do que o prato esfriando no balcão.
+   */
+  function avisarQuemLancou(p) {
+    const paras = p.pors?.length ? p.pors : p.por ? [p.por] : [];
+    addDoc(collection(db, ...L(), "notificacoes"), {
+      tipo: "pronto",
+      som: "garcom",
+      paras,
+      mesa: p.tipo === "mesa" ? Number(p.mesa) : null,
+      mensagem: `${tituloDoPedido(p, nomesMesas)}: o prato está pronto`,
+      de: meuAparelho(),
+      lida: false,
+      horario: new Date().toISOString(),
+      criadoEm: serverTimestamp(),
+    }).catch(() => {});
+  }
+
   async function marcarPronto(p) {
     const ids = p.ids?.length ? p.ids : [p.id];
     const volta = {};
     for (const id of ids) volta[id] = pedidos.find((x) => x.id === id)?.status || "aberto";
     await Promise.all(ids.map((id) => updateDoc(doc(db, ...L(), "pedidos", id), { status: "Pronto" }).catch(() => {})));
     registrar({ area: "pedidos", acao: "Cozinha marcou pronto", texto: tituloDoPedido(p, nomesMesas), depois: "Pronto" });
+    avisarQuemLancou(p);
     setDesfazer({ titulo: tituloDoPedido(p, nomesMesas), volta });
   }
 

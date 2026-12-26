@@ -27,6 +27,8 @@ export default function AvisosSom() {
           if (ch.type !== "added") return;
           const n = ch.doc.data();
           if (n.de && n.de === eu) return;
+          // "Prato pronto" é do AvisoPronto, que toca só no aparelho de quem lançou o pedido.
+          if (n.tipo === "pronto") return;
           // Aviso velho (o aparelho ficou sem internet e recebeu tudo de uma vez): não toca.
           const quando = Date.parse(n.horario || "");
           if (quando && Date.now() - quando > 2 * 60 * 1000) return;

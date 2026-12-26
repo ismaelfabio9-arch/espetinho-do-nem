@@ -680,6 +680,8 @@ if (pedidosDaMesa.length === 0) {
       lancamentos: 0,
       status: "aberto",
       salvoEm: new Date().toISOString(),
+      // Quem lançou: a mesa é de quem atendeu, então o aviso de "pronto" volta só para este aparelho.
+      por: meuAparelho(),
       criadoEm: serverTimestamp(),
     });
   }
@@ -771,6 +773,8 @@ if (pedidosDaMesa.length === 0) {
         lancamentos: 1,
         status: "aberto",
         salvoEm: new Date().toISOString(),
+        // Quem lançou: a mesa é de quem atendeu, então o aviso de "pronto" volta só para este aparelho.
+        por: meuAparelho(),
         criadoEm: serverTimestamp(),
       });
 

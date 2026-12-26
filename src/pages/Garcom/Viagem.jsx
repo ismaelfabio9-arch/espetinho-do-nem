@@ -16,6 +16,7 @@ import {
 import { registrar } from "../../utils/registro";
 import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
+import { meuAparelho } from "../../utils/sons";
 import "../../styles/Garcom/MesaDetalhe.css";
 import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { disponivelAgora, useMinuto } from "../../utils/horario";
@@ -421,6 +422,8 @@ function Viagem({ modo = "balcao", topo = null }) {
     const referencia = d.referencia.trim();
     const obs = d.obs.trim();
     const dadosPedido = {
+      // Quem lançou: o aviso de "pronto" volta só para este aparelho.
+      por: meuAparelho(),
       idLocal: agora,
       tipo: "entrega",
       modo: "entrega",
@@ -629,6 +632,8 @@ function Viagem({ modo = "balcao", topo = null }) {
       : "Pedido Viagem";
 
     const dadosPedido = {
+      // Quem lançou: o aviso de "pronto" volta só para este aparelho.
+      por: meuAparelho(),
       idLocal: idPedido,
       tipo: "viagem",
       cliente: nomeCliente,
