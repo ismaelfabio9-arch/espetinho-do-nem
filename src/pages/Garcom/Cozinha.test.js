@@ -373,3 +373,47 @@ describe("o nome de quem lançou, no cartão da cozinha", () => {
     expect(container.querySelector(".cozinha-quem")).toBeNull();
   });
 });
+
+describe("o garçom tira um item da mesa", () => {
+  // Tirar um item não reescreve a mesa: entra um lançamento de "ajuste" com quantidade negativa.
+  const ajuste = (id, mesa, itens) => ({
+    id,
+    tipo: "mesa",
+    mesa,
+    status: "aberto",
+    ajuste: true,
+    salvoEm: new Date(Date.now() - 60000).toISOString(),
+    itens,
+  });
+
+  test("o prato cancelado sai da tela da cozinha", () => {
+    DADOS.pedidos = [
+      pedidoMesa("a", 4, [
+        { id: "p-file", nome: "Filé", qtd: 1, preco: 10 },
+        { id: "p-file", nome: "Macarronada", qtd: 1, preco: 10 },
+      ]),
+      ajuste("a-aj", 4, [{ id: "p-file", nome: "Macarronada", qtd: -1, preco: 10 }]),
+    ];
+    montar();
+    expect(screen.getByText(/Filé/)).toBeInTheDocument();
+    expect(screen.queryByText(/Macarronada/)).not.toBeInTheDocument();
+  });
+
+  test("tirou tudo: o cartão da mesa some", () => {
+    DADOS.pedidos = [
+      pedidoMesa("a", 4, [{ id: "p-file", nome: "Filé", qtd: 1, preco: 10 }]),
+      ajuste("a-aj", 4, [{ id: "p-file", nome: "Filé", qtd: -1, preco: 10 }]),
+    ];
+    montar();
+    expect(screen.queryByText("Mesa 4")).not.toBeInTheDocument();
+  });
+
+  test("tirou 1 de 3: ficam 2", () => {
+    DADOS.pedidos = [
+      pedidoMesa("a", 4, [{ id: "p-file", nome: "Filé", qtd: 3, preco: 10 }]),
+      ajuste("a-aj", 4, [{ id: "p-file", nome: "Filé", qtd: -1, preco: 10 }]),
+    ];
+    montar();
+    expect(screen.getByText("2x Filé")).toBeInTheDocument();
+  });
+});

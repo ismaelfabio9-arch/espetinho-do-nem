@@ -183,11 +183,16 @@ function Cozinha() {
     [escolhidas]
   );
 
-  /** Cartões para fazer: só o que ainda não ficou pronto, só com os itens que são da cozinha. */
+  /** Cartões para fazer: só o que ainda não ficou pronto, só com os itens que são da cozinha.
+   *
+   *  Os lançamentos de "ajuste" TÊM de entrar aqui. Quando o garçom tira um item da comanda, a
+   *  mesa não é reescrita: entra um ajuste com a quantidade negativa. Deixar o ajuste de fora era
+   *  somar só o que entrou e nunca o que saiu, e o prato cancelado continuava na tela da cozinha.
+   *  Quem faz a conta líquida é liquidar(), dentro de agruparMesas: o que zera some sozinho. */
   const fila = useMemo(() => {
     const emAberto = pedidos.filter((p) => {
       const st = String(p.status || "aberto");
-      return st !== "Pronto" && st !== "Entregue" && st !== "Cancelado" && !p.ajuste;
+      return st !== "Pronto" && st !== "Entregue" && st !== "Cancelado";
     });
     return agruparMesas(emAberto)
       .map((p) => {

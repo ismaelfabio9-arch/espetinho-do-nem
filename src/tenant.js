@@ -192,7 +192,7 @@ export function iniciarLogin() {
       query(collection(db, "mesasLojas"), where("memberEmails", "array-contains", email)),
       (snap) => {
         const lojas = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-        set({ lojas });
+        set({ lojas, falhaLista: null });
         if (ready) return;
         if (!lojas.length) return set({ status: "no-store" });
         const saved = lojas.find((l) => l.id === savedId());
@@ -200,7 +200,9 @@ export function iniciarLogin() {
         if (lojas.length === 1) return escolherLoja(lojas[0].id);
         set({ status: "choose" });
       },
-      () => set({ status: "no-store", lojas: [] })
+      // Leitura recusada é coisa muito diferente de "não está em nenhuma loja", e as duas caíam na
+      // mesma tela. Guardar o motivo é o que permite saber qual das duas aconteceu na loja.
+      (e) => set({ status: "no-store", lojas: [], falhaLista: String(e?.code || e?.message || "erro") })
     );
   });
 }

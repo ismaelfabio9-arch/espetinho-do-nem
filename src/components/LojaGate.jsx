@@ -43,6 +43,13 @@ export default function LojaGate({ children }) {
               A conta {t.user?.email || ""} não está em nenhuma loja do Sistema de Mesas. Peça ao dono da loja para cadastrar o seu e-mail
               em Configurações → Equipe, ou crie a sua loja.
             </p>
+            {/* Quando o banco recusou a leitura, a conta pode até estar na loja: a mensagem acima
+                enganaria. Mostra o motivo para a IFTech saber o que corrigir. */}
+            {t.falhaLista && (
+              <p style={{ color: "#b45309", fontSize: 14 }}>
+                A lista de lojas não pôde ser lida ({t.falhaLista}). Atualize a página; se continuar, avise a IFTech.
+              </p>
+            )}
             <a style={{ ...botao, lineHeight: "48px", textDecoration: "none" }} href="/ativar/espetinho">Criar minha loja</a>
             <button style={{ ...botao, background: "#eee", color: "#111" }} onClick={() => sair()}>Entrar com outra conta</button>
           </>
