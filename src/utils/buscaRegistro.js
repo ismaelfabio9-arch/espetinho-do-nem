@@ -24,3 +24,18 @@ export function combina(r, busca, quemFez) {
   const q = semAcento(String(busca || "").trim());
   return !q || textoBuscavel(r, quemFez).includes(q);
 }
+
+/**
+ * Os pedaços escondidos da linha que combinam com o que foi procurado.
+ *
+ * "Encerrou a mesa" guarda a lista de itens em detalhes, que a tela não mostra. Procurar
+ * "feijoada" trazia essa linha e a pessoa lia "Encerrou a mesa: R$ 40,90 · Pix", sem feijoada
+ * nenhuma à vista, e achava que a busca estava errada. Mostrar o trecho que combinou explica.
+ */
+export function trechosQueCombinam(r, busca) {
+  const q = semAcento(String(busca || "").trim());
+  if (!q) return [];
+  const visivel = semAcento([r?.acao, r?.texto, r?.motivo].filter(Boolean).join(" "));
+  if (visivel.includes(q)) return [];
+  return (r?.detalhes || []).filter((d) => semAcento(d).includes(q));
+}

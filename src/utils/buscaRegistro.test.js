@@ -33,3 +33,28 @@ test("linha sem nome não quebra a busca", () => {
 test("semAcento tira acento e baixa a caixa", () => {
   expect(semAcento("Ação É Ótimo")).toBe("acao e otimo");
 });
+
+describe("por que essa linha apareceu", () => {
+  const { trechosQueCombinam } = require("./buscaRegistro");
+  const encerrou = {
+    acao: "Encerrou a mesa",
+    texto: "Mesa 9: R$ 40,90 · Pix",
+    detalhes: ["1× Feijoada · R$ 30,00", "1× Coca-Cola Retornável 1L · R$ 10,90"],
+  };
+
+  test("mostra o item escondido que combinou", () => {
+    expect(trechosQueCombinam(encerrou, "feijoada")).toEqual(["1× Feijoada · R$ 30,00"]);
+  });
+
+  test("quando dá para ver na própria linha, não repete nada", () => {
+    expect(trechosQueCombinam({ acao: "Tirou da comanda", texto: "−1× Feijoada", detalhes: ["1× Feijoada"] }, "feijoada")).toEqual([]);
+  });
+
+  test("sem busca, não mostra trecho nenhum", () => {
+    expect(trechosQueCombinam(encerrou, "")).toEqual([]);
+  });
+
+  test("linha sem detalhes não quebra", () => {
+    expect(trechosQueCombinam({ acao: "Sangria" }, "feijoada")).toEqual([]);
+  });
+});

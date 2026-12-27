@@ -72,3 +72,6 @@ html body .reg :is(span, small, p, b, strong, h2, h3, em, i, li) { color: inheri
 .reg-celulares button:not(.reg-celulares-topo) { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: #16a34a; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .reg-celulares button.sec { background: transparent; border: 1px solid var(--rg-linha); color: inherit; }
 .reg-celulares button:disabled { opacity: 0.6; cursor: default; }
+
+/* O trecho escondido que combinou com a busca: explica por que a linha apareceu. */
+.reg-achou { display: block; font-size: 12.5px; color: var(--rg-mute); }

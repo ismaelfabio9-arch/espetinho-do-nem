@@ -6,8 +6,8 @@ import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
-import { porMesa, quemMexeu } from "../../utils/registroPorMesa";
-import { combina } from "../../utils/buscaRegistro";
+import { horaDe, porMesa, quemMexeu } from "../../utils/registroPorMesa";
+import { combina, trechosQueCombinam } from "../../utils/buscaRegistro";
 import { chaveEmail, quemFezLinha, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
 import { useTenant } from "../../tenant";
 import { periodo } from "../../utils/financas";
@@ -178,7 +178,7 @@ export default function Registro({ emRelatorio = false }) {
                     <div className="reg-txt">
                       <div className="reg-l1">
                         <strong>Mesa {g.mesa}</strong>
-                        <span className="reg-valor">{String(g.ultimaEm).slice(11, 16)}</span>
+                        <span className="reg-valor">{horaDe(g.ultimaEm)}</span>
                       </div>
                       <p className="reg-texto">
                         {g.linhas.length} {g.linhas.length === 1 ? "coisa feita" : "coisas feitas"}
@@ -189,10 +189,13 @@ export default function Registro({ emRelatorio = false }) {
                           <ul className="reg-det">
                             {g.linhas.map((r) => (
                               <li key={r.id} className={ATENCAO.test(r.acao) ? "nao" : ""}>
-                                <b>{String(r.em).slice(11, 16)}</b> {r.acao}
+                                <b>{horaDe(r.em)}</b> {r.acao}
                                 {r.texto ? `: ${r.texto}` : ""}
                                 {r.motivo ? ` (${r.motivo})` : ""}
                                 {quemFez(r) ? ` — ${quemFez(r)}` : ""}
+                                {trechosQueCombinam(r, busca).map((t) => (
+                                  <span key={t} className="reg-achou">{t}</span>
+                                ))}
                               </li>
                             ))}
                           </ul>
@@ -255,7 +258,7 @@ export default function Registro({ emRelatorio = false }) {
                         </div>
                       )}
                       <small className="reg-rodape">
-                        {new Date(r.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {quemFez(r)} · {a.nome}
+                        {horaDe(r.em)} · {quemFez(r)} · {a.nome}
                         {det.length > 0 || (r.texto || "").length > 90 ? <span className="reg-ver"> · {aberto ? "Ocultar" : "Detalhes"}</span> : null}
                       </small>
                     </div>

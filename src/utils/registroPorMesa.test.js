@@ -36,3 +36,41 @@ test("quem mexeu ignora linha sem nome", () => {
   const g = porMesa([l(6, "2026-12-27T20:22", "Tirou", ""), l(6, "2026-12-27T19:00", "Abriu", "Bn")]);
   expect(quemMexeu(g[0], (x) => x.porNome)).toEqual(["Bn"]);
 });
+
+describe("hora e ordem", () => {
+  const { horaDe, porMesa } = require("./registroPorMesa");
+
+  test("converte a hora do mundo para a hora do relógio da pessoa", () => {
+    const em = "2026-12-27T23:22:00.000Z";
+    expect(horaDe(em)).toBe(new Date(em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+  });
+
+  test("em Pernambuco, 23:22 do mundo é 20:22 do relógio", () => {
+    expect(horaDe("2026-12-27T23:22:00.000Z", "America/Recife")).toBe("20:22");
+  });
+
+  test("era isso que o corte do texto errava: ele mostrava 23:22", () => {
+    expect(String("2026-12-27T23:22:00.000Z").slice(11, 16)).toBe("23:22");
+  });
+
+  test("data estragada não quebra a tela", () => {
+    expect(horaDe("nada")).toBe("");
+    expect(horaDe(undefined)).toBe("");
+  });
+
+  test("dentro da mesa, a história vem do começo para o fim", () => {
+    const g = porMesa([
+      { mesa: 9, em: "2026-12-27T20:07", acao: "Encerrou a mesa" },
+      { mesa: 9, em: "2026-12-27T17:34", acao: "Abriu a mesa" },
+    ]);
+    expect(g[0].linhas.map((l) => l.acao)).toEqual(["Abriu a mesa", "Encerrou a mesa"]);
+  });
+
+  test("a mesa mexida por último continua em cima", () => {
+    const g = porMesa([
+      { mesa: 9, em: "2026-12-27T17:00", acao: "a" },
+      { mesa: 6, em: "2026-12-27T20:00", acao: "b" },
+    ]);
+    expect(g.map((x) => x.mesa)).toEqual(["6", "9"]);
+  });
+});
