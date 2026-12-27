@@ -8,6 +8,7 @@ import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
 import { horaDe, porMesa, quemMexeu } from "../../utils/registroPorMesa";
 import { combina, trechosQueCombinam } from "../../utils/buscaRegistro";
+import { resumoDoRegistro } from "../../utils/resumoRegistro";
 import { chaveEmail, quemFezLinha, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
 import { useTenant } from "../../tenant";
 import { periodo } from "../../utils/financas";
@@ -72,20 +73,7 @@ export default function Registro({ emRelatorio = false }) {
     );
   }, [lista, area, pessoa, busca, soAtencao, quemFez]);
 
-  // Resumo do período: o que mais importa para a dona.
-  const resumo = useMemo(() => {
-    const l = lista || [];
-    const soma = (re) => l.filter((r) => re.test(r.acao)).reduce((s, r) => s + Math.abs(Number(r.valor || 0)), 0);
-    const conta = (re) => l.filter((r) => re.test(r.acao)).length;
-    return [
-      { nome: "Sangrias", valor: soma(/^sangria$/i), vezes: conta(/^sangria$/i), cor: "neg" },
-      { nome: "Tirado da comanda", valor: soma(/tirou da comanda|diminuiu/i), vezes: conta(/tirou da comanda|diminuiu/i), cor: "neg" },
-      { nome: "Pagamentos desfeitos", valor: soma(/desfez/i), vezes: conta(/desfez/i), cor: "neg" },
-      { nome: "Perdas e saídas de comida", valor: soma(/perda|sa[ií]da sem venda/i), vezes: conta(/perda|sa[ií]da sem venda/i), cor: "neg" },
-      { nome: "Compras de ingrediente", valor: soma(/^compra$/i), vezes: conta(/^compra$/i), cor: "" },
-      { nome: "Preços mudados", valor: null, vezes: conta(/mudou o pre[cç]o/i), cor: "" },
-    ].filter((x) => x.vezes > 0);
-  }, [lista]);
+  const resumo = useMemo(() => resumoDoRegistro(lista), [lista]);
 
   // Agrupa por dia.
   const dias = useMemo(() => {
