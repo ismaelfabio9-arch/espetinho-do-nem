@@ -268,3 +268,6 @@ body.dark .pc-despesas li.repetida { background: #3a2a08; }
 .pc-despesas-dica { display: block; color: var(--muted) !important; font-size: 12px; }
 .cx-imprimir { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-weight: 700; cursor: pointer; }
 .cx-imprimir input { width: 20px; height: 20px; accent-color: #16a34a; }
+
+/* "3 pagaram · 2 tiraram" embaixo do nome da taxa, no caixa e no relatório. */
+.fin-lista small { display: block; color: #a1a1aa; font-size: 12px; margin-top: 2px; font-weight: 400; }

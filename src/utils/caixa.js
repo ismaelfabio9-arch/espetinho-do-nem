@@ -8,6 +8,7 @@
 // Só "Dinheiro" mexe na gaveta; Pix e cartão aparecem para conferir com o banco e a maquininha.
 
 import { partesDaVenda } from "./conta";
+import { contarTaxa } from "./contagemTaxas";
 const r2 = (v) => Math.round(v * 100) / 100;
 export const FORMAS_CAIXA = ["Dinheiro", "Pix", "Débito", "Crédito"];
 
@@ -96,6 +97,10 @@ export function resumoCaixa(caixa, vendas, movs, taxas) {
   return {
     pedidos: (vendas || []).length,
     total: r2(total),
+    // Quem pagou e quem tirou as taxas, para a dona acompanhar durante o dia e não só no
+    // fechamento. Mesma conta do resumo do dia, para os dois números baterem.
+    servico: contarTaxa(vendas, "taxaServico", "servicoDevido"),
+    cover: contarTaxa(vendas, "cover", "coverDevido"),
     formas,
     semForma,
     inicial: r2(inicial),

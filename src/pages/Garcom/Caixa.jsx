@@ -10,6 +10,7 @@ import { auth, db } from "../../firebase";
 import { lerValor } from "../../utils/financas";
 import { disponivelParaTirar, resumoCaixa, vendasDoCaixa } from "../../utils/caixa";
 import { useTaxas } from "../../utils/taxas";
+import LinhasTaxas from "../../components/LinhasTaxas";
 import { calcularResumoDia } from "../../components/ResumoDia";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
 import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
@@ -194,6 +195,7 @@ function Aberto({ caixa, r, vendas }) {
         <p className="fin-explica">{r.pedidos} {r.pedidos === 1 ? "pedido fechado" : "pedidos fechados"} desde a abertura · vendas {R(r.total)}.</p>
         <TabelaFormas r={r} />
         {r.semForma > 0 && <p className="fin-aviso cx-semforma">⚠️ {r.semForma === 1 ? "1 venda está" : `${r.semForma} vendas estão`} sem forma de pagamento: não dá para saber se entrou na gaveta, no Pix ou no cartão.</p>}
+        <LinhasTaxas servico={r.servico} cover={r.cover} />
         {r.movimentos.length > 0 && (
           <>
             <h3 className="cx-sub">Sangrias e suprimentos</h3>
@@ -694,6 +696,7 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
       <div className="relatorio-secao">
         <h2>Vendas · {R(res.total)} ({res.pedidos} pedidos)</h2>
         <TabelaFormas r={res} conferencia={caixa.conferencia} />
+        <LinhasTaxas servico={res.servico} cover={res.cover} />
         {caixa.obs && <p className="relatorio-nota">Obs.: {caixa.obs}</p>}
       </div>
       <div className="ins-modal-botoes no-print">
