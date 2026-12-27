@@ -12,6 +12,10 @@ import {
 } from "../../firestore";
 import { db } from "../../firebase";
 import { formatarMoeda } from "../../utils/texto";
+import { valorDoDesconto } from "../../utils/itensMesa";
+import { contaDaMesa } from "../../utils/taxasMesa";
+import { useServicoCover } from "../../utils/useServicoCover";
+import { registrar } from "../../utils/registro";
 import "../../styles/Garcom/Mesas.css";
 
 const TOTAL_MESAS = 15;
@@ -47,7 +51,8 @@ async function garantirPosicoesMesas() {
 }
 
 function Mesas() {
-  const [dadosMesas, setDadosMesas] = useState({}); // { numero: { cliente, posicao, posicaoOriginal } }
+  const [dadosMesas, setDadosMesas] = useState({}); // { numero: { cliente, posicao, posicaoOriginal, desconto, pessoas, semServico, semCover } }
+  const servicoCover = useServicoCover();
   const [pedidosPorMesa, setPedidosPorMesa] = useState({});
   const [modalCliente, setModalCliente] = useState(null);
   const [nomeCliente, setNomeCliente] = useState("");
@@ -75,6 +80,12 @@ function Mesas() {
         const info = documento.data();
         dados[documento.id] = {
           cliente: info.cliente || "",
+          // O que muda a conta: sem isto o cartão mostrava só o consumo cru, e o garçom via um
+          // número diferente do que ia cobrar.
+          desconto: info.desconto?.valor > 0 ? info.desconto : null,
+          pessoas: Math.max(0, Math.floor(Number(info.pessoas) || 0)),
+          semServico: info.semServico === true,
+          semCover: info.semCover === true,
           posicao:
             typeof info.posicao === "number"
               ? info.posicao
@@ -146,16 +157,40 @@ function Mesas() {
     TOTAL_MESAS
   );
 
-  const mesas = Array.from({ length: totalMesas }, (_, i) => i + 1).map(
-    (numero) => ({
+  /** A conta de verdade da mesa: consumo, menos desconto, mais os 10% e o cover. */
+  function contaDe(numero) {
+    const m = dadosMesas[numero] || {};
+    const consumoCru = pedidosPorMesa[numero]?.total || 0;
+    const consumo = Math.round((consumoCru - valorDoDesconto(m.desconto, consumoCru)) * 100) / 100;
+    return contaDaMesa({ base: consumo, taxas: servicoCover, pessoas: m.pessoas, semServico: m.semServico, semCover: m.semCover });
+  }
+
+  /** Liga e desliga os 10% sem entrar na mesa: o garçom faz na lista, de pé, ao lado do cliente. */
+  async function alternarServico(e, numero) {
+    e.preventDefault();
+    e.stopPropagation();
+    const fora = dadosMesas[numero]?.semServico === true;
+    try {
+      await setDoc(doc(db, ...L(), "mesas", String(numero)), { semServico: !fora }, { merge: true });
+      registrar({ area: "dinheiro", acao: fora ? "Pôs os 10% na conta" : "Tirou os 10% da conta", mesa: numero, texto: `Mesa ${numero}` });
+    } catch (erro) {
+      // O onSnapshot devolve o valor de verdade: a tela não fica mentindo que salvou.
+    }
+  }
+
+  const mesas = Array.from({ length: totalMesas }, (_, i) => i + 1).map((numero) => {
+    const conta = contaDe(numero);
+    return {
       numero,
       cliente: dadosMesas[numero]?.cliente || "",
       posicao: dadosMesas[numero]?.posicao ?? numero - 1,
       status: pedidosPorMesa[numero]?.status || "livre",
-      total: pedidosPorMesa[numero]?.total || 0,
+      total: conta.total,
+      servico: conta.servico,
+      semServico: dadosMesas[numero]?.semServico === true,
       totalItens: pedidosPorMesa[numero]?.totalItens || 0,
-    })
-  );
+    };
+  });
 
   const mesasOrdenadas = [...mesas].sort((a, b) => a.posicao - b.posicao);
 
@@ -436,6 +471,20 @@ function Mesas() {
               <p>R$ {formatarMoeda(mesa.total)}</p>
 
               <small>{mesa.totalItens} itens</small>
+
+              {/* Os 10% na própria lista: o garçom tira de pé, ao lado do cliente, sem abrir a
+                  mesa. O valor acima já é o que vai ser cobrado, com ou sem a taxa. */}
+              {servicoCover.servico.ligado && mesa.status === "aberta" && !modoOrganizar && (
+                <button
+                  type="button"
+                  className={mesa.semServico ? "mesa-servico fora" : "mesa-servico"}
+                  onClick={(e) => alternarServico(e, mesa.numero)}
+                  aria-pressed={!mesa.semServico}
+                  title={mesa.semServico ? "Pôr os 10% de volta nesta conta" : "Tirar os 10% desta conta"}
+                >
+                  {mesa.semServico ? "sem os 10%" : `com 10% · R$ ${formatarMoeda(mesa.servico)}`}
+                </button>
+              )}
             </div>
           );
 

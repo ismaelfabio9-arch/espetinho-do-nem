@@ -217,3 +217,18 @@ body.dark .mesa-card.alvo-troca {
   background: var(--green-bg) !important;
   border-color: var(--green) !important;
 }
+
+/* Os 10% no cartão da mesa: o garçom liga e desliga sem abrir a mesa. */
+.mesa-servico {
+  margin-top: 4px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--green);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mesa-servico.fora { border-color: var(--orange); color: var(--orange); }
