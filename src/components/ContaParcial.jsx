@@ -6,6 +6,7 @@
 //   QR Code); o que não tem nome (lançado pelo garçom) é dividido igual entre todos.
 import { useMemo, useState } from "react";
 import { dividirIgual, falta as faltaDe, totalPago } from "../utils/conta";
+import { jaPagaram, proximoNome } from "../utils/contaLivre";
 import FormasPagamento, { moeda, numero, resolverPartes } from "./FormasPagamento";
 import "./ContaParcial.css";
 import { partesDoItem } from "../utils/montagem";
@@ -29,6 +30,7 @@ export default function ContaParcial({ mesa, itens, itensPorPessoa, total, naoSa
   const [modo, setModo] = useState(nomesDosPedidos.length >= 2 ? "pedido" : "igual"); // igual | pedido
   const [pessoas, setPessoas] = useState(Math.max(2, quemJaPagou.length));
   const [nomes, setNomes] = useState(() => Object.fromEntries(quemJaPagou.map((n, i) => [i, /^Pessoa \d+$/.test(n) ? "" : n])));
+  const [nomeLivre, setNomeLivre] = useState("");
   const [receber, setReceber] = useState(null); // { valor, quem, partes }
   const [salvando, setSalvando] = useState(false);
   const [desfazer, setDesfazer] = useState(null);
@@ -169,11 +171,55 @@ export default function ContaParcial({ mesa, itens, itensPorPessoa, total, naoSa
 
         {aba === "dividir" && (
           <>
-            {temPorPedido && (
-              <div className="cp-modos" role="radiogroup" aria-label="Como dividir">
+            {/* O modo livre fica aqui mesmo quando não há pedido por QR Code: era o caso mais
+                comum da loja e estava escondido na aba Conta, onde ninguém procurava. */}
+            <div className="cp-modos" role="radiogroup" aria-label="Como dividir">
+              {temPorPedido && (
                 <button type="button" role="radio" aria-checked={modo === "pedido"} className={modo === "pedido" ? "ativo" : ""} onClick={() => setModo("pedido")}>Pelo que cada um pediu</button>
-                <button type="button" role="radio" aria-checked={modo === "igual"} className={modo === "igual" ? "ativo" : ""} onClick={() => setModo("igual")}>Igual para todos</button>
-              </div>
+              )}
+              <button type="button" role="radio" aria-checked={modo === "livre"} className={modo === "livre" ? "ativo" : ""} onClick={() => setModo("livre")}>Cada um paga quanto quiser</button>
+              <button type="button" role="radio" aria-checked={modo === "igual"} className={modo === "igual" ? "ativo" : ""} onClick={() => setModo("igual")}>Igual para todos</button>
+            </div>
+
+            {modo === "livre" && (
+              <>
+                <p className="cp-dica">Receba de um por vez, o valor que cada um for pagar. O sistema abate do total e mostra o que ainda falta.</p>
+                {jaPagaram(pagamentos).length > 0 && (
+                  <ul className="cp-divisao">
+                    {jaPagaram(pagamentos).map((l, i) => (
+                      <li key={`${l.nome}-${i}`} className="pagou">
+                        <div className="cp-quem">
+                          <b>{l.nome || "Sem nome"}</b>
+                        </div>
+                        <span className="cp-pagou">✓ Pagou R$ {moeda(l.valor)} <small>({textoFormas(l.pagamentos)})</small></span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {falta > 0 ? (
+                  <div className="cp-livre">
+                    <input
+                      className="cp-nome"
+                      value={nomeLivre}
+                      placeholder={proximoNome(pagamentos)}
+                      onChange={(e) => setNomeLivre(e.target.value)}
+                      aria-label="Nome de quem vai pagar (opcional)"
+                    />
+                    <button
+                      type="button"
+                      className="cp-btn verde"
+                      onClick={() => {
+                        abrirReceber(falta, nomeLivre.trim() || proximoNome(pagamentos));
+                        setNomeLivre("");
+                      }}
+                    >
+                      Receber de R$ {moeda(falta)}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="cp-ok">Todo mundo já pagou a parte. Pode encerrar a mesa.</p>
+                )}
+              </>
             )}
 
             {modo === "pedido" && temPorPedido ? (

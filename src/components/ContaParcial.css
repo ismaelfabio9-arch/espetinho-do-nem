@@ -116,3 +116,8 @@ html body.dark .cp-divisao li.pagou { background: rgba(22, 163, 74, 0.12) !impor
 html body.dark .cp-modos { background: #1f1f22 !important; }
 html body.dark .cp-modos button.ativo { background: #2a2b2f !important; color: #fff !important; }
 html body.dark .cp-nome, html body.dark .cp-parte input, html body.dark .cp-nomes input { background: #0f0f10 !important; border-color: #3a3a3e !important; color: #fff !important; }
+
+/* Cada um paga quanto quiser: nome ao lado do botão de receber. */
+.cp-livre { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.cp-livre .cp-nome { flex: 1; min-width: 0; }
+.cp-livre .cp-btn { white-space: nowrap; }
