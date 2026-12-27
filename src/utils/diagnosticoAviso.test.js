@@ -51,3 +51,27 @@ test("mostra o motivo que o servidor devolveu, quando há", () => {
   expect(diagnosticoAviso({ inscritos: 1, cozinha: 1, erros: 1, motivos: ["envio: TypeError fetch failed"] }).texto).toMatch(/fetch failed/);
   expect(diagnosticoAviso({ inscritos: 1, cozinha: 1, erros: 1 }).texto).toBe("1 envio(s) deram erro de rede. Tente de novo.");
 });
+
+describe("formato da chave do servidor", () => {
+  const { sobreAChave } = require("./diagnosticoAviso");
+
+  test("colada com espaço", () => {
+    expect(sobreAChave({ temEspaco: true })).toMatch(/espaço ou quebra de linha/);
+  });
+
+  test("colada com = no fim", () => {
+    expect(sobreAChave({ temIgual: true, base64url: true, bytes: 32 })).toMatch(/Tire os/);
+  });
+
+  test("formato que não é base64url", () => {
+    expect(sobreAChave({ base64url: false, bytes: 0, letras: 200 })).toMatch(/outro formato/);
+  });
+
+  test("tamanho errado diz quantos bytes vieram", () => {
+    expect(sobreAChave({ base64url: true, bytes: 64 })).toMatch(/64 byte\(s\), e precisa ter 32/);
+  });
+
+  test("formato certo: então é par trocado, e diz o que fazer", () => {
+    expect(sobreAChave({ base64url: true, bytes: 32 })).toMatch(/gerar um par novo/);
+  });
+});
