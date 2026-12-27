@@ -2,7 +2,7 @@
 // A chave pública é a mesma do sistema IFTech; a privada fica só no servidor.
 import { mesasApi } from "./tenant";
 
-const VAPID_PUBLIC_KEY = "BLXEvP_BYwdftgEWN-2Sk0kV2Q1zCI7JbWJwN94yalyGy9lSKZfnyL5-SRvMpmDtCHeCZdtAAkWuKa0LWLpfdV4";
+const VAPID_PUBLIC_KEY = "BFbzKL7CO5B0abbNOsORRwIBVAksmyox9N2MfU83gnI2Hn_L7puQu9VfpcPhzQSWEUDzvbzbujyxuFuUY2ZSHPg";
 
 /** Dá para avisar no celular neste aparelho? (precisa de push + service worker). */
 export function podePush() {
@@ -19,6 +19,15 @@ function base64ParaBytes(base64) {
 
 function chaveBase64(buffer) {
   return btoa(String.fromCharCode(...new Uint8Array(buffer)));
+}
+
+/** A inscrição foi feita com a chave pública que o servidor usa hoje? */
+function daChaveDeAgora(sub) {
+  const chave = sub?.options?.applicationServerKey;
+  if (!chave) return true; // o navegador não conta qual foi: deixa seguir
+  const bytes = new Uint8Array(chave);
+  const nossa = base64ParaBytes(VAPID_PUBLIC_KEY);
+  return bytes.length === nossa.length && bytes.every((b, i) => b === nossa[i]);
 }
 
 async function registro() {
@@ -47,6 +56,12 @@ export async function assinarPush(cozinha = false) {
   if (permissao !== "granted") throw new Error("Você precisa permitir os avisos para o celular tocar.");
   const reg = await registro();
   let sub = await reg.pushManager.getSubscription();
+  // Inscrição feita com a chave antiga do servidor não serve: o serviço de avisos recusa e o
+  // aparelho nunca toca. Troca por uma nova, senão reaproveitaríamos a que não funciona.
+  if (sub && !daChaveDeAgora(sub)) {
+    await sub.unsubscribe().catch(() => null);
+    sub = null;
+  }
   const jaTinha = !!sub;
   if (!sub) {
     sub = await reg.pushManager.subscribe({
