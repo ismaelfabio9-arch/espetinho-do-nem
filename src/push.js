@@ -1,6 +1,7 @@
 // Avisar no celular mesmo com o app fechado (Web Push).
 // A chave pública é a mesma do sistema IFTech; a privada fica só no servidor.
 import { mesasApi } from "./tenant";
+import { categoriasDaTela } from "./utils/telaCozinha";
 
 const VAPID_PUBLIC_KEY = "BFbzKL7CO5B0abbNOsORRwIBVAksmyox9N2MfU83gnI2Hn_L7puQu9VfpcPhzQSWEUDzvbzbujyxuFuUY2ZSHPg";
 
@@ -73,6 +74,9 @@ export async function assinarPush(cozinha = false) {
   try {
     await mesasApi("mesa-push-sub", {
       cozinha,
+      // O que ESTA tela faz. O servidor usa para avisar só de pedido que vai aparecer aqui: a
+      // cozinheira não apita por bebida que ela não prepara. Vazio = segue o padrão da loja.
+      categorias: categoriasDaTela() || [],
       sub: {
         endpoint: sub.endpoint,
         keys: {
@@ -87,6 +91,19 @@ export async function assinarPush(cozinha = false) {
     throw e;
   }
   return true;
+}
+
+/**
+ * A praça deste aparelho mudou: conta ao servidor, senão ele continua avisando pela lista velha.
+ * Silencioso de propósito — é um ajuste de bastidor, não pode atrapalhar quem está escolhendo.
+ */
+export async function atualizarCategoriasDoAviso() {
+  if (!(await pushLigado()) || localStorage.getItem("avisoCozinha") !== "1") return;
+  try {
+    await assinarPush(true);
+  } catch (e) {
+    /* tenta de novo na próxima vez que mexerem nisto */
+  }
 }
 
 /** Desliga o aviso no celular deste aparelho. */

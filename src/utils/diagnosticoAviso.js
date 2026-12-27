@@ -22,6 +22,7 @@ export function diagnosticoAviso(conta) {
   const c = conta || {};
   if (c.semChave) return { ok: false, texto: "O servidor está sem a chave dos avisos. Precisa cadastrar VAPID_PRIVATE_KEY no Cloudflare — sem ela nada toca." };
   if (!c.inscritos) return { ok: false, texto: "Nenhum aparelho desta loja ligou os avisos. Marque \"Avisar no celular mesmo com o app fechado\" no aparelho da cozinha." };
+  if (!c.cozinha && c.foraDaPraca > 0) return { ok: false, texto: `Nenhum aparelho da cozinha prepara esse tipo de pedido: ${c.foraDaPraca} aparelho(s) estão com essa categoria desligada na tela deles.` };
   if (!c.cozinha) return { ok: false, texto: `Tem ${c.inscritos} aparelho(s) com avisos ligados, mas nenhum marcado como o da cozinha. Marque "Este é o aparelho da cozinha" lá.` };
   if (c.enviados > 0) {
     const sobra = Number(c.recusados || 0) + Number(c.erros || 0);

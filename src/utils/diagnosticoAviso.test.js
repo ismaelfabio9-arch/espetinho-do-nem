@@ -75,3 +75,10 @@ describe("formato da chave do servidor", () => {
     expect(sobreAChave({ base64url: true, bytes: 32 })).toMatch(/gerar um par novo/);
   });
 });
+
+test("ninguém prepara esse tipo: aponta a categoria desligada, não a chave", () => {
+  const r = diagnosticoAviso({ inscritos: 2, cozinha: 0, foraDaPraca: 2 });
+  expect(r.ok).toBe(false);
+  expect(r.texto).toMatch(/categoria desligada/);
+  expect(r.texto).not.toMatch(/chave/);
+});

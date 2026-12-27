@@ -20,6 +20,7 @@ import { L } from "../../loja";
 import { agruparMesas } from "../../utils/pedidosAgrupados";
 import CategoriasCozinha from "../../components/CategoriasCozinha";
 import { salvarCategoriasDaTela, useCategoriasDaTela } from "../../utils/telaCozinha";
+import { atualizarCategoriasDoAviso } from "../../push";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { comPrazo, textoDoErroPronto } from "../../utils/erroPronto";
@@ -563,13 +564,15 @@ function Cozinha() {
                   <input
                     type="checkbox"
                     checked={apareceAqui(c)}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       salvarCategoriasDaTela(
                         e.target.checked
                           ? [...categorias.filter((x) => x !== c && apareceAqui(x)), c]
                           : categorias.filter((x) => x !== c && apareceAqui(x))
-                      )
-                    }
+                      );
+                      // O servidor precisa saber: senão continua avisando pela lista velha.
+                      atualizarCategoriasDoAviso();
+                    }}
                   />
                   {c}
                 </label>

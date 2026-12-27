@@ -669,7 +669,13 @@ if (pedidosDaMesa.length === 0) {
   }
 
   /** Aviso na lista da equipe (sem som: pedido feito pela equipe não toca). */
-  function avisarEquipe(som, mensagem) {
+  /** Categorias dos pratos lançados: o aviso só vai para a tela de cozinha que faz esse tipo. */
+  function categoriasDosItens(itens) {
+    const achar = (id) => produtos.find((g) => (g.itens || []).some((i) => i.id === id))?.categoria;
+    return [...new Set((itens || []).map((i) => achar(i.produtoId ?? i.id)).filter(Boolean))];
+  }
+
+  function avisarEquipe(som, mensagem, itens) {
     addDoc(collection(db, ...L(), "notificacoes"), {
       mesa: Number(id),
       tipo: "pedido",
@@ -684,7 +690,11 @@ if (pedidosDaMesa.length === 0) {
     // O aviso acima só toca em quem está com o sistema aberto. Este avisa o aparelho da cozinha
     // mesmo com a tela apagada e o sistema fechado: a cozinheira não fica com o celular na mão.
     // Nunca trava o pedido — se o aviso falhar, o pedido já está salvo do mesmo jeito.
-    mesasApi("aviso-cozinha", { titulo: som === "alterou" ? "Pedido alterado" : "Pedido na cozinha", texto: mensagem }).catch(() => {});
+    mesasApi("aviso-cozinha", {
+      titulo: som === "alterou" ? "Pedido alterado" : "Pedido na cozinha",
+      texto: mensagem,
+      categorias: categoriasDosItens(itens),
+    }).catch(() => {});
   }
 
   // ✅ CORREÇÃO BUG 4: atualiza sempre o primeiro pedido com os itens agrupados de todos
@@ -698,7 +708,7 @@ if (pedidosDaMesa.length === 0) {
     mudancas.current = [];
     const texto = textoDasMudancas(lista);
     if (!texto) return;
-    avisarEquipe(entrouPrato(lista) ? "acrescentou" : "alterou", `Mesa ${id}: ${texto}`);
+    avisarEquipe(entrouPrato(lista) ? "acrescentou" : "alterou", `Mesa ${id}: ${texto}`, lista);
   }
 
   async function atualizarPedidoMesa(novosItens) {
@@ -714,7 +724,7 @@ if (pedidosDaMesa.length === 0) {
       mostrarNotificacao("Pedido da mesa removido.");
       clearTimeout(alterouTimer.current);
       mudancas.current = [];
-      avisarEquipe("alterou", `Mesa ${id}: o pedido foi cancelado`);
+      avisarEquipe("alterou", `Mesa ${id}: o pedido foi cancelado`, itensBrutosMesa);
       return;
     }
 
@@ -843,7 +853,7 @@ if (pedidosDaMesa.length === 0) {
 
       registrar({ area: "pedidos", acao: !resultado.empty ? "Acrescentou pedido" : "Abriu a mesa", mesa: id, texto: itensPedido.map(textoDoItem).join(", "), valor: total });
       // Avisa os outros aparelhos da equipe (cozinha, caixa): som de pedido novo ou de acrescentou.
-      avisarEquipe(!resultado.empty ? "acrescentou" : "mesa", !resultado.empty ? `Mesa ${id}: acrescentaram itens no pedido` : `Novo pedido na Mesa ${id}`);
+      avisarEquipe(!resultado.empty ? "acrescentou" : "mesa", !resultado.empty ? `Mesa ${id}: acrescentaram itens no pedido` : `Novo pedido na Mesa ${id}`, itensPedido);
 
       for (const item of itensPedido) {
         if (!item.produtoId) continue;
