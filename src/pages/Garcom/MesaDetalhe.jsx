@@ -1840,6 +1840,37 @@ if (pedidosDaMesa.length === 0) {
         </button>
       )}
 
+      {/* Os 10% e o cover ficam AQUI, junto do Desconto, e não escondidos dentro de "Ver pedido":
+          é nesta tela que o garçom mexe na conta. Só aparecem quando a loja cobra. */}
+      {servicoCover.servico.ligado && totalItensMesa > 0 && (
+        <button
+          type="button"
+          className="btn-imprimir-comanda"
+          onClick={() => salvarNaMesa({ semServico: !semServico }, semServico ? "Pôs os 10% na conta" : "Tirou os 10% da conta")}
+          aria-pressed={!semServico}
+        >
+          {semServico
+            ? "Taxa de serviço: cliente não vai pagar · pôr de volta"
+            : `Taxa de serviço (${String(servicoCover.servico.pct).replace(".", ",")}%) · R$ ${formatarMoeda(contaGeralMesa.servico)} · tirar`}
+        </button>
+      )}
+
+      {coverVale && totalItensMesa > 0 && (
+        <div className="md-cover-linha">
+          <span>Pessoas na mesa (cover)</span>
+          <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
+          <strong>{pessoas}</strong>
+          <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
+          <button
+            type="button"
+            className="md-cover-tirar"
+            onClick={() => salvarNaMesa({ semCover: !semCover }, semCover ? "Pôs o cover na conta" : "Tirou o cover da conta")}
+          >
+            {semCover ? "pôr de volta" : "tirar"}
+          </button>
+        </div>
+      )}
+
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setTrocarMesa({ numero: "", erro: "", indo: false, ocupada: null })}>
           Trocar de mesa

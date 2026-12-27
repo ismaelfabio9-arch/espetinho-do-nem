@@ -1298,3 +1298,29 @@ body.dark .btn-viagem.on { color: #fbbf24 !important; }
 }
 .md-extras-btn.fora { border-color: var(--orange); color: var(--orange); }
 .md-extras-aviso { margin: 0; font-size: 14px; color: var(--orange); font-weight: 600; }
+
+/* Cover na tela da mesa: quantas pessoas, e tirar desta conta. */
+.md-cover-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  font-size: 15px;
+}
+.md-cover-linha > span { flex: 1; min-width: 140px; }
+.md-cover-linha strong { font-size: 19px; min-width: 26px; text-align: center; }
+.md-cover-linha button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 20px;
+}
+.md-cover-linha .md-cover-tirar { min-width: 0; padding: 0 12px; font-size: 14px; font-weight: 600; }
