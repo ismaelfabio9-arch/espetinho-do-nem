@@ -1282,6 +1282,13 @@ if (pedidosDaMesa.length === 0) {
           [...new Set(resultado.docs.flatMap((d) => (d.data().itens || []).map((i) => String(i.cliente || "").trim())).filter((n) => n && n !== "Cliente"))].join(", "),
         abertaEm: aberturas[0] || agoraIso,
         fechadaEm: agoraIso,
+        // Quem atendeu e quem fechou. Sem isto a venda não tem dono: o relatório por funcionário
+        // não teria como dizer quem cuidou da mesa nem quanto cada um recebeu, e ninguém consegue
+        // recuperar isso depois, porque os lançamentos somem quando a mesa fecha.
+        atendentes: [...new Set(resultado.docs.map((d) => String(d.data().porNome || "").trim()).filter(Boolean))].slice(0, 8),
+        atendentesAparelhos: [...new Set(resultado.docs.map((d) => String(d.data().por || "").trim()).filter(Boolean))].slice(0, 8),
+        fechadaPor: meuAparelho(),
+        ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
         pedidosNaMesa: resultado.docs.reduce((s, d) => s + Number(d.data().lancamentos || 1), 0),
       };
 

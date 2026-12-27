@@ -8,6 +8,7 @@
 import { addDoc, collection, serverTimestamp } from "../firestore";
 import { auth, db } from "../firebase";
 import { L } from "../loja";
+import { meuNome } from "./quemSou";
 
 export const AREAS = {
   dinheiro: { nome: "Dinheiro" },
@@ -44,6 +45,10 @@ export function registrar(dados) {
       ...(dados.depois !== undefined ? { depois: limpo(dados.depois, 120) } : {}),
       ...(Array.isArray(dados.detalhes) && dados.detalhes.length ? { detalhes: dados.detalhes.slice(0, 40).map((d) => limpo(d, 160)) } : {}),
       por: quemFez(),
+      // O nome que a pessoa digitou no celular. A conta do link se chama "aparelho 3", e com todo
+      // mundo entrando pelo mesmo link isso não diz quem é quem. O nome vai carimbado na linha, e
+      // não é buscado depois: se a pessoa mudar de nome amanhã, o que ela fez hoje continua dela.
+      ...(meuNome() ? { porNome: meuNome() } : {}),
       aparelho: limpo(aparelho(), 40),
       criadoEm: serverTimestamp(),
     };

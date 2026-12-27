@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where } from "../../firestore";
 import { dbDono } from "../../donoAuth";
-import { carregarNomeDe } from "../../utils/quem";
+import { carregarNomeDe, quemFezLinha } from "../../utils/quem";
 
 const moeda = (v) => Math.abs(Number(v || 0)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isoDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -68,7 +68,9 @@ export default function PainelDonoRegistro({ lojas, ini, fim }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids]);
-  const quem = (r) => (nomes[r._loja] ? nomes[r._loja](r.por) : semNome(r.por));
+  // O nome que a pessoa digitou vence o do aparelho: com todo mundo entrando pelo mesmo link, o
+  // painel mostrava "aparelho 3" para todos.
+  const quem = (r) => quemFezLinha(r, (por) => (nomes[r._loja] ? nomes[r._loja](por) : semNome(por)));
 
   useEffect(() => {
     setPorLoja({});

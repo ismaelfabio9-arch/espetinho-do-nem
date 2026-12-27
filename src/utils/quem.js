@@ -24,6 +24,17 @@ export function resolvedor(loja, aparelhos) {
   };
 }
 
+/**
+ * O nome de quem fez uma linha do registro.
+ *
+ * O que a pessoa digitou no celular vence o nome do aparelho: "João" é mais útil que "aparelho 3".
+ * Linha antiga, de antes do carimbo, cai no nome do aparelho como sempre foi.
+ */
+export function quemFezLinha(linha, resolver) {
+  const digitado = String(linha?.porNome || "").trim();
+  return digitado || resolver(linha?.por);
+}
+
 /** Os celulares da loja, ao vivo: { chave: { email, nome } }. caminho: L() ou ["mesasLojas", id]. */
 export function useAparelhos(banco, caminho) {
   const [mapa, setMapa] = useState({});

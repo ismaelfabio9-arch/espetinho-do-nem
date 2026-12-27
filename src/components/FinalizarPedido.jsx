@@ -9,6 +9,8 @@ import { baixarInsumos } from "../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../utils/contaMesa";
 import { gerarComprovanteHTML, imprimir } from "../utils/print";
 import FormasPagamento, { FORMAS, resolverPartes } from "./FormasPagamento";
+import { meuNome } from "../utils/quemSou";
+import { meuAparelho } from "../utils/sons";
 
 const moeda = (valor) => Number(valor).toFixed(2).replace(".", ",");
 
@@ -98,6 +100,12 @@ export default function useFinalizarPedido({ configImpressora, nomesMesas = {}, 
       ...(pedido.tipo === "mesa"
         ? { sessaoMesa: `${pedido.mesa}-${Date.now()}`, abertaEm: pedido.salvoEm || new Date().toISOString(), fechadaEm: new Date().toISOString(), pedidosNaMesa: Number(pedido.lancamentos || 1) }
         : {}),
+      // Quem atendeu e quem fechou, para o relatório por funcionário. O pedido já guarda quem
+      // lançou; aqui entra quem recebeu o dinheiro, que pode ser outra pessoa.
+      ...(pedido.porNome ? { atendentes: [String(pedido.porNome)] } : {}),
+      ...(pedido.por ? { atendentesAparelhos: [String(pedido.por)] } : {}),
+      fechadaPor: meuAparelho(),
+      ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
       finalizadoEm: new Date().toISOString(),
       criadoEm: serverTimestamp(),
     };

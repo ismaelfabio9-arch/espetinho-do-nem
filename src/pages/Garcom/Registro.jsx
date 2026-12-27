@@ -1,12 +1,12 @@
 // "O que foi mexido": tudo o que aconteceu na loja, para a dona — dinheiro (caixa, sangria, pagamentos,
 // despesas), comida (compras, perdas, contagens, o que cada venda tirou do estoque e o que não tirou e por quê),
 // pedidos (lançou, tirou com o motivo, alterou, cliente pelo QR/cardápio digital) e cardápio (preços, produtos).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useCallback, useMemo, useState } from "react";
 import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
-import { chaveEmail, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
+import { chaveEmail, quemFezLinha, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
 import { useTenant } from "../../tenant";
 import { periodo } from "../../utils/financas";
 import "../../styles/Garcom/Financas.css";
@@ -46,6 +46,8 @@ export default function Registro({ emRelatorio = false }) {
   const { loja } = useTenant();
   const aparelhos = useAparelhos(db, L());
   const quem = useMemo(() => resolvedor(loja, aparelhos), [loja, aparelhos]);
+  // Nome de uma LINHA do registro (usa o que a pessoa digitou); quem() sozinho é do aparelho.
+  const quemFez = useCallback((r) => quemFezLinha(r, quem), [quem]);
 
   useEffect(() => {
     setLista(null);
@@ -56,17 +58,17 @@ export default function Registro({ emRelatorio = false }) {
     );
   }, [f.de, f.ate]);
 
-  const pessoas = useMemo(() => [...new Set((lista || []).map((r) => quem(r.por)))].sort(), [lista, quem]);
+  const pessoas = useMemo(() => [...new Set((lista || []).map((r) => quemFez(r)))].sort(), [lista, quemFez]);
   const filtrada = useMemo(() => {
     const q = semAcento(busca.trim());
     return (lista || []).filter(
       (r) =>
         (!area || r.area === area) &&
-        (!pessoa || quem(r.por) === pessoa) &&
+        (!pessoa || quemFez(r) === pessoa) &&
         (!soAtencao || ATENCAO.test(r.acao)) &&
         (!q || semAcento(`${r.acao} ${r.texto} ${r.motivo || ""} ${(r.detalhes || []).join(" ")} ${r.mesa ? `mesa ${r.mesa}` : ""}`).includes(q))
     );
-  }, [lista, area, pessoa, busca, soAtencao, quem]);
+  }, [lista, area, pessoa, busca, soAtencao, quemFez]);
 
   // Resumo do período: o que mais importa para a dona.
   const resumo = useMemo(() => {
@@ -199,7 +201,7 @@ export default function Registro({ emRelatorio = false }) {
                         </div>
                       )}
                       <small className="reg-rodape">
-                        {new Date(r.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {quem(r.por)} · {a.nome}
+                        {new Date(r.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {quemFez(r)} · {a.nome}
                         {det.length > 0 || (r.texto || "").length > 90 ? <span className="reg-ver"> · {aberto ? "Ocultar" : "Detalhes"}</span> : null}
                       </small>
                     </div>

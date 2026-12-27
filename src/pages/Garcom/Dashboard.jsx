@@ -28,6 +28,8 @@ import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import { useSouDono } from "../../tenant";
 import AvisoCaixa from "../../components/AvisoCaixa";
 import AvisoVencimento from "../../components/AvisoVencimento";
+import { meuNome } from "../../utils/quemSou";
+import { meuAparelho } from "../../utils/sons";
 
 function MesaIcon({ size = 24, strokeWidth = 2 }) {
   return (
@@ -312,6 +314,11 @@ function Dashboard() {
           total: Math.round(docsMesa.reduce((t, d) => t + Number(d.total || 0), 0) * 100) / 100,
           totalItens: docsMesa.reduce((t, d) => t + Number(d.totalItens || 0), 0),
           formaPagamento: pagamentoAberto.formaPagamento || "Não informado",
+          // Quem atendeu e quem fechou, para o relatório por funcionário.
+          atendentes: [...new Set(docsMesa.map((d) => String(d.porNome || "").trim()).filter(Boolean))].slice(0, 8),
+          atendentesAparelhos: [...new Set(docsMesa.map((d) => String(d.por || "").trim()).filter(Boolean))].slice(0, 8),
+          fechadaPor: meuAparelho(),
+          ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
           finalizadoEm: new Date().toISOString(),
         };
         await addDoc(collection(db, ...L(), "vendasDia"), { ...venda, criadoEm: serverTimestamp() });
