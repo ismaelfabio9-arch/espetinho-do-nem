@@ -26,16 +26,31 @@ export function nomesPorConta(linhas) {
   return mapa;
 }
 
+/** Quando cada conta mexeu em alguma coisa pela última vez, para saber qual aparelho morreu. */
+export function ultimoUsoPorConta(linhas) {
+  const quando = {};
+  for (const l of linhas || []) {
+    const conta = String(l?.por || "").trim().toLowerCase();
+    const em = String(l?.em || "");
+    if (!conta || !em) continue;
+    if (!quando[conta] || em > quando[conta]) quando[conta] = em;
+  }
+  return quando;
+}
+
 /** Lê as últimas linhas do registro só para saber quem é quem. */
 export function useNomesDigitados(db, caminho) {
-  const [nomes, setNomes] = useState({});
+  const [nomes, setNomes] = useState({ nomes: {}, usos: {} });
   const chave = (caminho || []).join("/");
   useEffect(() => {
     if (!db || !chave) return undefined;
     return onSnapshot(
       query(collection(db, ...chave.split("/"), "registro"), orderBy("em", "desc"), limit(300)),
-      (s) => setNomes(nomesPorConta(s.docs.map((d) => d.data()))),
-      () => setNomes({})
+      (s) => {
+        const linhas = s.docs.map((d) => d.data());
+        setNomes({ nomes: nomesPorConta(linhas), usos: ultimoUsoPorConta(linhas) });
+      },
+      () => setNomes({ nomes: {}, usos: {} })
     );
   }, [db, chave]);
   return nomes;

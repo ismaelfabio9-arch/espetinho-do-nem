@@ -3,6 +3,7 @@ import { ehAcessoPorLink } from "../tenant";
 import { useEffect, useState } from "react";
 import { getTenant, mesasApi, sair, subscribeTenant } from "../tenant";
 import { useNomesDigitados } from "../utils/nomesDigitados";
+import { chaveEmail, useAparelhos } from "../utils/quem";
 import { db } from "../firebase";
 import { L } from "../loja";
 
@@ -14,13 +15,34 @@ export default function Equipe() {
   useEffect(() => subscribeTenant(setT), []);
   // O nome que cada pessoa digitou no celular, lido do registro: "aparelho 2" não diz quem é.
   // Antes do return de baixo, senão o hook some quando não há loja.
-  const nomesDigitados = useNomesDigitados(db, L());
+  const doRegistro = useNomesDigitados(db, L());
+  const aparelhos = useAparelhos(db, L());
   const loja = t.loja;
   if (!loja) return null;
   const eu = (t.user?.email || "").toLowerCase();
   const dono = String(loja.ownerEmail || "").toLowerCase();
   // Acesso por link da IFTech (cliente sem acesso ao e-mail): mostra o nome do celular, não o e-mail interno.
   const nomeDoLink = (m) => Object.values(loja.acessosPorLink || {}).find((x) => x?.email === m)?.nome || "";
+  /**
+   * O nome da pessoa, na ordem: o que o DONO deu ao aparelho, o que a PESSOA digitou e ficou
+   * guardado na loja, e por último o que der para descobrir no registro recente. Esta tela só
+   * olhava o registro, e o registro cobre poucas horas num bar cheio.
+   */
+  const nomeDaPessoa = (m) => {
+    const k = chaveEmail(m);
+    const a = aparelhos[k] || {};
+    return String(a.nome || a.nomeDigitado || doRegistro.nomes?.[String(m).toLowerCase()] || "").trim();
+  };
+  /** "usado hoje 18:39" / "usado 26/12". Aparelho sem uso nenhum é o que sobra de link repetido. */
+  const ultimoUso = (m) => {
+    const em = doRegistro.usos?.[String(m).toLowerCase()];
+    if (!em) return "";
+    const d = new Date(em);
+    const hoje = new Date().toDateString() === d.toDateString();
+    return hoje
+      ? `usado hoje ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+      : `usado ${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}`;
+  };
   const donosLink = loja.donosLink || [];
   const ehDono = (m) => m === dono || donosLink.includes(m);
   const souDono = ehDono(eu);
@@ -43,15 +65,16 @@ export default function Equipe() {
       <h3 style={{ margin: "0 0 6px" }}>👥 Equipe</h3>
       <p style={{ margin: "0 0 10px", fontSize: 14, opacity: 0.8 }}>
         Quem entra no sistema da loja {loja.name ? `“${loja.name}”` : ""} com a conta Google.{" "}
-        O nome aparece depois que a pessoa mexe em alguma coisa pelo celular dela.
+        O nome aparece depois que a pessoa abre o sistema no celular dela. Aparelho sem nome e sem uso
+        costuma ser sobra de link usado duas vezes: dá para remover.
       </p>
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {(loja.memberEmails || []).map((m) => (
           <li key={m} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderTop: "1px solid rgba(0,0,0,.08)", fontSize: 14 }}>
             <span style={{ wordBreak: "break-all" }}>
-              {nomesDigitados[String(m).toLowerCase()] ? (
+              {nomeDaPessoa(m) ? (
                 <>
-                  <strong>{nomesDigitados[String(m).toLowerCase()]}</strong>{" "}
+                  <strong>{nomeDaPessoa(m)}</strong>{" "}
                   <small style={{ opacity: 0.65 }}>
                     {ehAcessoPorLink(m) ? `📱 ${nomeDoLink(m) || "entrada por link"}` : m}
                   </small>
@@ -60,6 +83,7 @@ export default function Equipe() {
                 `${ehAcessoPorLink(m) ? `📱 Entrada por link${nomeDoLink(m) ? ` (${nomeDoLink(m)})` : ""}` : m}`
               )}{" "}
               {ehDono(m) ? "(dono)" : ""}
+              {ultimoUso(m) && <small style={{ display: "block", opacity: 0.55 }}>{ultimoUso(m)}</small>}
             </span>
             {souDono && m !== dono && m !== eu && (
               <button disabled={busy} onClick={() => mudar({ remove: m })} style={{ border: "none", background: "none", color: "#b91c1c" }}>

@@ -33,3 +33,19 @@ test("conta em maiúscula cai na mesma chave", () => {
 test("lista vazia não quebra", () => {
   expect(nomesPorConta(null)).toEqual({});
 });
+
+describe("último uso", () => {
+  const { ultimoUsoPorConta } = require("./nomesDigitados");
+  test("guarda a hora mais recente de cada conta", () => {
+    const u = ultimoUsoPorConta([
+      { por: "c1@x", em: "2026-12-27T10:00" },
+      { por: "c1@x", em: "2026-12-27T19:00" },
+      { por: "c2@x", em: "2026-12-26T12:00" },
+    ]);
+    expect(u["c1@x"]).toBe("2026-12-27T19:00");
+    expect(u["c2@x"]).toBe("2026-12-26T12:00");
+  });
+  test("conta que nunca mexeu em nada não aparece", () => {
+    expect(ultimoUsoPorConta([{ por: "c1@x" }])).toEqual({});
+  });
+});
