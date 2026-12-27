@@ -103,3 +103,33 @@ test("centavos não somem", () => {
   expect(c.cover).toBe(15);
   expect(c.total).toBe(51.66);
 });
+
+describe("mesa que ninguém contou", () => {
+  const { contaDaMesa } = require("./taxasMesa");
+  const taxas = { servico: { ligado: false, pct: 10 }, cover: { ligado: true, valor: 5, horario: { de: "", ate: "", dias: [] } } };
+
+  test("sem o número de pessoas, cobra 1 cover em vez de nenhum", () => {
+    const c = contaDaMesa({ base: 100, taxas });
+    expect(c.cover).toBe(5);
+    expect(c.coverPessoas).toBe(1);
+    expect(c.total).toBe(105);
+  });
+
+  test("null também vale 1: é o que a mesa sem campo devolve", () => {
+    expect(contaDaMesa({ base: 100, taxas, pessoas: null }).cover).toBe(5);
+  });
+
+  test("zero de propósito continua zero", () => {
+    const c = contaDaMesa({ base: 100, taxas, pessoas: 0 });
+    expect(c.cover).toBe(0);
+    expect(c.total).toBe(100);
+  });
+
+  test("tirar o cover vence a contagem automática", () => {
+    expect(contaDaMesa({ base: 100, taxas, semCover: true }).cover).toBe(0);
+  });
+
+  test("quatro pessoas cobram quatro covers", () => {
+    expect(contaDaMesa({ base: 100, taxas, pessoas: 4 }).cover).toBe(20);
+  });
+});

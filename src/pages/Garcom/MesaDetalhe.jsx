@@ -93,8 +93,9 @@ function MesaDetalhe() {
   // Desconto na conta da mesa (mesas/<n>.desconto): { tipo: "pct" | "valor", valor, motivo }.
   const [descontoMesa, setDescontoMesa] = useState(null);
   const [janelaConta, setJanelaConta] = useState(false);
-  // Serviço e cover desta conta. pessoas: o cover é por pessoa, então sem este número não há cover.
-  const [pessoas, setPessoas] = useState(0);
+  // Serviço e cover desta conta. pessoas: o cover é por pessoa. null = ninguém contou ainda, e aí
+  // vale 1 — ver contaDaMesa. Zero só quando alguém baixou de propósito.
+  const [pessoas, setPessoas] = useState(null);
   const [semServico, setSemServico] = useState(false);
   const [semCover, setSemCover] = useState(false);
   const [janelaDesconto, setJanelaDesconto] = useState(null);
@@ -148,13 +149,14 @@ function MesaDetalhe() {
         setNomeClienteInput(cliente);
         setPagamentosMesa(Array.isArray(documento.data().pagamentos) ? documento.data().pagamentos : []);
         setDescontoMesa(documento.data().desconto?.valor > 0 ? documento.data().desconto : null);
-        setPessoas(Math.max(0, Math.floor(Number(documento.data().pessoas) || 0)));
+        const quantas = documento.data().pessoas;
+        setPessoas(quantas === undefined || quantas === null ? null : Math.max(0, Math.floor(Number(quantas) || 0)));
         setSemServico(documento.data().semServico === true);
         setSemCover(documento.data().semCover === true);
       } else {
         setPagamentosMesa([]);
         setDescontoMesa(null);
-        setPessoas(0);
+        setPessoas(null);
         setSemServico(false);
         setSemCover(false);
         setNomeCliente("");
@@ -1924,9 +1926,9 @@ if (pedidosDaMesa.length === 0) {
             {coverVale && (
               <div className="md-cover-linha">
                 <span>Pessoas na mesa (cover)</span>
-                <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
-                <strong>{pessoas}</strong>
-                <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
+                <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, (pessoas ?? 1) - 1) })} aria-label="Menos uma pessoa">−</button>
+                <strong>{pessoas ?? 1}</strong>
+                <button type="button" onClick={() => salvarNaMesa({ pessoas: (pessoas ?? 1) + 1 })} aria-label="Mais uma pessoa">+</button>
                 <button
                   type="button"
                   className="md-cover-tirar"
@@ -2333,9 +2335,9 @@ if (pedidosDaMesa.length === 0) {
               {coverVale && (
                 <div className="md-extras-pessoas">
                   <span>Pessoas na mesa</span>
-                  <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
-                  <strong>{pessoas}</strong>
-                  <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
+                  <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, (pessoas ?? 1) - 1) })} aria-label="Menos uma pessoa">−</button>
+                  <strong>{pessoas ?? 1}</strong>
+                  <button type="button" onClick={() => salvarNaMesa({ pessoas: (pessoas ?? 1) + 1 })} aria-label="Mais uma pessoa">+</button>
                 </div>
               )}
               {servicoCover.servico.ligado && (
@@ -2356,8 +2358,9 @@ if (pedidosDaMesa.length === 0) {
                   {semCover ? "Pôr o cover de volta" : "Tirar o cover desta conta"}
                 </button>
               )}
+              {/* Zero é escolha de alguém (baixou até 0), não esquecimento: sem contagem vale 1. */}
               {coverVale && pessoas === 0 && !semCover && (
-                <p className="md-extras-aviso">Diga quantas pessoas sentaram para o cover entrar na conta.</p>
+                <p className="md-extras-aviso">Com zero pessoas o cover não entra na conta.</p>
               )}
             </div>
           )}

@@ -64,7 +64,10 @@ export function contaDaMesa({ itens, base, desconto, taxas, pessoas, semServico,
   const servicoLigado = t.servico?.ligado === true && semServico !== true;
   const servico = servicoLigado ? dinheiro((consumo * Number(t.servico.pct || 0)) / 100) : 0;
 
-  const n = Math.max(0, Math.floor(Number(pessoas) || 0));
+  // Mesa que ninguém contou vale 1 pessoa: cobra 1 cover em vez de nenhum. Esquecer de contar
+  // custava o cover da mesa inteira, calado. Zero de propósito (o garçom baixou até 0) continua
+  // zero — só a ausência do número é que vira 1.
+  const n = pessoas === null || pessoas === undefined || pessoas === "" ? 1 : Math.max(0, Math.floor(Number(pessoas) || 0));
   const coverLigado = coverAgora(t, agora) && semCover !== true && n > 0;
   const cover = coverLigado ? dinheiro(t.cover.valor * n) : 0;
 
