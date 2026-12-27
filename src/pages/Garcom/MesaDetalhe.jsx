@@ -679,6 +679,10 @@ if (pedidosDaMesa.length === 0) {
       horario: new Date().toISOString(),
       criadoEm: serverTimestamp(),
     }).catch(() => {});
+    // O aviso acima só toca em quem está com o sistema aberto. Este avisa o aparelho da cozinha
+    // mesmo com a tela apagada e o sistema fechado: a cozinheira não fica com o celular na mão.
+    // Nunca trava o pedido — se o aviso falhar, o pedido já está salvo do mesmo jeito.
+    mesasApi("aviso-cozinha", { titulo: som === "alterou" ? "Pedido alterado" : "Pedido na cozinha", texto: mensagem }).catch(() => {});
   }
 
   // ✅ CORREÇÃO BUG 4: atualiza sempre o primeiro pedido com os itens agrupados de todos

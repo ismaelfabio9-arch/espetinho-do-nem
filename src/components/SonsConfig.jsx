@@ -9,6 +9,10 @@ export default function SonsConfig() {
   const [push, setPush] = useState(false);
   const [pushOcupado, setPushOcupado] = useState(false);
   const [pushErro, setPushErro] = useState("");
+  // Aparelho da cozinha: só ele recebe o aviso do pedido que o garçom lança. Fica guardado aqui
+  // no aparelho porque é uma escolha dele, não da loja — o tablet da cozinha marca, o celular do
+  // garçom não, senão o garçom seria avisado do pedido que ele mesmo acabou de salvar.
+  const [cozinha, setCozinha] = useState(() => localStorage.getItem("avisoCozinha") === "1");
   useEffect(() => {
     let vivo = true;
     pushLigado().then((v) => vivo && setPush(v));
@@ -27,12 +31,24 @@ export default function SonsConfig() {
     setPushOcupado(true);
     try {
       if (marcar) {
-        await assinarPush();
+        await assinarPush(cozinha);
         setPush(true);
       } else {
         await desassinarPush();
         setPush(false);
       }
+    } catch (e) {
+      setPushErro(e.message || "Não foi possível agora.");
+    }
+    setPushOcupado(false);
+  };
+  const mudarCozinha = async (marcar) => {
+    setPushErro("");
+    setPushOcupado(true);
+    try {
+      await assinarPush(marcar);
+      localStorage.setItem("avisoCozinha", marcar ? "1" : "0");
+      setCozinha(marcar);
     } catch (e) {
       setPushErro(e.message || "Não foi possível agora.");
     }
@@ -62,7 +78,19 @@ export default function SonsConfig() {
           </label>
         )}
         {pushErro && <p className="sons-push-erro">{pushErro}</p>}
-        {podePush() && push && <p className="sons-push-ok">Pronto: quando chegar pedido pelo cardápio, o celular toca mesmo com o app fechado.</p>}
+        {podePush() && push && (
+          <label className="sons-ligar">
+            <input type="checkbox" checked={cozinha} disabled={pushOcupado} onChange={(e) => mudarCozinha(e.target.checked)} />{" "}
+            Este é o aparelho da cozinha
+          </label>
+        )}
+        {podePush() && push && (
+          <p className="sons-push-ok">
+            {cozinha
+              ? "Pronto: este aparelho toca quando o garçom lança pedido e quando chega pedido pelo cardápio, mesmo com a tela apagada."
+              : "Pronto: quando chegar pedido pelo cardápio, o celular toca mesmo com o app fechado. Marque a opção acima se este for o aparelho da cozinha."}
+          </p>
+        )}
         <ul className="sons-lista">
           {Object.entries(SONS).map(([id, s]) => (
             <li key={id}>

@@ -37,8 +37,11 @@ export async function pushLigado() {
   }
 }
 
-/** Liga o aviso no celular. Pede a permissão e guarda a inscrição no servidor. */
-export async function assinarPush() {
+/**
+ * Liga o aviso no celular. cozinha = true marca este aparelho como o da cozinha: só ele recebe o
+ * aviso do pedido que o garçom lança, senão o próprio garçom seria avisado do que acabou de salvar.
+ */
+export async function assinarPush(cozinha = false) {
   if (!podePush()) throw new Error("Este aparelho não aceita avisos. Use o Chrome no celular ou no computador.");
   const permissao = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (permissao !== "granted") throw new Error("Você precisa permitir os avisos para o celular tocar.");
@@ -54,6 +57,7 @@ export async function assinarPush() {
   const chaves = sub.toJSON().keys || {};
   try {
     await mesasApi("mesa-push-sub", {
+      cozinha,
       sub: {
         endpoint: sub.endpoint,
         keys: {

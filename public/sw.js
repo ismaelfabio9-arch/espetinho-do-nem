@@ -52,7 +52,9 @@ self.addEventListener('push', (event) => {
       body: d.body || '',
       icon: BASE + 'logo192.png',
       badge: BASE + 'logo192.png',
-      tag: 'mesas-pedido',
+      // Um aviso por pedido quando o servidor manda um tag próprio: com o tag fixo, três pedidos
+      // seguidos viravam um aviso só, e a cozinha perdia dois.
+      tag: d.tag || 'mesas-pedido',
       renotify: true,
       requireInteraction: true,
       vibrate: [200, 100, 200, 100, 200],
