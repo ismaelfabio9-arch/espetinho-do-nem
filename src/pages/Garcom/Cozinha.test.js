@@ -142,7 +142,7 @@ describe("abrir a tela e o que já saiu", () => {
       pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé à Parmegiana", qtd: 1, preco: 33.9 }], { status: "Pronto" }),
     ];
     montar();
-    expect(screen.getByText(/Nada para fazer agora/)).toBeInTheDocument();
+    expect(screen.getByText(/Tudo em dia/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Já saiu/ }));
     expect(screen.getByText("O que já saiu")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Voltar para a fila" }));
@@ -174,7 +174,7 @@ describe("o que a cozinha vê", () => {
     DADOS.pedidos = [pedidoMesa("a", 9, [{ id: "p-cerveja", nome: "Heineken", qtd: 2, preco: 12 }])];
     montar();
     expect(screen.queryByText("Mesa 9")).not.toBeInTheDocument();
-    expect(screen.getByText(/Nada para fazer agora/)).toBeInTheDocument();
+    expect(screen.getByText(/Tudo em dia/)).toBeInTheDocument();
   });
 
   test("o dono manda na lista: escolhendo só Porções, o prato some e a porção fica", () => {
@@ -520,7 +520,7 @@ describe("praça: cada tela mostra a sua", () => {
     mockSenha.cfg = { dona: "1234" };
     DADOS.pedidos = [];
     montar();
-    await userEvent.click(screen.getByRole("button", { name: "Esta tela" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tela" }));
     expect(screen.getByText("O que esta tela mostra")).toBeInTheDocument();
     expect(screen.queryByText("Senha da dona")).not.toBeInTheDocument();
   });

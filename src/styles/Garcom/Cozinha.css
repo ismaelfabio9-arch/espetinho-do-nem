@@ -267,12 +267,13 @@ body.dark .cozinha {
 .cozinha .cozinha-vazio {
   flex: 1 1 auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--muted);
+  padding: 24px;
+  text-align: center;
 }
 
 /* Dedo escorrega: dá para voltar atrás por alguns segundos. */
@@ -400,11 +401,26 @@ body.dark .cozinha-erro.cozinha-erro {
   }
 }
 @media (max-width: 560px) {
+  /* Uma coluna só: em grade, com altura fechada, as linhas eram repartidas em pedaços iguais e os
+     cartões ficavam espremidos uns por cima dos outros (medido: linha de 126px para cartão que
+     precisava de 231px, o PRONTO sumindo debaixo do cartão de baixo). Empilhado não tem conta de
+     linha: cada cartão fica do tamanho que precisa e a lista rola. */
   .cozinha .cozinha-grade {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
   }
+  .cozinha .cozinha-cartao { flex: none; }
+  /* A barra cabia em duas fileiras no celular, comendo a tela. */
+  .cozinha .cozinha-barra { gap: 8px; padding: 10px 12px; }
+  .cozinha .cozinha-marca { font-size: 17px; letter-spacing: 1px; }
+  .cozinha .cozinha-btn-barra { padding: 8px 10px; font-size: 14px; }
+  .cozinha .cozinha-so-grande { display: none; }
+  /* A barra tem de caber em UMA fileira. Quebrando em duas, come a tela do cozinheiro e ainda
+     cortava o último botão na direita. Rótulo curto no celular, e nada de quebra de linha. */
+  .cozinha .cozinha-barra { flex-wrap: nowrap; overflow-x: auto; }
+  .cozinha .cozinha-barra > * { flex: none; }
+  .cozinha .cozinha-fila { font-size: 14px; }
 }
 
 /* O que já saiu: lista do histórico, com o botão de devolver à fila. */
@@ -439,4 +455,46 @@ body.dark .cozinha-erro.cozinha-erro {
   padding: 10px 14px;
   font-size: 14px;
   font-weight: 600;
+}
+
+/* Tela vazia: no celular era um vazio preto com uma frase cinza no meio. Agora diz o que está
+   acontecendo, com peso suficiente para não parecer tela quebrada. */
+.cozinha .cozinha-vazio strong {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--text);
+}
+.cozinha .cozinha-vazio span {
+  font-size: 16px;
+  color: var(--muted);
+  max-width: 30ch;
+  line-height: 1.35;
+}
+
+/* Rótulo curto que só aparece no celular (o par de .cozinha-so-grande). */
+.cozinha .cozinha-so-pequena { display: none; }
+@media (max-width: 560px) {
+  .cozinha .cozinha-so-pequena { display: inline; }
+}
+
+/* Barra no celular: o cozinheiro vê Som e Já saiu, que são os do dia a dia. Tela, Ajustes e Sair
+   entram num "Mais", senão a barra quebra em duas fileiras e come a tela. */
+.cozinha .cozinha-barra-grupo { display: contents; }
+.cozinha .cozinha-mais { display: none; }
+.cozinha .cozinha-menu { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.cozinha .cozinha-menu > * {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 17px;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .cozinha .cozinha-barra-grupo { display: none; }
+  .cozinha .cozinha-mais { display: inline-flex; }
 }

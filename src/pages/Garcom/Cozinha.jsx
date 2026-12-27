@@ -99,6 +99,7 @@ function Cozinha() {
   const daTela = useCategoriasDaTela();
   const [praca, setPraca] = useState(false);
   const [verProntos, setVerProntos] = useState(false);
+  const [menu, setMenu] = useState(false);
   /** Cartões marcados agora, ainda dentro do tempo de desfazer: { [id]: { titulo, ids, volta } } */
   const [desfazer, setDesfazer] = useState(null);
   const vistos = useRef(null);
@@ -379,32 +380,41 @@ function Cozinha() {
           }}
           aria-label={som ? "Desligar o som dos avisos" : "Ligar o som dos avisos"}
         >
-          {som ? "Som ligado" : "Som desligado"}
+          {som ? "Som" : "Mudo"}<span className="cozinha-so-grande">{som ? " ligado" : " desligado"}</span>
         </button>
         {/* Sem senha de propósito: escolher a praça muda só o que ESTA tela mostra. Não mexe em
             dado da loja nem em dinheiro, e o cozinheiro precisa poder acertar a tela dele sozinho. */}
         <button type="button" className="cozinha-btn-barra" onClick={() => setVerProntos(true)}>
           Já saiu{prontos.length ? ` (${prontos.length})` : ""}
         </button>
+
+        <span className="cozinha-barra-grupo">
         <button type="button" className="cozinha-btn-barra" onClick={() => setPraca(true)}>
-          Esta tela
+          Tela
         </button>
         <button type="button" className="cozinha-btn-barra" onClick={() => pedir("ajustes")}>
           Ajustes
         </button>
         {trancado ? (
           <button type="button" className="cozinha-btn-barra" onClick={() => pedir("sair")}>
-            Sair do modo cozinha
+            Sair<span className="cozinha-so-grande"> do modo cozinha</span>
           </button>
         ) : (
           <Link to="/" className="cozinha-btn-barra">
             Sair
           </Link>
         )}
+        </span>
+        <button type="button" className="cozinha-btn-barra cozinha-mais" onClick={() => setMenu(true)}>
+          Mais
+        </button>
       </header>
 
       {fila.length === 0 ? (
-        <p className="cozinha-vazio">Nada para fazer agora.</p>
+        <div className="cozinha-vazio">
+          <strong>Tudo em dia</strong>
+          <span>Os pedidos aparecem aqui sozinhos assim que forem lançados.</span>
+        </div>
       ) : (
         <div className="cozinha-grade">
           {mostrados.map((p) => {
@@ -463,6 +473,23 @@ function Cozinha() {
 
       {pedindo && <TelaSenha cfg={cfgSenha} titulo="Senha da dona" emJanela onCancelar={() => setPedindo(null)} />}
 
+      {menu && (
+        <div className="cozinha-janela" role="dialog" aria-label="Mais">
+          <div className="cozinha-janela-caixa">
+            <h2>Mais</h2>
+            <div className="cozinha-menu">
+              <button type="button" onClick={() => { setMenu(false); setPraca(true); }}>O que esta tela mostra</button>
+              <button type="button" onClick={() => { setMenu(false); pedir("ajustes"); }}>Ajustes</button>
+              {trancado ? (
+                <button type="button" onClick={() => { setMenu(false); pedir("sair"); }}>Sair do modo cozinha</button>
+              ) : (
+                <Link to="/" onClick={() => setMenu(false)}>Sair</Link>
+              )}
+            </div>
+            <button type="button" className="cozinha-btn-barra" onClick={() => setMenu(false)}>Fechar</button>
+          </div>
+        </div>
+      )}
       {verProntos && (
         <div className="cozinha-janela" role="dialog" aria-label="O que já saiu">
           <div className="cozinha-janela-caixa">
