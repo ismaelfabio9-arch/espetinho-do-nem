@@ -7,6 +7,7 @@ import { db } from "../../firebase";
 import "../../styles/Garcom/RelatorioGerencial.css";
 import { TIPOS_VENDA, nomeProduto, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 import LinhasTaxas from "../../components/LinhasTaxas";
+import PorFuncionario from "../../components/PorFuncionario";
 import { contarTaxa } from "../../utils/contagemTaxas";
 
 
@@ -196,6 +197,8 @@ function RelatorioGerencial() {
         <div className="relatorio-secao">
           <LinhasTaxas servico={servicoDoPeriodo} cover={coverDoPeriodo} sufixo=" no período" />
         </div>
+
+        <PorFuncionario vendas={todasAsVendas} />
 
         <div className="relatorio-secao">
           <h2>Destaques do período</h2>
