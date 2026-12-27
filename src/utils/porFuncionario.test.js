@@ -64,3 +64,35 @@ test("horário sai como de → até, e aguenta faltar um lado", () => {
 test("lista vazia devolve lista vazia", () => {
   expect(relatorioPorFuncionario(null)).toEqual([]);
 });
+
+describe("itens de cada mesa", () => {
+  const { itensDaMesa, textoDosItens, relatorioPorFuncionario } = require("./porFuncionario");
+
+  test("junta item repetido pelo nome", () => {
+    expect(itensDaMesa({ itens: [{ nome: "Feijoada", qtd: 1 }, { nome: "Feijoada", qtd: 1 }] })).toEqual([{ nome: "Feijoada", qtd: 2 }]);
+  });
+
+  test("item sem quantidade conta como um", () => {
+    expect(itensDaMesa({ itens: [{ nome: "Água" }] })).toEqual([{ nome: "Água", qtd: 1 }]);
+  });
+
+  test("usa o nome base quando o prato foi montado", () => {
+    expect(itensDaMesa({ itens: [{ nomeBase: "Feijoada", nome: "Feijoada (sem couve)", qtd: 1 }] })).toEqual([{ nome: "Feijoada", qtd: 1 }]);
+  });
+
+  test("a linha pronta", () => {
+    expect(textoDosItens({ itens: [{ nome: "Feijoada", qtd: 2 }, { nome: "Batata Frita", qtd: 1 }] })).toBe("2× Feijoada, 1× Batata Frita");
+  });
+
+  test("venda sem itens não quebra nem inventa", () => {
+    expect(textoDosItens({})).toBe("");
+    expect(textoDosItens({ itens: [{ nome: "   " }] })).toBe("");
+  });
+
+  test("os itens entram em cada mesa do relatório", () => {
+    const r = relatorioPorFuncionario([
+      { atendentes: ["Carol"], fechadaPorNome: "Carol", total: 30, titulo: "Mesa 6", itens: [{ nome: "Feijoada", qtd: 1 }] },
+    ]);
+    expect(r[0].mesas[0].itens).toBe("1× Feijoada");
+  });
+});

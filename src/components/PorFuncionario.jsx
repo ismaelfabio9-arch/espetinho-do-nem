@@ -71,6 +71,9 @@ function Pessoa({ p }) {
                       {horarioDaMesa(m)}
                       {m.com.length > 0 && ` · junto com ${m.com.join(", ")}`}
                     </small>
+                    {/* Mesa e horário não dizem o que foi lançado, que é a pergunta de quem
+                        confere. Venda antiga pode não ter guardado item: aí não mostra linha. */}
+                    {m.itens && <small className="pf-itens">{m.itens}</small>}
                   </span>
                   <strong>R$ {fmt(m.total)}</strong>
                 </li>

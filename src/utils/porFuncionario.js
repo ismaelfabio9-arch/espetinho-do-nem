@@ -18,6 +18,27 @@ export const SEM_NOME = "sem nome";
 
 const novo = (nome) => ({ nome, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0 });
 
+/**
+ * Os itens da mesa, juntados pelo nome: "2× Feijoada, 1× Batata Frita".
+ *
+ * A venda já guarda os itens desde sempre; o relatório só mostrava o total. Saber a mesa e a hora
+ * não respondia "o que ele lançou nessa mesa", que é a pergunta de quem confere.
+ */
+export function itensDaMesa(venda) {
+  const soma = new Map();
+  for (const i of venda?.itens || []) {
+    const nome = String(i?.nomeBase || i?.nome || "").trim();
+    if (!nome) continue;
+    soma.set(nome, (soma.get(nome) || 0) + (Number(i?.qtd) || 1));
+  }
+  return [...soma.entries()].map(([nome, qtd]) => ({ nome, qtd }));
+}
+
+/** A linha pronta: "2× Feijoada, 1× Batata Frita". Vazia quando a venda não guardou item. */
+export function textoDosItens(venda) {
+  return itensDaMesa(venda).map((i) => `${i.qtd}× ${i.nome}`).join(", ");
+}
+
 export function relatorioPorFuncionario(vendas) {
   const por = new Map();
   const pega = (nome) => {
@@ -39,6 +60,7 @@ export function relatorioPorFuncionario(vendas) {
         total: r2(v?.total),
         dividida,
         com: dividida ? atendentes.filter((n) => n !== nome) : [],
+        itens: textoDosItens(v),
       });
       if (dividida) p.divididas += 1;
     }

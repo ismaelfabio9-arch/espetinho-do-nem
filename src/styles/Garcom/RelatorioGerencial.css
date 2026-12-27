@@ -206,3 +206,6 @@ body.dark .relatorio-nota { color: var(--muted) !important; }
 .pf-mesas { list-style: none; margin: 10px 0 0; padding: 0; }
 .pf-mesas li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0; border-top: 1px dashed rgba(127, 127, 127, 0.25); }
 .pf-mesas small { display: block; opacity: 0.7; font-size: 12px; margin-top: 2px; }
+
+/* Os pratos de cada mesa, embaixo do horário. */
+.pf-mesas .pf-itens { display: block; opacity: 0.75; margin-top: 2px; }

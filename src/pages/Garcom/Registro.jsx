@@ -162,43 +162,48 @@ export default function Registro({ emRelatorio = false }) {
         !grupos.length ? (
           <p className="reg-vazio">Nenhuma mesa mexida {per === "hoje" ? "hoje" : "neste período"}{area || pessoa || busca || soAtencao ? " com esse filtro" : ""}.</p>
         ) : (
-          <ul className="reg-mesas">
-            {grupos.map((g) => {
-              const nomes = quemMexeu(g, quemFez);
-              const aberta2 = mesaAberta === g.mesa;
-              return (
-                <li key={g.mesa} className={`reg-mesa${aberta2 ? " aberto" : ""}`}>
-                  <button type="button" className="reg-mesa-topo" onClick={() => setMesaAberta(aberta2 ? null : g.mesa)}>
-                    <div>
-                      <strong>Mesa {g.mesa}</strong>
-                      <small>
+          <section className="reg-dia">
+            <h3>Mesas <small>{grupos.length} {grupos.length === 1 ? "mesa" : "mesas"}</small></h3>
+            <ul>
+              {grupos.map((g) => {
+                const nomes = quemMexeu(g, quemFez);
+                const aberta2 = mesaAberta === g.mesa;
+                const temAtencao = g.linhas.some((r) => ATENCAO.test(r.acao));
+                return (
+                  <li
+                    key={g.mesa}
+                    className={`reg-item area-pedidos${temAtencao ? " atencao" : ""}${aberta2 ? " aberto" : ""}`}
+                    onClick={() => setMesaAberta(aberta2 ? null : g.mesa)}
+                  >
+                    <div className="reg-txt">
+                      <div className="reg-l1">
+                        <strong>Mesa {g.mesa}</strong>
+                        <span className="reg-valor">{String(g.ultimaEm).slice(11, 16)}</span>
+                      </div>
+                      <p className="reg-texto">
                         {g.linhas.length} {g.linhas.length === 1 ? "coisa feita" : "coisas feitas"}
                         {nomes.length ? ` · ${nomes.join(", ")}` : ""}
-                      </small>
+                      </p>
+                      {aberta2 && (
+                        <div className="reg-mais">
+                          <ul className="reg-det">
+                            {g.linhas.map((r) => (
+                              <li key={r.id} className={ATENCAO.test(r.acao) ? "nao" : ""}>
+                                <b>{String(r.em).slice(11, 16)}</b> {r.acao}
+                                {r.texto ? `: ${r.texto}` : ""}
+                                {r.motivo ? ` (${r.motivo})` : ""}
+                                {quemFez(r) ? ` — ${quemFez(r)}` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
-                    <span className="reg-mesa-hora">{String(g.ultimaEm).slice(11, 16)}</span>
-                  </button>
-                  {aberta2 && (
-                    <ul className="reg-mesa-linhas">
-                      {g.linhas.map((r) => (
-                        <li key={r.id} className={ATENCAO.test(r.acao) ? "atencao" : ""}>
-                          <div className="reg-l1">
-                            <strong>{r.acao}</strong>
-                            {typeof r.valor === "number" && r.valor !== 0 && (
-                              <span className={`reg-valor ${r.valor < 0 ? "neg" : ""}`}>{r.valor < 0 ? "−" : ""}{R(r.valor)}</span>
-                            )}
-                          </div>
-                          {r.texto && <p className="reg-texto">{r.texto}</p>}
-                          {r.motivo && <p className="reg-motivo">Motivo: {r.motivo}</p>}
-                          <small className="reg-quem">{String(r.em).slice(11, 16)} · {quemFez(r)}</small>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         )
       ) : !dias.length ? (
         <p className="reg-vazio">Nada registrado {per === "hoje" ? "hoje" : "neste período"}{area || pessoa || busca || soAtencao ? " com esse filtro" : ""}.</p>
