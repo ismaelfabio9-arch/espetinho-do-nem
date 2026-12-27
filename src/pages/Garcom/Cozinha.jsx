@@ -22,6 +22,7 @@ import CategoriasCozinha from "../../components/CategoriasCozinha";
 import { salvarCategoriasDaTela, useCategoriasDaTela } from "../../utils/telaCozinha";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
+import { comPrazo, textoDoErroPronto } from "../../utils/erroPronto";
 import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
 import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
 import { useLiberado, useSenhaDona } from "../../utils/senhaDona";
@@ -102,6 +103,7 @@ function Cozinha() {
   const [menu, setMenu] = useState(false);
   /** Cartões marcados agora, ainda dentro do tempo de desfazer: { [id]: { titulo, ids, volta } } */
   const [desfazer, setDesfazer] = useState(null);
+  const [erroPronto, setErroPronto] = useState("");
   const vistos = useRef(null);
   /* A assinatura do Firestore só responde depois da primeira pintura. Sem esta marca, o efeito do
      som rodava uma vez com a fila ainda VAZIA e gastava ali a proteção de "primeira carga"; quando
@@ -237,7 +239,12 @@ function Cozinha() {
   }, [pedidos, categoriaDoProduto, apareceAqui]);
 
   async function voltarParaFila(p) {
-    await updateDoc(doc(db, ...L(), "pedidos", p.id), { status: "aberto" }).catch(() => {});
+    try {
+      await comPrazo(updateDoc(doc(db, ...L(), "pedidos", p.id), { status: "aberto" }));
+    } catch (e) {
+      setErroPronto(textoDoErroPronto(e, tituloDoPedido(p, nomesMesas)));
+      return;
+    }
     registrar({ area: "pedidos", acao: "Cozinha devolveu para a fila", texto: tituloDoPedido(p, nomesMesas), depois: "aberto" });
   }
 
@@ -312,17 +319,32 @@ function Cozinha() {
     const ids = p.ids?.length ? p.ids : [p.id];
     const volta = {};
     for (const id of ids) volta[id] = pedidos.find((x) => x.id === id)?.status || "aberto";
-    await Promise.all(ids.map((id) => updateDoc(doc(db, ...L(), "pedidos", id), { status: "Pronto" }).catch(() => {})));
-    registrar({ area: "pedidos", acao: "Cozinha marcou pronto", texto: tituloDoPedido(p, nomesMesas), depois: "Pronto" });
+    const titulo = tituloDoPedido(p, nomesMesas);
+    setErroPronto("");
+    // O Firestore tira o cartão da tela na hora, pelo cache, e devolve o prato à fila se o servidor
+    // recusar. Engolir o erro aqui fazia parecer que a tela voltava sozinha: a cozinheira marcava,
+    // o prato sumia e reaparecia depois sem explicação nenhuma.
+    try {
+      await comPrazo(Promise.all(ids.map((id) => updateDoc(doc(db, ...L(), "pedidos", id), { status: "Pronto" }))));
+    } catch (e) {
+      setErroPronto(textoDoErroPronto(e, titulo));
+      return;
+    }
+    registrar({ area: "pedidos", acao: "Cozinha marcou pronto", texto: titulo, depois: "Pronto" });
     avisarQuemLancou(p);
-    setDesfazer({ titulo: tituloDoPedido(p, nomesMesas), volta });
+    setDesfazer({ titulo, volta });
   }
 
   async function desfazerPronto() {
     const alvo = desfazer;
     setDesfazer(null);
     if (!alvo) return;
-    await Promise.all(Object.entries(alvo.volta).map(([id, status]) => updateDoc(doc(db, ...L(), "pedidos", id), { status }).catch(() => {})));
+    try {
+      await comPrazo(Promise.all(Object.entries(alvo.volta).map(([id, status]) => updateDoc(doc(db, ...L(), "pedidos", id), { status }))));
+    } catch (e) {
+      setErroPronto(textoDoErroPronto(e, alvo.titulo));
+      return;
+    }
     registrar({ area: "pedidos", acao: "Cozinha desfez o pronto", texto: alvo.titulo });
   }
 
@@ -461,6 +483,13 @@ function Cozinha() {
               </span>
             </div>
           )}
+        </div>
+      )}
+
+      {erroPronto && (
+        <div className="cozinha-erro" role="alert">
+          <span>{erroPronto}</span>
+          <button type="button" onClick={() => setErroPronto("")}>Fechar</button>
         </div>
       )}
 
