@@ -3,7 +3,7 @@ import { ehAcessoPorLink } from "../tenant";
 import { useEffect, useState } from "react";
 import { getTenant, mesasApi, sair, subscribeTenant } from "../tenant";
 import { useNomesDigitados } from "../utils/nomesDigitados";
-import { chaveEmail, useAparelhos } from "../utils/quem";
+import { chaveEmail, nomeDeQuemUsa, useAparelhos } from "../utils/quem";
 import { db } from "../firebase";
 import { L } from "../loja";
 
@@ -29,9 +29,13 @@ export default function Equipe() {
    * olhava o registro, e o registro cobre poucas horas num bar cheio.
    */
   const nomeDaPessoa = (m) => {
-    const k = chaveEmail(m);
-    const a = aparelhos[k] || {};
-    return String(a.nome || a.nomeDigitado || doRegistro.nomes?.[String(m).toLowerCase()] || "").trim();
+    const a = aparelhos[chaveEmail(m)] || {};
+    return nomeDeQuemUsa({
+      nome: a.nome,
+      nomeDigitado: a.nomeDigitado,
+      nomeDoLink: nomeDoLink(m),
+      doRegistro: doRegistro.nomes?.[String(m).toLowerCase()],
+    });
   };
   /** "usado hoje 18:39" / "usado 26/12". Aparelho sem uso nenhum é o que sobra de link repetido. */
   const ultimoUso = (m) => {

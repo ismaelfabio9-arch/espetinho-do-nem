@@ -42,3 +42,28 @@ describe("nome guardado na loja", () => {
     expect(resolvedor(loja, {})(conta)).toBe("Funcionarios · aparelho 3");
   });
 });
+
+describe("nome de quem usa o aparelho", () => {
+  const { nomeDeQuemUsa } = require("./quem");
+  const link = "Funcionarios · aparelho 3";
+
+  test("o nome do link preenchido sozinho não vira nome de pessoa", () => {
+    expect(nomeDeQuemUsa({ nome: link, nomeDoLink: link, nomeDigitado: "Carol" })).toBe("Carol");
+  });
+
+  test("sem nome digitado, não inventa: devolve vazio e a tela mostra o aparelho", () => {
+    expect(nomeDeQuemUsa({ nome: link, nomeDoLink: link })).toBe("");
+  });
+
+  test("nome diferente do link é escolha do dono e vence", () => {
+    expect(nomeDeQuemUsa({ nome: "Caixa", nomeDoLink: link, nomeDigitado: "Carol" })).toBe("Caixa");
+  });
+
+  test("sem nada guardado, usa o que achou no registro", () => {
+    expect(nomeDeQuemUsa({ nome: link, nomeDoLink: link, doRegistro: "Rafaela" })).toBe("Rafaela");
+  });
+
+  test("o digitado vence o do registro, que é mais velho", () => {
+    expect(nomeDeQuemUsa({ nomeDigitado: "Carol", doRegistro: "Carolzinha" })).toBe("Carol");
+  });
+});

@@ -90,6 +90,19 @@ export async function apresentarAparelho(banco, caminho, loja, user) {
   }
 }
 
+/**
+ * O nome de quem usa um aparelho: o que a PESSOA digitou vence quase tudo.
+ *
+ * Cuidado com "nome": ele parece escolha do dono, mas apresentarAparelho preenche sozinho com o
+ * nome do link. Só vale como escolha do dono quando é DIFERENTE do nome do link — senão é o
+ * "Funcionarios · aparelho 3" automático, e deixá-lo na frente apaga o nome real da pessoa.
+ */
+export function nomeDeQuemUsa({ nome, nomeDigitado, nomeDoLink, doRegistro } = {}) {
+  const limpo = (v) => String(v || "").trim();
+  const dono = limpo(nome) && limpo(nome) !== limpo(nomeDoLink) ? limpo(nome) : "";
+  return dono || limpo(nomeDigitado) || limpo(doRegistro) || "";
+}
+
 /** Dono: dá nome a um celular da equipe. */
 export function renomearAparelho(banco, caminho, email, nome) {
   const e = String(email || "").trim().toLowerCase();
