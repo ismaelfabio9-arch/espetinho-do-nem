@@ -498,3 +498,20 @@ body.dark .cozinha-erro.cozinha-erro {
   .cozinha .cozinha-barra-grupo { display: none; }
   .cozinha .cozinha-mais { display: inline-flex; }
 }
+
+/* Botão de fechar das janelas. NÃO usar .cozinha-btn-barra aqui: aquele é feito para a barra
+   escura (texto branco, fundo transparente) e dentro do cartão claro ficava branco no branco,
+   invisível — a cozinha não achava como sair da lista. */
+.cozinha .cozinha-btn-janela {
+  min-height: 48px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+}

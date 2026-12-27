@@ -486,7 +486,7 @@ function Cozinha() {
                 <Link to="/" onClick={() => setMenu(false)}>Sair</Link>
               )}
             </div>
-            <button type="button" className="cozinha-btn-barra" onClick={() => setMenu(false)}>Fechar</button>
+            <button type="button" className="cozinha-btn-janela" onClick={() => setMenu(false)}>Fechar</button>
           </div>
         </div>
       )}
@@ -512,7 +512,7 @@ function Cozinha() {
                 ))}
               </ul>
             )}
-            <button type="button" className="cozinha-btn-barra" onClick={() => setVerProntos(false)}>
+            <button type="button" className="cozinha-btn-janela" onClick={() => setVerProntos(false)}>
               Fechar
             </button>
           </div>
