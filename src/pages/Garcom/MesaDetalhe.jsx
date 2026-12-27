@@ -1307,6 +1307,11 @@ if (pedidosDaMesa.length === 0) {
         itens: itensVenda,
         total: totalVenda,
         ...(descontoDaVenda > 0 ? { subtotal: subtotalVenda, desconto: descontoDaVenda, descontoTipo: descontoMesa.tipo, descontoPct: descontoMesa.tipo === "pct" ? Number(descontoMesa.valor) : 0, descontoMotivo: descontoMesa.motivo || "" } : {}),
+        // Devido = a loja cobrava na hora desta venda. Sem isto, no relatório "sem taxa" por a loja
+        // não cobrar e "sem taxa" porque o cliente não quis ficam idênticos, e não dá para contar
+        // quantos pagaram e quantos não.
+        ...(servicoCover.servico.ligado ? { servicoDevido: true } : {}),
+        ...(coverVale ? { coverDevido: true } : {}),
         ...(contaVenda.servico > 0 ? { taxaServico: contaVenda.servico, taxaServicoPct: contaVenda.servicoPct } : {}),
         ...(contaVenda.cover > 0 ? { cover: contaVenda.cover, coverPessoas: contaVenda.coverPessoas, coverValor: contaVenda.coverValor } : {}),
         ...(contaVenda.servico > 0 || contaVenda.cover > 0 ? { consumo: consumoVenda } : {}),

@@ -5,6 +5,17 @@ import { useConfigImpressora } from "../hooks/useConfigImpressora";
 import { propsWhatsEquipe, useAppWhats } from "../utils/contato";
 import { qtdPedidos } from "../utils/tipoVenda";
 import "./ResumoDia.css";
+import { contarTaxa } from "../utils/contagemTaxas";
+
+/** "3 pagaram · 2 tiraram": o que a dona quer ver de relance, sem abrir conta por conta. */
+function contagem(c, nomePagou, nomeNao) {
+  if (!c) return "";
+  const partes = [];
+  if (c.pagaram) partes.push(`${c.pagaram} ${nomePagou}`);
+  if (c.naoPagaram) partes.push(`${c.naoPagaram} ${nomeNao}`);
+  if (c.semInfo) partes.push(`${c.semInfo} sem informação`);
+  return partes.length ? ` ${partes.join(" · ")}` : "";
+}
 
 const R = (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const nomeProduto = (item) => item.nomeBase || String(item.nome || "").split(" — ")[0];
@@ -31,12 +42,10 @@ export function calcularResumoDia(vendas) {
   const descontos = { qtd: comDesconto.length, valor: Math.round(comDesconto.reduce((s, v) => s + Number(v.desconto), 0) * 100) / 100 };
   // Taxa de serviço e cover: entram no total vendido, mas NÃO são faturamento da casa. Os 10% são
   // do garçom, e o cover costuma ser do músico. Separados aqui para a dona saber o que é dela.
-  const soma = (campo) => {
-    const quais = vendas.filter((v) => Number(v[campo]) > 0);
-    return { qtd: quais.length, valor: Math.round(quais.reduce((t, v) => t + Number(v[campo]), 0) * 100) / 100 };
-  };
-  const servico = soma("taxaServico");
-  const cover = soma("cover");
+  // Quem pagou e quem não pagou: a dona precisa saber quantas contas tiraram os 10%, porque isso é
+  // dinheiro que o garçom deixou de receber, e quantas tiraram o cover.
+  const servico = contarTaxa(vendas, "taxaServico", "servicoDevido");
+  const cover = contarTaxa(vendas, "cover", "coverDevido");
   const consumo = Math.round((total - servico.valor - cover.valor) * 100) / 100;
   const formas = {};
   vendas.forEach((v) => {
@@ -206,8 +215,12 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             {r.mexido?.saiuDiferente > 0 && <div className="rd-fp"><span>Saiu diferente</span><b>{r.mexido.saiuDiferente}</b></div>}
             {r.mexido?.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
             {r.descontos?.qtd > 0 && <div className="rd-fp"><span>Descontos ({r.descontos.qtd})</span><b>{R(r.descontos.valor)}</b></div>}
-            {r.servico?.valor > 0 && <div className="rd-fp"><span>Taxa de serviço ({r.servico.qtd}) · do garçom</span><b>{R(r.servico.valor)}</b></div>}
-            {r.cover?.valor > 0 && <div className="rd-fp"><span>Cover ({r.cover.qtd})</span><b>{R(r.cover.valor)}</b></div>}
+            {(r.servico?.valor > 0 || r.servico?.naoPagaram > 0) && (
+              <div className="rd-fp"><span>Taxa de serviço · do garçom<small>{contagem(r.servico, "pagaram", "tiraram")}</small></span><b>{R(r.servico.valor)}</b></div>
+            )}
+            {(r.cover?.valor > 0 || r.cover?.naoPagaram > 0) && (
+              <div className="rd-fp"><span>Cover<small>{contagem(r.cover, "pagaram", "tiraram")}</small></span><b>{R(r.cover.valor)}</b></div>
+            )}
             {(r.servico?.valor > 0 || r.cover?.valor > 0) && <div className="rd-fp"><span>Fica com a casa</span><b>{R(r.consumo)}</b></div>}
           </div>
         ) : null}

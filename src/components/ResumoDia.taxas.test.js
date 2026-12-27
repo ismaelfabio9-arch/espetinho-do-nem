@@ -13,7 +13,7 @@ test("sem taxa nenhuma, nada aparece e tudo é da casa", () => {
 test("os 10% saem do que fica com a casa", () => {
   const r = calcularResumoDia([venda({ total: 110, taxaServico: 10, consumo: 100 })]);
   expect(r.total).toBe(110);
-  expect(r.servico).toEqual({ qtd: 1, valor: 10 });
+  expect(r.servico).toMatchObject({ pagaram: 1, naoPagaram: 0, valor: 10 });
   expect(r.consumo).toBe(100); // o que é da casa
 });
 
@@ -24,7 +24,25 @@ test("serviço e cover de várias mesas somam separados", () => {
     venda({ total: 40 }),
   ]);
   expect(r.total).toBe(225);
-  expect(r.servico).toEqual({ qtd: 2, valor: 15 });
-  expect(r.cover).toEqual({ qtd: 1, valor: 20 });
+  expect(r.servico).toMatchObject({ pagaram: 2, valor: 15 });
+  expect(r.cover).toMatchObject({ pagaram: 1, valor: 20 });
   expect(r.consumo).toBe(190); // 225 − 15 − 20
+});
+
+test("conta quantos tiraram os 10% e quantos tiraram o cover", () => {
+  const r = calcularResumoDia([
+    venda({ total: 110, taxaServico: 10, servicoDevido: true, cover: 20, coverDevido: true }),
+    venda({ total: 100, servicoDevido: true, coverDevido: true }),
+    venda({ total: 100, servicoDevido: true }),
+  ]);
+  expect(r.servico).toMatchObject({ pagaram: 1, naoPagaram: 2, valor: 10 });
+  expect(r.cover).toMatchObject({ pagaram: 1, naoPagaram: 1, valor: 20 });
+});
+
+test("venda antiga não vira 'tirou a taxa' por falta do campo", () => {
+  const r = calcularResumoDia([
+    venda({ total: 110, taxaServico: 10, servicoDevido: true }),
+    venda({ total: 100 }),
+  ]);
+  expect(r.servico).toMatchObject({ pagaram: 1, naoPagaram: 0, semInfo: 1 });
 });

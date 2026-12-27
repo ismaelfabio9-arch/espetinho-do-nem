@@ -53,3 +53,6 @@ html body .rd-bt a.w { background: #25d366 !important; border-color: #25d366 !im
 .rd-mesas .rd-mesa:first-of-type { border-top: 0; }
 .rd-mesas .rd-fp span small { display: block; color: #a1a1aa; font-size: 12px; margin-top: 2px; }
 .rd-mesa-item { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0 1px 10px; color: #d4d4d8; font-size: 13px; }
+
+/* "3 pagaram · 2 tiraram" embaixo do nome da taxa. */
+.rd-fp span small { display: block; color: #a1a1aa; font-size: 12px; margin-top: 2px; }
