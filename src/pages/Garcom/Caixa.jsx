@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
 import { registrar } from "../../utils/registro";
-import { useSouDono } from "../../tenant";
+import { useSouDono, useTenant } from "../../tenant";
 import { useComSenha } from "../../components/SenhaDona";
 import { auth, db } from "../../firebase";
 import { lerValor } from "../../utils/financas";
@@ -12,6 +12,8 @@ import { disponivelParaTirar, resumoCaixa, vendasDoCaixa } from "../../utils/cai
 import { useTaxas } from "../../utils/taxas";
 import LinhasTaxas from "../../components/LinhasTaxas";
 import { calcularResumoDia } from "../../components/ResumoDia";
+import { useNomeDe } from "../../utils/quem";
+import { textoQuemAtendeu } from "../../utils/quemAtendeu";
 import { useConfigImpressora } from "../../hooks/useConfigImpressora";
 import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
 import "../../styles/Garcom/RelatorioGerencial.css";
@@ -221,6 +223,8 @@ function Aberto({ caixa, r, vendas }) {
  * corrigir valor por valor depois. Só entram as vendas de hoje: dia já encerrado não tem mais volta.
  */
 function VendasDoDia({ vendas }) {
+  const { loja } = useTenant();
+  const quemCurto = useNomeDe(db, L(), loja);
   const souDono = useSouDono();
   const [pedirSenha, janelaSenha] = useComSenha();
   const [aberta, setAberta] = useState(false);
@@ -259,6 +263,9 @@ function VendasDoDia({ vendas }) {
                     {v.totalItens ? ` · ${v.totalItens} ${v.totalItens === 1 ? "item" : "itens"}` : ""}
                     {v.formaPagamento ? ` · ${v.formaPagamento}` : ""}
                   </small>
+                  {/* "Quem atendeu a mesa 7?" é pergunta de balcão, com o cliente esperando: tem
+                      que estar na linha da venda, não só no relatório por funcionário. */}
+                  {textoQuemAtendeu(v, quemCurto) && <small>👤 {textoQuemAtendeu(v, quemCurto)}</small>}
                 </div>
                 <span className="fin-valor">{R(Number(v.total || 0))}</span>
                 {confirmar === v.id ? (
