@@ -270,7 +270,6 @@ body.dark .cozinha {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   margin: 0;
   padding: 24px;
   text-align: center;
@@ -514,4 +513,19 @@ body.dark .cozinha-erro.cozinha-erro {
   font-family: inherit;
   font-size: 17px;
   font-weight: 700;
+}
+
+/* A mensagem fica num cartão, do mesmo feitio dos pedidos. Solta no meio da tela ela parecia
+   defeito, principalmente no tema claro, onde o fundo é quase branco e não havia nada para a
+   vista segurar. */
+.cozinha .cozinha-vazio-caixa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 3px solid var(--border);
+  border-radius: 16px;
+  padding: 32px 28px;
+  width: min(420px, 100%);
 }

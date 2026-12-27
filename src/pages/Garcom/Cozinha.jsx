@@ -412,8 +412,10 @@ function Cozinha() {
 
       {fila.length === 0 ? (
         <div className="cozinha-vazio">
-          <strong>Tudo em dia</strong>
-          <span>Os pedidos aparecem aqui sozinhos assim que forem lançados.</span>
+          <div className="cozinha-vazio-caixa">
+            <strong>Tudo em dia</strong>
+            <span>Os pedidos aparecem aqui sozinhos assim que forem lançados.</span>
+          </div>
         </div>
       ) : (
         <div className="cozinha-grade">
