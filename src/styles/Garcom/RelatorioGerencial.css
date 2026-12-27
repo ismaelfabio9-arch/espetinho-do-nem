@@ -186,8 +186,8 @@ body.dark .relatorio-nota { color: var(--muted) !important; }
 }
 
 /* Taxa de serviço e cover do período: a lista e o "3 pagaram · 2 tiraram" embaixo do nome. */
-.relatorio-secao .fin-lista { list-style: none; margin: 8px 0 0; padding: 0; }
-.relatorio-secao .fin-lista li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.relatorio-secao .fin-lista li:last-child { border-bottom: 0; }
-.relatorio-secao .fin-lista small { display: block; color: #a1a1aa; font-size: 12px; margin-top: 2px; font-weight: 400; }
-.relatorio-secao .cx-sub { margin: 0; font-size: 16px; }
+
+
+
+
+

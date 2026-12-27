@@ -18,3 +18,9 @@ test("nada é string vazia, não quebra", () => {
   expect(contagem(null)).toBe("");
   expect(contagem({})).toBe("");
 });
+
+test("percentual sai com virgula e sem casa inutil", () => {
+  const { pctTexto } = require("./LinhasTaxas");
+  expect(pctTexto(10)).toBe("10");
+  expect(pctTexto(12.5)).toBe("12,5");
+});

@@ -99,7 +99,7 @@ export function resumoCaixa(caixa, vendas, movs, taxas) {
     total: r2(total),
     // Quem pagou e quem tirou as taxas, para a dona acompanhar durante o dia e não só no
     // fechamento. Mesma conta do resumo do dia, para os dois números baterem.
-    servico: contarTaxa(vendas, "taxaServico", "servicoDevido"),
+    servico: contarTaxa(vendas, "taxaServico", "servicoDevido", "taxaServicoPct"),
     cover: contarTaxa(vendas, "cover", "coverDevido"),
     formas,
     semForma,

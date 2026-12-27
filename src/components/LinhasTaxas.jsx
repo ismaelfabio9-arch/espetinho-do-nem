@@ -2,34 +2,43 @@ import React from "react";
 import { formatarMoeda as fmt } from "../utils/texto";
 
 /**
- * Taxa de serviço e cover: quanto, quantos pagaram e quantos tiraram.
+ * Taxa de serviço e cover, em dois blocos separados.
  *
- * Mesma conta em todo lugar (caixa, fechamento, relatório), para a dona não ver dois números
- * diferentes da mesma coisa. Esse dinheiro entra na venda mas não é dela: os 10% são do garçom e o
- * cover costuma ser do músico.
+ * São dinheiros de donos diferentes: os 10% são do garçom e o cover costuma ser do músico. Juntar
+ * os dois sob um título só dava a entender que são a mesma coisa, e não são.
+ *
+ * A mesma conta serve o caixa, o fechamento e o relatório, para a dona não ver dois números
+ * diferentes da mesma coisa em duas telas.
  */
-export default function LinhasTaxas({ servico, cover, titulo = "Taxa de serviço e cover" }) {
-  const mostra = (c) => c && (c.valor > 0 || c.naoPagaram > 0);
-  if (!mostra(servico) && !mostra(cover)) return null;
+export default function LinhasTaxas({ servico, cover, sufixo = "" }) {
   return (
     <>
-      <h3 className="cx-sub">{titulo}</h3>
-      <ul className="fin-lista">
-        {mostra(servico) && (
-          <li>
-            <span>Taxa de serviço · do garçom<small>{contagem(servico)}</small></span>
-            <strong>R$ {fmt(servico.valor)}</strong>
-          </li>
-        )}
-        {mostra(cover) && (
-          <li>
-            <span>Cover<small>{contagem(cover)}</small></span>
-            <strong>R$ {fmt(cover.valor)}</strong>
-          </li>
-        )}
-      </ul>
+      <BlocoTaxa conta={servico} titulo={`Taxa de serviço${servico?.pct ? ` (${pctTexto(servico.pct)}%)` : ""}`} dono="do garçom" sufixo={sufixo} />
+      <BlocoTaxa conta={cover} titulo="Cover" dono="do músico" sufixo={sufixo} />
     </>
   );
+}
+
+function BlocoTaxa({ conta, titulo, dono, sufixo }) {
+  // Com zero pago e ninguém tendo tirado, a loja não cobra isso: o bloco não aparece.
+  if (!conta || (!(conta.valor > 0) && !(conta.naoPagaram > 0))) return null;
+  return (
+    <div className="taxa-bloco">
+      <h3 className="cx-sub">{titulo}{sufixo}</h3>
+      <div className="taxa-linha">
+        <span>
+          {dono}
+          <small>{contagem(conta)}</small>
+        </span>
+        <strong>R$ {fmt(conta.valor)}</strong>
+      </div>
+    </div>
+  );
+}
+
+/** 10 vira "10"; 12,5 vira "12,5". Ninguém escreve 10,0% numa tela. */
+export function pctTexto(pct) {
+  return String(Number(pct)).replace(".", ",");
 }
 
 /** "3 pagaram · 2 tiraram · 1 sem informação" — some o que for zero. */

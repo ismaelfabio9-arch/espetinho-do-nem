@@ -6,16 +6,8 @@ import { propsWhatsEquipe, useAppWhats } from "../utils/contato";
 import { qtdPedidos } from "../utils/tipoVenda";
 import "./ResumoDia.css";
 import { contarTaxa } from "../utils/contagemTaxas";
+import { contagem, pctTexto } from "./LinhasTaxas";
 
-/** "3 pagaram · 2 tiraram": o que a dona quer ver de relance, sem abrir conta por conta. */
-function contagem(c, nomePagou, nomeNao) {
-  if (!c) return "";
-  const partes = [];
-  if (c.pagaram) partes.push(`${c.pagaram} ${nomePagou}`);
-  if (c.naoPagaram) partes.push(`${c.naoPagaram} ${nomeNao}`);
-  if (c.semInfo) partes.push(`${c.semInfo} sem informação`);
-  return partes.length ? ` ${partes.join(" · ")}` : "";
-}
 
 const R = (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const nomeProduto = (item) => item.nomeBase || String(item.nome || "").split(" — ")[0];
@@ -44,7 +36,7 @@ export function calcularResumoDia(vendas) {
   // do garçom, e o cover costuma ser do músico. Separados aqui para a dona saber o que é dela.
   // Quem pagou e quem não pagou: a dona precisa saber quantas contas tiraram os 10%, porque isso é
   // dinheiro que o garçom deixou de receber, e quantas tiraram o cover.
-  const servico = contarTaxa(vendas, "taxaServico", "servicoDevido");
+  const servico = contarTaxa(vendas, "taxaServico", "servicoDevido", "taxaServicoPct");
   const cover = contarTaxa(vendas, "cover", "coverDevido");
   const consumo = Math.round((total - servico.valor - cover.valor) * 100) / 100;
   const formas = {};
@@ -216,10 +208,10 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             {r.mexido?.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
             {r.descontos?.qtd > 0 && <div className="rd-fp"><span>Descontos ({r.descontos.qtd})</span><b>{R(r.descontos.valor)}</b></div>}
             {(r.servico?.valor > 0 || r.servico?.naoPagaram > 0) && (
-              <div className="rd-fp"><span>Taxa de serviço · do garçom<small>{contagem(r.servico, "pagaram", "tiraram")}</small></span><b>{R(r.servico.valor)}</b></div>
+              <div className="rd-fp"><span>Taxa de serviço{r.servico.pct ? ` (${pctTexto(r.servico.pct)}%)` : ""} · do garçom<small>{contagem(r.servico)}</small></span><b>{R(r.servico.valor)}</b></div>
             )}
             {(r.cover?.valor > 0 || r.cover?.naoPagaram > 0) && (
-              <div className="rd-fp"><span>Cover<small>{contagem(r.cover, "pagaram", "tiraram")}</small></span><b>{R(r.cover.valor)}</b></div>
+              <div className="rd-fp"><span>Cover · do músico<small>{contagem(r.cover)}</small></span><b>{R(r.cover.valor)}</b></div>
             )}
             {(r.servico?.valor > 0 || r.cover?.valor > 0) && <div className="rd-fp"><span>Fica com a casa</span><b>{R(r.consumo)}</b></div>}
           </div>

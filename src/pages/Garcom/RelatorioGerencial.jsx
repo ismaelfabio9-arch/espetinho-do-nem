@@ -100,7 +100,7 @@ function RelatorioGerencial() {
   // Taxa de serviço e cover do período inteiro: quanto, quantos pagaram e quantos tiraram. Mesma
   // conta do caixa e do fechamento, para os três baterem.
   const todasAsVendas = [...vendasPorTipo.mesa, ...vendasPorTipo.balcao, ...vendasPorTipo.entrega];
-  const servicoDoPeriodo = contarTaxa(todasAsVendas, "taxaServico", "servicoDevido");
+  const servicoDoPeriodo = contarTaxa(todasAsVendas, "taxaServico", "servicoDevido", "taxaServicoPct");
   const coverDoPeriodo = contarTaxa(todasAsVendas, "cover", "coverDevido");
 
   const porTipo = TIPOS_VENDA.map((t) => ({ ...t, ...resumir(vendasPorTipo[t.id]) }));
@@ -194,7 +194,7 @@ function RelatorioGerencial() {
         </div>
 
         <div className="relatorio-secao">
-          <LinhasTaxas servico={servicoDoPeriodo} cover={coverDoPeriodo} titulo="Taxa de serviço e cover no período" />
+          <LinhasTaxas servico={servicoDoPeriodo} cover={coverDoPeriodo} sufixo=" no período" />
         </div>
 
         <div className="relatorio-secao">

@@ -269,8 +269,8 @@ export function gerarResumoDiaHTML(r, config) {
       // Serviço e cover estão dentro do TOTAL VENDIDO, mas não são da casa: os 10% são do garçom.
       // Impresso logo abaixo para a dona não fechar o caixa contando dinheiro que não é dela.
       Number(r.servico?.valor) > 0 || Number(r.cover?.valor) > 0 || r.servico?.naoPagaram > 0 || r.cover?.naoPagaram > 0
-        ? `${Number(r.servico?.valor) > 0 || r.servico?.naoPagaram > 0 ? linha(`Taxa de servico - do garcom${quantos(r.servico)}`, `R$ ${formatarMoeda(r.servico.valor)}`) : ""}
-    ${Number(r.cover?.valor) > 0 || r.cover?.naoPagaram > 0 ? linha(`Cover${quantos(r.cover)}`, `R$ ${formatarMoeda(r.cover.valor)}`) : ""}
+        ? `${Number(r.servico?.valor) > 0 || r.servico?.naoPagaram > 0 ? linha(`Taxa de servico${r.servico?.pct ? ` ${String(r.servico.pct).replace(".", ",")}%` : ""} - do garcom${quantos(r.servico)}`, `R$ ${formatarMoeda(r.servico.valor)}`) : ""}
+    ${Number(r.cover?.valor) > 0 || r.cover?.naoPagaram > 0 ? linha(`Cover - do musico${quantos(r.cover)}`, `R$ ${formatarMoeda(r.cover.valor)}`) : ""}
     ${linha("Fica com a casa", `R$ ${formatarMoeda(r.consumo)}`)}`
         : ""
     }

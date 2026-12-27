@@ -12,7 +12,7 @@ test("imprime quantos pagaram e quantos tiraram, e nunca undefined", () => {
   const html = gerarResumoDiaHTML(r, null);
   expect(html).not.toMatch(/undefined/);
   expect(html).toMatch(/Taxa de servico - do garcom \(1 pagaram, 1 tiraram\)/);
-  expect(html).toMatch(/Cover \(1 pagaram, 1 tiraram\)/);
+  expect(html).toMatch(/Cover - do musico \(1 pagaram, 1 tiraram\)/);
 });
 
 test("dia sem taxa nenhuma não imprime as linhas", () => {
@@ -27,4 +27,18 @@ test("todo mundo tirou os 10%: a linha sai assim mesmo, com zero", () => {
   const html = gerarResumoDiaHTML(r, null);
   expect(html).toMatch(/Taxa de servico - do garcom \(2 tiraram\)/);
   expect(html).not.toMatch(/undefined/);
+});
+
+test("imprime o percentual que foi cobrado, sem acento e com virgula", () => {
+  const r = calcularResumoDia([venda({ total: 110, taxaServico: 10, taxaServicoPct: 12.5, servicoDevido: true })]);
+  const html = gerarResumoDiaHTML(r, null);
+  expect(html).toMatch(/Taxa de servico 12,5% - do garcom/);
+});
+
+test("dois percentuais diferentes no periodo: nao inventa um", () => {
+  const r = calcularResumoDia([
+    venda({ total: 110, taxaServico: 10, taxaServicoPct: 10, servicoDevido: true }),
+    venda({ total: 112, taxaServico: 12, taxaServicoPct: 12, servicoDevido: true }),
+  ]);
+  expect(gerarResumoDiaHTML(r, null)).toMatch(/Taxa de servico - do garcom/);
 });
