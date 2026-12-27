@@ -406,3 +406,37 @@ body.dark .cozinha-erro.cozinha-erro {
     overflow-y: auto;
   }
 }
+
+/* O que já saiu: lista do histórico, com o botão de devolver à fila. */
+.cozinha .cozinha-saiu {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cozinha .cozinha-saiu li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.cozinha .cozinha-saiu-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cozinha .cozinha-saiu-texto strong { font-size: 17px; }
+.cozinha .cozinha-saiu-texto span { font-size: 14px; color: var(--muted); }
+.cozinha .cozinha-saiu button {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}

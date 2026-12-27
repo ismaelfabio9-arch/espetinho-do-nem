@@ -98,9 +98,16 @@ function Cozinha() {
   /** Praça desta tela: cozinheiro da comida e cara do bar cada um na sua. null = padrão da loja. */
   const daTela = useCategoriasDaTela();
   const [praca, setPraca] = useState(false);
+  const [verProntos, setVerProntos] = useState(false);
   /** Cartões marcados agora, ainda dentro do tempo de desfazer: { [id]: { titulo, ids, volta } } */
   const [desfazer, setDesfazer] = useState(null);
   const vistos = useRef(null);
+  /* A assinatura do Firestore só responde depois da primeira pintura. Sem esta marca, o efeito do
+     som rodava uma vez com a fila ainda VAZIA e gastava ali a proteção de "primeira carga"; quando
+     os pedidos chegavam, um instante depois, todos contavam como novos e a tela apitava toda vez
+     que era aberta. Tem de ser ESTADO, não referência: mudando junto com os pedidos, o efeito só
+     roda quando a fila já é a de verdade. */
+  const [carregou, setCarregou] = useState(false);
 
   // Relógio do "há X min".
   useEffect(() => {
@@ -148,7 +155,10 @@ function Cozinha() {
     liberarSomNoPrimeiroToque();
     const sairPedidos = onSnapshot(
       collection(db, ...L(), "pedidos"),
-      (snap) => setPedidos(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (snap) => {
+        setPedidos(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setCarregou(true);
+      },
       () => {}
     );
     const sairMesas = onSnapshot(
@@ -206,6 +216,30 @@ function Cozinha() {
    *  mesa não é reescrita: entra um ajuste com a quantidade negativa. Deixar o ajuste de fora era
    *  somar só o que entrou e nunca o que saiu, e o prato cancelado continuava na tela da cozinha.
    *  Quem faz a conta líquida é liquidar(), dentro de agruparMesas: o que zera some sozinho. */
+  /* O que a cozinha já marcou como pronto, do mais recente para o mais antigo. Serve para conferir
+     ("já saiu o da 12?") e para devolver à fila o que foi marcado sem querer — o desfazer da faixa
+     verde dura poucos segundos e some. Não custa leitura nova: estes pedidos já estão na assinatura.
+     Pedido entregue ou de mesa encerrada sai da coleção, então a lista é naturalmente do dia. */
+  const prontos = useMemo(() => {
+    return pedidos
+      .filter((p) => String(p.status || "") === "Pronto")
+      .map((p) => {
+        const itens = (p.itens || []).filter((i) => {
+          const cat = categoriaDoProduto[i.id ?? i.produtoId];
+          return cat === undefined ? true : apareceAqui(cat);
+        });
+        return itens.length ? { ...p, itens } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => (Date.parse(b.salvoEm || "") || 0) - (Date.parse(a.salvoEm || "") || 0))
+      .slice(0, 40);
+  }, [pedidos, categoriaDoProduto, apareceAqui]);
+
+  async function voltarParaFila(p) {
+    await updateDoc(doc(db, ...L(), "pedidos", p.id), { status: "aberto" }).catch(() => {});
+    registrar({ area: "pedidos", acao: "Cozinha devolveu para a fila", texto: tituloDoPedido(p, nomesMesas), depois: "aberto" });
+  }
+
   const fila = useMemo(() => {
     const emAberto = pedidos.filter((p) => {
       const st = String(p.status || "aberto");
@@ -237,6 +271,8 @@ function Cozinha() {
   // Som quando entra pedido novo. Na primeira carga não toca (senão apita tudo ao abrir a tela), e
   // vários juntos tocam uma vez só.
   useEffect(() => {
+    // Antes da primeira resposta do banco não há com o que comparar: nem guarda a lista ainda.
+    if (!carregou) return;
     const agoraIds = new Set(fila.map((p) => p.id));
     if (vistos.current === null) {
       vistos.current = agoraIds;
@@ -245,7 +281,7 @@ function Cozinha() {
     const novos = [...agoraIds].filter((id) => !vistos.current.has(id));
     vistos.current = agoraIds;
     if (novos.length && sonsLigados()) tocarSom("mesa");
-  }, [fila]);
+  }, [fila, carregou]);
 
   const mostrados = fila.slice(0, CABEM);
   const esperando = Math.max(0, fila.length - CABEM);
@@ -347,6 +383,9 @@ function Cozinha() {
         </button>
         {/* Sem senha de propósito: escolher a praça muda só o que ESTA tela mostra. Não mexe em
             dado da loja nem em dinheiro, e o cozinheiro precisa poder acertar a tela dele sozinho. */}
+        <button type="button" className="cozinha-btn-barra" onClick={() => setVerProntos(true)}>
+          Já saiu{prontos.length ? ` (${prontos.length})` : ""}
+        </button>
         <button type="button" className="cozinha-btn-barra" onClick={() => setPraca(true)}>
           Esta tela
         </button>
@@ -424,6 +463,34 @@ function Cozinha() {
 
       {pedindo && <TelaSenha cfg={cfgSenha} titulo="Senha da dona" emJanela onCancelar={() => setPedindo(null)} />}
 
+      {verProntos && (
+        <div className="cozinha-janela" role="dialog" aria-label="O que já saiu">
+          <div className="cozinha-janela-caixa">
+            <h2>O que já saiu</h2>
+            <p>Do mais recente para o mais antigo. Marcou sem querer? Toque em "Voltar para a fila".</p>
+            {prontos.length === 0 ? (
+              <p>Ainda não saiu nada.</p>
+            ) : (
+              <ul className="cozinha-saiu">
+                {prontos.map((x) => (
+                  <li key={x.id}>
+                    <div className="cozinha-saiu-texto">
+                      <strong>{tituloDoPedido(x, nomesMesas)}</strong>
+                      <span>{x.itens.map((i) => `${i.qtd}x ${i.nome}`).join(" · ")}</span>
+                    </div>
+                    <button type="button" onClick={() => voltarParaFila(x)}>
+                      Voltar para a fila
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="cozinha-btn-barra" onClick={() => setVerProntos(false)}>
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
       {praca && (
         <div className="cozinha-janela" role="dialog" aria-label="O que esta tela mostra">
           <div className="cozinha-janela-caixa">

@@ -23,16 +23,21 @@ jest.mock("../../utils/senhaDona", () => ({
 jest.mock("../../components/SenhaDona", () => ({
   TelaSenha: () => <p>pedindo a senha</p>,
 }));
+/** Sons que a tela tocou, na ordem. */
+const tocados = [];
 jest.mock("../../utils/sons", () => ({
   meuAparelho: () => "tablet-da-cozinha",
   liberarSomNoPrimeiroToque: jest.fn(),
   ligarSons: jest.fn(),
   sonsLigados: () => true,
-  tocarSom: jest.fn(),
+  tocarSom: (nome) => tocados.push(nome),
 }));
 
 // Cada coleção/documento devolve o que o teste pôs em DADOS, na hora em que a tela escuta.
 const DADOS = { pedidos: [], mesas: [], produtos: [], cozinha: null };
+/** Quem está escutando agora. DADOS.avisar() manda tudo de novo, como o banco respondendo depois. */
+const ouvintes = [];
+DADOS.avisar = () => ouvintes.slice().forEach((f) => f());
 const gravados = [];
 /** Avisos que a tela mandou (notificacoes). */
 const avisados = [];
@@ -46,9 +51,16 @@ jest.mock("../../firestore", () => ({
   collection: (_db, ...p) => ({ tipo: "col", nome: p[p.length - 1] }),
   doc: (_db, ...p) => ({ tipo: "doc", nome: p[p.length - 1], id: p[p.length - 1] }),
   onSnapshot: (ref, ok) => {
-    if (ref.tipo === "col") ok({ docs: (DADOS[ref.nome] || []).map((d) => ({ id: d.id, data: () => d })) });
-    else ok({ data: () => DADOS.cozinha });
-    return () => {};
+    const mandar = () => {
+      if (ref.tipo === "col") ok({ docs: (DADOS[ref.nome] || []).map((d) => ({ id: d.id, data: () => d })) });
+      else ok({ data: () => DADOS.cozinha });
+    };
+    ouvintes.push(mandar);
+    mandar();
+    return () => {
+      const i = ouvintes.indexOf(mandar);
+      if (i >= 0) ouvintes.splice(i, 1);
+    };
   },
   setDoc: (...a) => {
     gravados.push(a);
@@ -63,7 +75,7 @@ jest.mock("../../firestore", () => ({
 }));
 
 import "@testing-library/jest-dom";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Cozinha from "./Cozinha";
@@ -94,10 +106,48 @@ beforeEach(() => {
   DADOS.produtos = PRODUTOS;
   DADOS.cozinha = null;
   gravados.length = 0;
+  tocados.length = 0;
+  ouvintes.length = 0;
   avisados.length = 0;
   ligarModoCozinha(false);
   mockSenha.cfg = {};
   mockSenha.liberado = null;
+});
+
+describe("abrir a tela e o que já saiu", () => {
+  test("abrir a tela com a fila cheia não apita", async () => {
+    // O banco responde depois da primeira pintura. Isto fazia a tela apitar toda vez que abria.
+    DADOS.pedidos = [
+      pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé à Parmegiana", qtd: 1, preco: 33.9 }]),
+      pedidoMesa("b", 9, [{ id: "p-file", nome: "Filé à Parmegiana", qtd: 2, preco: 33.9 }]),
+    ];
+    montar();
+    await screen.findByText("Mesa 7");
+    await act(async () => { DADOS.avisar(); });
+    expect(tocados).toEqual([]);
+  });
+
+  test("pedido que chega depois de aberta apita uma vez", async () => {
+    DADOS.pedidos = [pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé à Parmegiana", qtd: 1, preco: 33.9 }])];
+    montar();
+    await screen.findByText("Mesa 7");
+    DADOS.pedidos = [...DADOS.pedidos, pedidoMesa("b", 9, [{ id: "p-file", nome: "Filé à Parmegiana", qtd: 1, preco: 33.9 }])];
+    await act(async () => { DADOS.avisar(); });
+    await screen.findByText("Mesa 9");
+    expect(tocados).toEqual(["mesa"]);
+  });
+
+  test("o que já saiu lista o pronto e devolve para a fila", async () => {
+    DADOS.pedidos = [
+      pedidoMesa("a", 7, [{ id: "p-file", nome: "Filé à Parmegiana", qtd: 1, preco: 33.9 }], { status: "Pronto" }),
+    ];
+    montar();
+    expect(screen.getByText(/Nada para fazer agora/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Já saiu/ }));
+    expect(screen.getByText("O que já saiu")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Voltar para a fila" }));
+    expect(gravados.find((g) => g[0] === "a")[1].status).toBe("aberto");
+  });
 });
 
 describe("o que a cozinha vê", () => {
