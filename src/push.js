@@ -2,6 +2,7 @@
 // A chave pública é a mesma do sistema IFTech; a privada fica só no servidor.
 import { mesasApi } from "./tenant";
 import { categoriasDaTela } from "./utils/telaCozinha";
+import { meuAparelho } from "./utils/sons";
 
 const VAPID_PUBLIC_KEY = "BFbzKL7CO5B0abbNOsORRwIBVAksmyox9N2MfU83gnI2Hn_L7puQu9VfpcPhzQSWEUDzvbzbujyxuFuUY2ZSHPg";
 
@@ -77,6 +78,9 @@ export async function assinarPush(cozinha = false) {
       // O que ESTA tela faz. O servidor usa para avisar só de pedido que vai aparecer aqui: a
       // cozinheira não apita por bebida que ela não prepara. Vazio = segue o padrão da loja.
       categorias: categoriasDaTela() || [],
+      // Id deste aparelho: é por ele que o aviso de "prato pronto" encontra o celular de quem
+      // lançou o pedido, em vez de tocar em todo mundo da loja.
+      aparelho: meuAparelho(),
       sub: {
         endpoint: sub.endpoint,
         keys: {

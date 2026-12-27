@@ -24,6 +24,7 @@ import { atualizarCategoriasDoAviso } from "../../push";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { comPrazo, textoDoErroPronto } from "../../utils/erroPronto";
+import { mesasApi } from "../../tenant";
 import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
 import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
 import { useLiberado, useSenhaDona } from "../../utils/senhaDona";
@@ -314,6 +315,16 @@ function Cozinha() {
       horario: new Date().toISOString(),
       criadoEm: serverTimestamp(),
     }).catch(() => {});
+    // O de cima só toca em quem está com o sistema aberto. Este acende a tela do garçom que
+    // lançou, mesmo com o celular bloqueado: ele também não fica com o aparelho na mão.
+    // Só para ele, não para a loja inteira. Falhar aqui não desfaz o "pronto".
+    if (paras.length) {
+      mesasApi("aviso-garcom", {
+        titulo: "Prato pronto",
+        texto: `${tituloDoPedido(p, nomesMesas)}: pode levar`,
+        paras,
+      }).catch(() => {});
+    }
   }
 
   async function marcarPronto(p) {
