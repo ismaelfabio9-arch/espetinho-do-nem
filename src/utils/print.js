@@ -242,6 +242,19 @@ export async function imprimirPedidoMesaQr(pedido, config) {
 }
 
 /** Resumo do dia (ao encerrar o dia): total, pedidos, mais vendidos e como pagaram. r = calcularResumoDia(). */
+/**
+ * " (3 pagaram, 2 tiraram)" no cupom. Sem acento: a impressora térmica não imprime.
+ * Vem como contarTaxa devolve; o formato antigo tinha só "qtd" e saía "(undefined)" aqui.
+ */
+function quantos(c) {
+  if (!c) return "";
+  const partes = [];
+  if (c.pagaram) partes.push(`${c.pagaram} pagaram`);
+  if (c.naoPagaram) partes.push(`${c.naoPagaram} tiraram`);
+  if (c.semInfo) partes.push(`${c.semInfo} sem info`);
+  return partes.length ? ` (${partes.join(", ")})` : "";
+}
+
 export function gerarResumoDiaHTML(r, config) {
   const agora = new Date();
   const linha = (a, b, cls = "") => `<div class="linha-item ${cls}"><span>${escapeHtml(a)}</span><span>${escapeHtml(b)}</span></div>`;
@@ -255,9 +268,9 @@ export function gerarResumoDiaHTML(r, config) {
     ${
       // Serviço e cover estão dentro do TOTAL VENDIDO, mas não são da casa: os 10% são do garçom.
       // Impresso logo abaixo para a dona não fechar o caixa contando dinheiro que não é dela.
-      Number(r.servico?.valor) > 0 || Number(r.cover?.valor) > 0
-        ? `${Number(r.servico?.valor) > 0 ? linha(`Taxa de servico (${r.servico.qtd}) - do garcom`, `R$ ${formatarMoeda(r.servico.valor)}`) : ""}
-    ${Number(r.cover?.valor) > 0 ? linha(`Cover (${r.cover.qtd})`, `R$ ${formatarMoeda(r.cover.valor)}`) : ""}
+      Number(r.servico?.valor) > 0 || Number(r.cover?.valor) > 0 || r.servico?.naoPagaram > 0 || r.cover?.naoPagaram > 0
+        ? `${Number(r.servico?.valor) > 0 || r.servico?.naoPagaram > 0 ? linha(`Taxa de servico - do garcom${quantos(r.servico)}`, `R$ ${formatarMoeda(r.servico.valor)}`) : ""}
+    ${Number(r.cover?.valor) > 0 || r.cover?.naoPagaram > 0 ? linha(`Cover${quantos(r.cover)}`, `R$ ${formatarMoeda(r.cover.valor)}`) : ""}
     ${linha("Fica com a casa", `R$ ${formatarMoeda(r.consumo)}`)}`
         : ""
     }
