@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { SONS, ligarSons, pararSom, sonsLigados, tocarSom } from "../utils/sons";
 import { assinarPush, desassinarPush, podePush, pushLigado } from "../push";
+import { mesasApi } from "../tenant";
+import { diagnosticoAviso } from "../utils/diagnosticoAviso";
 
 export default function SonsConfig() {
   const [ligado, setLigado] = useState(sonsLigados);
@@ -13,6 +15,7 @@ export default function SonsConfig() {
   // no aparelho porque é uma escolha dele, não da loja — o tablet da cozinha marca, o celular do
   // garçom não, senão o garçom seria avisado do pedido que ele mesmo acabou de salvar.
   const [cozinha, setCozinha] = useState(() => localStorage.getItem("avisoCozinha") === "1");
+  const [teste, setTeste] = useState(null);
   useEffect(() => {
     let vivo = true;
     pushLigado().then((v) => vivo && setPush(v));
@@ -54,6 +57,18 @@ export default function SonsConfig() {
     }
     setPushOcupado(false);
   };
+  // Botão de teste: o envio falha de quatro jeitos calados, e quem está na loja precisa saber qual.
+  const testarAviso = async () => {
+    setTeste(null);
+    setPushOcupado(true);
+    try {
+      const r = await mesasApi("aviso-cozinha", { titulo: "Teste do sistema", texto: "Se você está lendo isto, o aviso da cozinha funciona." });
+      setTeste(diagnosticoAviso(r));
+    } catch (e) {
+      setTeste({ ok: false, texto: e.message || "Não foi possível falar com o servidor agora." });
+    }
+    setPushOcupado(false);
+  };
   return (
     <div className="config-card sons-card">
       <div className="config-icon">🔊</div>
@@ -78,6 +93,12 @@ export default function SonsConfig() {
           </label>
         )}
         {pushErro && <p className="sons-push-erro">{pushErro}</p>}
+        {podePush() && push && (
+          <button type="button" className="config-btn" disabled={pushOcupado} onClick={testarAviso} style={{ marginTop: 8 }}>
+            Testar aviso da cozinha
+          </button>
+        )}
+        {teste && <p className={teste.ok ? "sons-push-ok" : "sons-push-erro"}>{teste.texto}</p>}
         {podePush() && push && (
           <label className="sons-ligar">
             <input type="checkbox" checked={cozinha} disabled={pushOcupado} onChange={(e) => mudarCozinha(e.target.checked)} />{" "}
