@@ -144,6 +144,15 @@ function avisoDaConta(config) {
   return texto ? `<div class="aviso-caixa linha-central negrito grande">${escapeHtml(texto)}</div>` : "";
 }
 
+/** Serviço e cover, cada um na sua linha, depois do desconto. */
+function linhasDaConta(linhas) {
+  return (linhas || [])
+    .filter((l) => Number(l?.valor) > 0)
+    .map((l) => `<div class="linha-item"><span>${escapeHtml(l.nome)}</span><span>R$ ${formatarMoeda(l.valor)}</span></div>`)
+    .join("");
+}
+const somaDaConta = (linhas) => (linhas || []).reduce((t, l) => t + (Number(l?.valor) > 0 ? Number(l.valor) : 0), 0);
+
 /** Subtotal e o desconto (quando tem), antes do TOTAL. */
 function linhasDesconto(subtotal, desconto, descontoTexto) {
   if (!(desconto > 0)) return "";
@@ -151,8 +160,9 @@ function linhasDesconto(subtotal, desconto, descontoTexto) {
     <div class="linha-item negrito"><span>${escapeHtml(descontoTexto || "Desconto")}</span><span>- R$ ${formatarMoeda(desconto)}</span></div>`;
 }
 
-export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, total, observacoes, config, avisoConta = false, desconto = 0, descontoTexto = "" }) {
+export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, total, observacoes, config, avisoConta = false, desconto = 0, descontoTexto = "", extrasConta = [] }) {
   const agora = new Date();
+  const extra = somaDaConta(extrasConta);
   return `
     ${cabecalho(config)}
     <div class="linha-central negrito grande">COMANDA</div>
@@ -163,9 +173,10 @@ export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, t
     ${linhasDeItens(itens)}
     <div class="separador"></div>
     ${linhasDesconto(total, desconto, descontoTexto)}
+    ${linhasDaConta(extrasConta)}
     <div class="linha-item negrito grande">
       <span>TOTAL</span>
-      <span>R$ ${formatarMoeda(total - (desconto > 0 ? desconto : 0))}</span>
+      <span>R$ ${formatarMoeda(total - (desconto > 0 ? desconto : 0) + extra)}</span>
     </div>
     ${observacoes ? `<div class="separador"></div><div class="pequeno">Obs: ${escapeHtml(observacoes)}</div>` : ""}
     ${avisoConta ? avisoDaConta(config) : ""}
@@ -267,8 +278,9 @@ export function gerarResumoDiaHTML(r, config) {
 }
 
 /** Documento 2 — Comprovante de consumo (entregue ao cliente). */
-export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, formaPagamento, config, taxaCartao = 0, taxaPct = 0, desconto = 0, descontoTexto = "" }) {
+export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, formaPagamento, config, taxaCartao = 0, taxaPct = 0, desconto = 0, descontoTexto = "", extrasConta = [] }) {
   const desc = desconto > 0 ? desconto : 0;
+  const extra = somaDaConta(extrasConta);
   const agora = new Date();
   return `
     ${cabecalho(config)}
@@ -285,9 +297,10 @@ export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, form
     <div class="linha-item"><span>Taxa do cartão (${String(taxaPct).replace(".", ",")}%)</span><span>R$ ${formatarMoeda(taxaCartao)}</span></div>`
         : ""
     }
+    ${linhasDaConta(extrasConta)}
     <div class="linha-item negrito grande">
       <span>TOTAL</span>
-      <span>R$ ${formatarMoeda(total - desc + taxaCartao)}</span>
+      <span>R$ ${formatarMoeda(total - desc + extra + taxaCartao)}</span>
     </div>
     ${formaPagamento ? `<div class="linha-central">Pagamento: ${escapeHtml(formaPagamento)}</div>` : ""}
     ${avisoDaConta(config)}

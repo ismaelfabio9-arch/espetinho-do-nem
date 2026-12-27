@@ -32,6 +32,7 @@ import { ConfigNotaFiscal } from "../../components/NotaFiscal";
 import MotoboyConfig from "../../components/MotoboyConfig";
 import SonsConfig from "../../components/SonsConfig";
 import ModoCozinhaConfig from "../../components/ModoCozinhaConfig";
+import ServicoCoverConfig from "../../components/ServicoCoverConfig";
 import MeuNomeConfig from "../../components/MeuNomeConfig";
 import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
@@ -429,6 +430,8 @@ function Config() {
       <MeuNomeConfig />
 
       <ModoCozinhaConfig />
+
+      <ServicoCoverConfig />
 
       <SonsConfig />
 

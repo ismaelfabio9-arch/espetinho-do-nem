@@ -33,6 +33,8 @@ import PesarItem, { PrecoNaHora, TrocarValor, linhaAjustada, linhaComPreco, linh
 import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { totalNoCartao, useTaxas } from "../../utils/taxas";
+import { contaDaMesa, coverAgora, linhasExtras } from "../../utils/taxasMesa";
+import { useServicoCover } from "../../utils/useServicoCover";
 import { useRecurso } from "../../recursos";
 import ContaParcial from "../../components/ContaParcial";
 import { diferenca, liquidar, qtdTotal, textoDoDesconto, totalDe, valorDoDesconto } from "../../utils/itensMesa";
@@ -88,6 +90,10 @@ function MesaDetalhe() {
   const [pagamentosMesa, setPagamentosMesa] = useState([]);
   // Desconto na conta da mesa (mesas/<n>.desconto): { tipo: "pct" | "valor", valor, motivo }.
   const [descontoMesa, setDescontoMesa] = useState(null);
+  // Serviço e cover desta conta. pessoas: o cover é por pessoa, então sem este número não há cover.
+  const [pessoas, setPessoas] = useState(0);
+  const [semServico, setSemServico] = useState(false);
+  const [semCover, setSemCover] = useState(false);
   const [janelaDesconto, setJanelaDesconto] = useState(null);
   const [pedirSenha, janelaSenha] = useComSenha();
   const [contaParcial, setContaParcial] = useState(false);
@@ -108,6 +114,7 @@ function MesaDetalhe() {
   const [partesEncerrar, setPartesEncerrar] = useState({});
   // Taxas da maquininha (Configurações): o valor no cartão já vem calculado para o garçom.
   const taxas = useTaxas();
+  const servicoCover = useServicoCover();
   // Pedido rápido (almoço): prato com montagem aberto na janela, e o modo antigo para organizar.
   const [montando, setMontando] = useState(null);
   // Prato que já está no pedido atual: pergunta se edita ou acrescenta mais um.
@@ -138,9 +145,15 @@ function MesaDetalhe() {
         setNomeClienteInput(cliente);
         setPagamentosMesa(Array.isArray(documento.data().pagamentos) ? documento.data().pagamentos : []);
         setDescontoMesa(documento.data().desconto?.valor > 0 ? documento.data().desconto : null);
+        setPessoas(Math.max(0, Math.floor(Number(documento.data().pessoas) || 0)));
+        setSemServico(documento.data().semServico === true);
+        setSemCover(documento.data().semCover === true);
       } else {
         setPagamentosMesa([]);
         setDescontoMesa(null);
+        setPessoas(0);
+        setSemServico(false);
+        setSemCover(false);
         setNomeCliente("");
         setNomeClienteInput("");
       }
@@ -593,8 +606,28 @@ if (pedidosDaMesa.length === 0) {
 
   // Desconto sobre o que já está na comanda; a conta (o que o cliente paga) já sai com ele.
   const descontoValor = valorDoDesconto(descontoMesa, totalMesa);
-  const totalContaMesa = Math.round((totalMesa - descontoValor) * 100) / 100;
-  const totalGeralMesa = totalContaMesa + total;
+  const consumoMesa = Math.round((totalMesa - descontoValor) * 100) / 100;
+  // Serviço e cover entram DEPOIS do desconto, sobre o consumo. Passo a base já descontada e não
+  // passo o desconto de novo, para não mexer em como o desconto sempre funcionou aqui.
+  const contaMesa = contaDaMesa({ base: consumoMesa, taxas: servicoCover, pessoas, semServico, semCover });
+  const totalContaMesa = contaMesa.total;
+  // Com pedido ainda não enviado, o serviço tem de contar nele também: senão, quem fecha a mesa
+  // com itens na tela pagaria serviço de menos.
+  const contaGeralMesa = contaDaMesa({ base: consumoMesa + total, taxas: servicoCover, pessoas, semServico, semCover });
+  const totalGeralMesa = contaGeralMesa.total;
+  const extrasMesa = linhasExtras(contaGeralMesa);
+  // O cover só aparece para o garçom quando a loja liga E é dia e hora dele.
+  const coverVale = coverAgora(servicoCover);
+
+  /** Grava na mesa o que vale só para esta conta (pessoas, tirar os 10%, tirar o cover). */
+  async function salvarNaMesa(campos, oQueFoi) {
+    try {
+      await setDoc(doc(db, ...L(), "mesas", String(id)), campos, { merge: true });
+      if (oQueFoi) registrar({ area: "dinheiro", acao: oQueFoi, mesa: id, texto: `Mesa ${id}` });
+    } catch (e) {
+      // A tela volta sozinha ao que o banco disser: o onSnapshot manda o valor de verdade.
+    }
+  }
 
   /** Aplica (ou tira, com null) o desconto da mesa. */
   async function salvarDesconto(novo) {
@@ -896,6 +929,20 @@ if (pedidosDaMesa.length === 0) {
       config: configImpressora,
       avisoConta: destino === "salao",
       ...(destino === "salao" && descontoValor > 0 ? { desconto: descontoValor, descontoTexto: textoDoDesconto(descontoMesa) } : {}),
+      // Só na via do salão: a comanda da cozinha é para fazer a comida, não leva dinheiro de taxa.
+      ...(destino === "salao"
+        ? {
+            extrasConta: linhasExtras(
+              contaDaMesa({
+                base: Math.round((totalParaImprimir - (descontoValor > 0 ? descontoValor : 0)) * 100) / 100,
+                taxas: servicoCover,
+                pessoas,
+                semServico,
+                semCover,
+              })
+            ),
+          }
+        : {}),
     });
 
     return imprimir(html, configImpressora.larguraPapel, { destino });
@@ -1161,6 +1208,15 @@ if (pedidosDaMesa.length === 0) {
           taxaPct: pagamentosFinal ? 0 : cartao.taxaPct,
           desconto: valorDoDesconto(descontoMesa, totalComprovante),
           descontoTexto: textoDoDesconto(descontoMesa),
+          extrasConta: linhasExtras(
+            contaDaMesa({
+              base: Math.round((totalComprovante - valorDoDesconto(descontoMesa, totalComprovante)) * 100) / 100,
+              taxas: servicoCover,
+              pessoas,
+              semServico,
+              semCover,
+            })
+          ),
         });
 
         // Mesa sem nenhum item: não imprime um comprovante em branco (R$ 0,00).
@@ -1198,7 +1254,11 @@ if (pedidosDaMesa.length === 0) {
       const itensVenda = liquidar(docsMesa.flatMap((d) => d.itens || []));
       const subtotalVenda = Math.round(docsMesa.reduce((s, d) => s + Number(d.total || 0), 0) * 100) / 100;
       const descontoDaVenda = Math.min(descontoVenda, subtotalVenda);
-      const totalVenda = Math.round((subtotalVenda - descontoDaVenda) * 100) / 100;
+      const consumoVenda = Math.round((subtotalVenda - descontoDaVenda) * 100) / 100;
+      // Serviço e cover guardados SEPARADOS do consumo: os 10% são do garçom, não faturamento da
+      // casa, e o fechamento do dia precisa poder separar um do outro.
+      const contaVenda = contaDaMesa({ base: consumoVenda, taxas: servicoCover, pessoas, semServico, semCover });
+      const totalVenda = contaVenda.total;
       const totalItensVenda = docsMesa.reduce((s, d) => s + Number(d.totalItens || 0), 0);
       const pagamentoVenda = pagamentosFinal
         ? { formaPagamento: formaDaVenda, pagamentos: pagamentosFinal, ...(taxaPendente ? { taxaCartao: taxaPendente } : {}) }
@@ -1212,6 +1272,9 @@ if (pedidosDaMesa.length === 0) {
         itens: itensVenda,
         total: totalVenda,
         ...(descontoDaVenda > 0 ? { subtotal: subtotalVenda, desconto: descontoDaVenda, descontoTipo: descontoMesa.tipo, descontoPct: descontoMesa.tipo === "pct" ? Number(descontoMesa.valor) : 0, descontoMotivo: descontoMesa.motivo || "" } : {}),
+        ...(contaVenda.servico > 0 ? { taxaServico: contaVenda.servico, taxaServicoPct: contaVenda.servicoPct } : {}),
+        ...(contaVenda.cover > 0 ? { cover: contaVenda.cover, coverPessoas: contaVenda.coverPessoas, coverValor: contaVenda.coverValor } : {}),
+        ...(contaVenda.servico > 0 || contaVenda.cover > 0 ? { consumo: consumoVenda } : {}),
         totalItens: totalItensVenda,
         ...pagamentoVenda,
         comprovanteEmitido: Boolean(emitirComprovante),
@@ -2169,6 +2232,42 @@ if (pedidosDaMesa.length === 0) {
             </p>
           )}
           {itensPedido.length > 0 && <p className="md-com-linha"><span>Agora</span><span>R$ {formatarMoeda(total)}</span></p>}
+          {extrasMesa.map((x) => (
+            <p className="md-com-linha" key={x.nome}><span>{x.nome}</span><span>R$ {formatarMoeda(x.valor)}</span></p>
+          ))}
+          {(servicoCover.servico.ligado || coverVale) && (
+            <div className="md-extras">
+              {coverVale && (
+                <div className="md-extras-pessoas">
+                  <span>Pessoas na mesa</span>
+                  <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
+                  <strong>{pessoas}</strong>
+                  <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
+                </div>
+              )}
+              {servicoCover.servico.ligado && (
+                <button
+                  type="button"
+                  className={semServico ? "md-extras-btn fora" : "md-extras-btn"}
+                  onClick={() => salvarNaMesa({ semServico: !semServico }, semServico ? "Pôs os 10% na conta" : "Tirou os 10% da conta")}
+                >
+                  {semServico ? "Pôr os 10% de volta" : "Cliente não quer pagar os 10%"}
+                </button>
+              )}
+              {coverVale && (
+                <button
+                  type="button"
+                  className={semCover ? "md-extras-btn fora" : "md-extras-btn"}
+                  onClick={() => salvarNaMesa({ semCover: !semCover }, semCover ? "Pôs o cover na conta" : "Tirou o cover da conta")}
+                >
+                  {semCover ? "Pôr o cover de volta" : "Tirar o cover desta conta"}
+                </button>
+              )}
+              {coverVale && pessoas === 0 && !semCover && (
+                <p className="md-extras-aviso">Diga quantas pessoas sentaram para o cover entrar na conta.</p>
+              )}
+            </div>
+          )}
           <p className="md-com-linha md-com-total"><span>Total</span><strong>R$ {formatarMoeda(totalGeralMesa)}</strong></p>
           <div className="md-com-botoes">
             <button type="button" className="md-btn" onClick={abrirModalEncerrar} disabled={encerrando}>{encerrando ? <><span className="girando" aria-hidden="true" />Encerrando…</> : "Encerrar mesa"}</button>

@@ -224,3 +224,41 @@ body.dark .whats-app-opcoes { background: var(--card-3, #222); }
 .config-aviso strong {
   color: #78350f;
 }
+
+/* Serviço e cover: linhas de liga/desliga, dias da semana e horário. */
+.config-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 16px;
+  flex-wrap: wrap;
+}
+.config-linha input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+.config-linha input[type="number"],
+.config-linha input[type="time"] {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px;
+}
+.config-dica { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
+.config-erro { font-size: 14px; color: var(--red); margin: 4px 0 0; font-weight: 600; }
+.config-ok { font-size: 14px; color: var(--green); margin: 4px 0 0; font-weight: 600; }
+.config-dias { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.config-dia {
+  min-width: 48px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.config-dia.marcado { background: var(--green); border-color: var(--green); color: #fff; }

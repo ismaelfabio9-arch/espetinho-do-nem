@@ -1269,3 +1269,32 @@ body.dark .btn-viagem.on { color: #fbbf24 !important; }
 .org-setas button:disabled { opacity: 0.3; cursor: default; }
 .org-vazio { color: var(--d-mute) !important; }
 @media (max-width: 600px) { .org-topo { flex-direction: column; } .org-pronto { align-self: stretch; } }
+
+/* Serviço e cover na comanda: quantas pessoas sentaram e os botões de tirar de uma conta só. */
+.md-extras { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
+.md-extras-pessoas { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.md-extras-pessoas strong { font-size: 19px; min-width: 28px; text-align: center; }
+.md-extras-pessoas button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 22px;
+  font-family: inherit;
+}
+.md-extras-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.md-extras-btn.fora { border-color: var(--orange); color: var(--orange); }
+.md-extras-aviso { margin: 0; font-size: 14px; color: var(--orange); font-weight: 600; }
