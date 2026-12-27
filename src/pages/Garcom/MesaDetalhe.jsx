@@ -90,6 +90,7 @@ function MesaDetalhe() {
   const [pagamentosMesa, setPagamentosMesa] = useState([]);
   // Desconto na conta da mesa (mesas/<n>.desconto): { tipo: "pct" | "valor", valor, motivo }.
   const [descontoMesa, setDescontoMesa] = useState(null);
+  const [janelaConta, setJanelaConta] = useState(false);
   // Serviço e cover desta conta. pessoas: o cover é por pessoa, então sem este número não há cover.
   const [pessoas, setPessoas] = useState(0);
   const [semServico, setSemServico] = useState(false);
@@ -1819,56 +1820,14 @@ if (pedidosDaMesa.length === 0) {
         </div>
       </div>
 
+      {/* Dois botões, não cinco. A pilha de tracejados iguais tapava o Total e crescia a cada
+          coisa nova; o que é da conta (parcial, imprimir, desconto, taxa, cover) mora dentro de
+          "Conta". Trocar de mesa fica fora: não é dinheiro, e é o único atalho do dia a dia. */}
       <div className="md-acoes">
       {totalItensMesa > 0 && (
-        <button type="button" className="btn-imprimir-comanda" onClick={() => setContaParcial(true)}>
-          Conta parcial (caixa){pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}
+        <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(true)}>
+          Conta · R$ {formatarMoeda(totalGeralMesa)}
         </button>
-      )}
-
-      {/* Nenhum botão desta tela vai para a cozinha: a comanda da cozinha sai ao salvar o pedido.
-          Aqui é tudo impressora do caixa, e está escrito em cada botão. */}
-      {configImpressora.habilitada && totalItensMesa > 0 && (
-        <button className="btn-imprimir-comanda" onClick={imprimirComandaManual} data-atalho="F1">
-          Imprimir comanda (caixa)
-        </button>
-      )}
-
-      {totalItensMesa > 0 && (
-        <button type="button" className="btn-imprimir-comanda" onClick={() => pedirSenha(abrirDesconto)}>
-          {descontoValor > 0 ? `Desconto · − R$ ${formatarMoeda(descontoValor)}` : "Desconto"}
-        </button>
-      )}
-
-      {/* Os 10% e o cover ficam AQUI, junto do Desconto, e não escondidos dentro de "Ver pedido":
-          é nesta tela que o garçom mexe na conta. Só aparecem quando a loja cobra. */}
-      {servicoCover.servico.ligado && totalItensMesa > 0 && (
-        <button
-          type="button"
-          className="btn-imprimir-comanda"
-          onClick={() => salvarNaMesa({ semServico: !semServico }, semServico ? "Pôs os 10% na conta" : "Tirou os 10% da conta")}
-          aria-pressed={!semServico}
-        >
-          {semServico
-            ? "Taxa de serviço: cliente não vai pagar · pôr de volta"
-            : `Taxa de serviço (${String(servicoCover.servico.pct).replace(".", ",")}%) · R$ ${formatarMoeda(contaGeralMesa.servico)} · tirar`}
-        </button>
-      )}
-
-      {coverVale && totalItensMesa > 0 && (
-        <div className="md-cover-linha">
-          <span>Pessoas na mesa (cover)</span>
-          <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
-          <strong>{pessoas}</strong>
-          <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
-          <button
-            type="button"
-            className="md-cover-tirar"
-            onClick={() => salvarNaMesa({ semCover: !semCover }, semCover ? "Pôs o cover na conta" : "Tirou o cover da conta")}
-          >
-            {semCover ? "pôr de volta" : "tirar"}
-          </button>
-        </div>
       )}
 
       {totalItensMesa > 0 && (
@@ -1879,6 +1838,70 @@ if (pedidosDaMesa.length === 0) {
       </div>
 
       {janelaSenha}
+
+      {janelaConta && (
+        <div className="modal-overlay">
+          <div className="modal-card md-conta">
+            <div className="modal-icon">🧾</div>
+            <h2>Conta da Mesa {id}</h2>
+            <div className="md-conta-soma">
+              <p><span>Consumo</span><span>R$ {formatarMoeda(totalMesa + total)}</span></p>
+              {descontoValor > 0 && (
+                <p><span>{textoDoDesconto(descontoMesa)}</span><span>− R$ {formatarMoeda(descontoValor)}</span></p>
+              )}
+              {extrasMesa.map((x) => (
+                <p key={x.nome}><span>{x.nome}</span><span>R$ {formatarMoeda(x.valor)}</span></p>
+              ))}
+              <p className="md-conta-total"><span>Total</span><strong>R$ {formatarMoeda(totalGeralMesa)}</strong></p>
+            </div>
+
+            <div className="md-conta-botoes">
+              <button type="button" onClick={() => { setJanelaConta(false); setContaParcial(true); }}>
+                Conta parcial (caixa){pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}
+              </button>
+              {/* Impressora do caixa, nunca a da cozinha: aquela sai sozinha ao salvar o pedido. */}
+              {configImpressora.habilitada && (
+                <button type="button" onClick={() => { setJanelaConta(false); imprimirComandaManual(); }}>
+                  Imprimir comanda (caixa)
+                </button>
+              )}
+              <button type="button" onClick={() => { setJanelaConta(false); pedirSenha(abrirDesconto); }}>
+                {descontoValor > 0 ? `Desconto · − R$ ${formatarMoeda(descontoValor)}` : "Desconto"}
+              </button>
+              {servicoCover.servico.ligado && (
+                <button
+                  type="button"
+                  className={semServico ? "fora" : ""}
+                  onClick={() => salvarNaMesa({ semServico: !semServico }, semServico ? "Pôs os 10% na conta" : "Tirou os 10% da conta")}
+                  aria-pressed={!semServico}
+                >
+                  {semServico
+                    ? "Taxa de serviço: cliente não vai pagar · pôr de volta"
+                    : `Taxa de serviço (${String(servicoCover.servico.pct).replace(".", ",")}%) · tirar desta conta`}
+                </button>
+              )}
+            </div>
+
+            {coverVale && (
+              <div className="md-cover-linha">
+                <span>Pessoas na mesa (cover)</span>
+                <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
+                <strong>{pessoas}</strong>
+                <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
+                <button
+                  type="button"
+                  className="md-cover-tirar"
+                  onClick={() => salvarNaMesa({ semCover: !semCover }, semCover ? "Pôs o cover na conta" : "Tirou o cover da conta")}
+                >
+                  {semCover ? "pôr de volta" : "tirar"}
+                </button>
+              </div>
+            )}
+
+            <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(false)}>Fechar</button>
+          </div>
+        </div>
+      )}
 
       {janelaDesconto && (
         <div className="modal-overlay">
