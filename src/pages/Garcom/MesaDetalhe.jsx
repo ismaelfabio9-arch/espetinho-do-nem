@@ -1,5 +1,6 @@
 import { L, MULTI } from "../../loja";
 import { mesasApi } from "../../tenant";
+import { textoDasMudancas, entrouPrato } from "../../utils/mudancasComanda";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -63,6 +64,7 @@ function MesaDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
   const alterouTimer = useRef(null);
+  const mudancas = useRef([]);
   // Tirar algo já salvo na comanda pede o motivo (vai para o registro da dona).
   const salvandoRef = useRef(false);
   // Comanda da mesa como estava antes de mexer (acrescentar, tirar, trocar): ao fechar, imprime só a diferença.
@@ -686,11 +688,21 @@ if (pedidosDaMesa.length === 0) {
   }
 
   // ✅ CORREÇÃO BUG 4: atualiza sempre o primeiro pedido com os itens agrupados de todos
+  /**
+   * Um aviso só para tudo o que mudou nos últimos 5 s, dizendo o quê: "Mesa 13: +2 Galinha, −1 Coca".
+   * Um prato a mais é pedido novo para a cozinha, então toca o som de pedido, não o de alteração.
+   * Se puseram e tiraram a mesma coisa, ninguém é incomodado.
+   */
+  function avisarMudancas() {
+    const lista = mudancas.current;
+    mudancas.current = [];
+    const texto = textoDasMudancas(lista);
+    if (!texto) return;
+    avisarEquipe(entrouPrato(lista) ? "acrescentou" : "alterou", `Mesa ${id}: ${texto}`);
+  }
+
   async function atualizarPedidoMesa(novosItens) {
     if (!pedidoMesaId) return;
-    // Mexeu na comanda já salva (+, −, editou ou tirou prato): 1 aviso "alterou" depois de 5 s sem mexer.
-    clearTimeout(alterouTimer.current);
-    alterouTimer.current = setTimeout(() => avisarEquipe("alterou", `Mesa ${id}: o pedido foi alterado`), 5000);
 
     if (novosItens.length === 0) {
       // Se ficou sem itens, apaga todos os pedidos da mesa
@@ -700,6 +712,9 @@ if (pedidosDaMesa.length === 0) {
       if (descontoMesa) setDoc(doc(db, ...L(), "mesas", String(id)), { desconto: null }, { merge: true }).catch(() => {});
       setMostrarPedidoMesa(false);
       mostrarNotificacao("Pedido da mesa removido.");
+      clearTimeout(alterouTimer.current);
+      mudancas.current = [];
+      avisarEquipe("alterou", `Mesa ${id}: o pedido foi cancelado`);
       return;
     }
 
@@ -707,6 +722,11 @@ if (pedidosDaMesa.length === 0) {
     // sem internet, outro aparelho que lançou ou mexeu na mesma mesa não perde nada.
     const ajuste = diferenca(itensBrutosMesa, novosItens);
     if (!ajuste.length) return;
+    // Mexeu na comanda já salva (+, −, editou ou tirou prato): junta o que mudou e manda 1 aviso
+    // depois de 5 s sem mexer. Antes dizia só "o pedido foi alterado", e a cozinha não sabia o quê.
+    mudancas.current = [...mudancas.current, ...ajuste];
+    clearTimeout(alterouTimer.current);
+    alterouTimer.current = setTimeout(avisarMudancas, 5000);
     await addDoc(collection(db, ...L(), "pedidos"), {
       idLocal: Date.now(),
       tipo: "mesa",
