@@ -40,3 +40,14 @@ test("nada reconhecido não inventa explicação", () => {
   expect(diagnosticoAviso({ inscritos: 1, cozinha: 1 }).texto).toMatch(/não disse por quê/);
   expect(diagnosticoAviso(null).ok).toBe(false);
 });
+
+test("falha ao preparar aponta a chave do servidor, não a rede", () => {
+  const r = diagnosticoAviso({ inscritos: 1, cozinha: 1, enviados: 0, preparo: 1, motivos: ["preparo: DataError Invalid keyData"] });
+  expect(r.texto).toMatch(/chave dos avisos do servidor/);
+  expect(r.texto).toMatch(/Invalid keyData/);
+});
+
+test("mostra o motivo que o servidor devolveu, quando há", () => {
+  expect(diagnosticoAviso({ inscritos: 1, cozinha: 1, erros: 1, motivos: ["envio: TypeError fetch failed"] }).texto).toMatch(/fetch failed/);
+  expect(diagnosticoAviso({ inscritos: 1, cozinha: 1, erros: 1 }).texto).toBe("1 envio(s) deram erro de rede. Tente de novo.");
+});

@@ -2,6 +2,9 @@
 // Existe porque o envio falha de quatro jeitos diferentes e todos eram calados: de fora,
 // "não tocou" parecia sempre a mesma coisa.
 
+/** O que o servidor disse, quando disse: ajuda a achar a causa sem adivinhar. */
+const motivos = (c) => (c.motivos?.length ? ` (${c.motivos.join(" | ")})` : "");
+
 export function diagnosticoAviso(conta) {
   const c = conta || {};
   if (c.semChave) return { ok: false, texto: "O servidor está sem a chave dos avisos. Precisa cadastrar VAPID_PRIVATE_KEY no Cloudflare — sem ela nada toca." };
@@ -12,7 +15,8 @@ export function diagnosticoAviso(conta) {
     return { ok: true, texto: `Mandei para ${c.enviados} aparelho(s) da cozinha${sobra ? `, e ${sobra} não aceitou` : ""}. Se não tocou lá, o aviso está bloqueado no próprio aparelho: veja as notificações do navegador e a economia de bateria.` };
   }
   if (c.foraDaLista > 0) return { ok: false, texto: "O aparelho da cozinha usa um serviço de avisos que o sistema não aceita. Ligue de novo os avisos nele, pelo Chrome." };
-  if (c.recusados > 0) return { ok: false, texto: `O serviço de avisos recusou ${c.recusados} envio(s). Desligue e ligue os avisos no aparelho da cozinha para renovar a inscrição.` };
-  if (c.erros > 0) return { ok: false, texto: `${c.erros} envio(s) deram erro de rede. Tente de novo.` };
+  if (c.recusados > 0) return { ok: false, texto: `O serviço de avisos recusou ${c.recusados} envio(s). Desligue e ligue os avisos no aparelho da cozinha para renovar a inscrição.${motivos(c)}` };
+  if (c.preparo > 0) return { ok: false, texto: `Não deu para preparar o aviso para ${c.preparo} aparelho(s): a chave dos avisos do servidor parece estar errada.${motivos(c)}` };
+  if (c.erros > 0) return { ok: false, texto: `${c.erros} envio(s) deram erro de rede. Tente de novo.${motivos(c)}` };
   return { ok: false, texto: "Não deu para mandar o aviso e o servidor não disse por quê." };
 }
