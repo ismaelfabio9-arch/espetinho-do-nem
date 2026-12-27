@@ -6,6 +6,8 @@ import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
+import { porMesa, quemMexeu } from "../../utils/registroPorMesa";
+import { combina } from "../../utils/buscaRegistro";
 import { chaveEmail, quemFezLinha, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
 import { useTenant } from "../../tenant";
 import { periodo } from "../../utils/financas";
@@ -13,7 +15,6 @@ import "../../styles/Garcom/Financas.css";
 import "../../styles/Garcom/Registro.css";
 
 const R = (v) => `R$ ${Math.abs(Number(v || 0)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const semAcento = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 /** O que a dona precisa olhar com atenção (dinheiro que saiu, item tirado, perda, preço mudado…). */
 const ATENCAO = /tirou|diminuiu|desfez|sangria|apagou|perda|sa[ií]da sem venda|contagem|mudou o pre[cç]o|zerou|fechou o caixa|sem baixa/i;
 const PERIODOS = [
@@ -37,6 +38,8 @@ const diaBonito = (s) => {
 export default function Registro({ emRelatorio = false }) {
   const [per, setPer] = useState("hoje");
   const [area, setArea] = useState("");
+  const [verMesas, setVerMesas] = useState(false);
+  const [mesaAberta, setMesaAberta] = useState(null);
   const [pessoa, setPessoa] = useState("");
   const [busca, setBusca] = useState("");
   const [soAtencao, setSoAtencao] = useState(false);
@@ -60,13 +63,12 @@ export default function Registro({ emRelatorio = false }) {
 
   const pessoas = useMemo(() => [...new Set((lista || []).map((r) => quemFez(r)))].sort(), [lista, quemFez]);
   const filtrada = useMemo(() => {
-    const q = semAcento(busca.trim());
     return (lista || []).filter(
       (r) =>
         (!area || r.area === area) &&
         (!pessoa || quemFez(r) === pessoa) &&
         (!soAtencao || ATENCAO.test(r.acao)) &&
-        (!q || semAcento(`${r.acao} ${r.texto} ${r.motivo || ""} ${(r.detalhes || []).join(" ")} ${r.mesa ? `mesa ${r.mesa}` : ""}`).includes(q))
+        combina(r, busca, quemFez)
     );
   }, [lista, area, pessoa, busca, soAtencao, quemFez]);
 
@@ -94,6 +96,10 @@ export default function Registro({ emRelatorio = false }) {
     });
     return [...m.entries()];
   }, [filtrada]);
+
+  // Agrupa por mesa: responde "o que rolou na mesa 6" sem ler a fita inteira.
+  const grupos = useMemo(() => porMesa(filtrada), [filtrada]);
+  const nDeMesa = useMemo(() => (lista || []).filter((r) => r.mesa).length, [lista]);
 
   const contaArea = (id) => (lista || []).filter((r) => r.area === id).length;
   const nAtencao = (lista || []).filter((r) => ATENCAO.test(r.acao)).length;
@@ -130,6 +136,7 @@ export default function Registro({ emRelatorio = false }) {
       <div className="reg-faixa reg-areas" role="group" aria-label="Área">
         <button className={!area && !soAtencao ? "on" : ""} onClick={() => { setArea(""); setSoAtencao(false); }}>Tudo <i>{(lista || []).length}</i></button>
         <button className={`atencao${soAtencao ? " on" : ""}`} onClick={() => setSoAtencao((v) => !v)}>Atenção <i>{nAtencao}</i></button>
+        <button className={verMesas ? "on" : ""} onClick={() => { setVerMesas((v) => !v); setMesaAberta(null); }}>Mesas <i>{nDeMesa}</i></button>
         {Object.entries(AREAS).map(([id, a]) => (
           <button key={id} className={area === id ? "on" : ""} onClick={() => setArea(area === id ? "" : id)}>
             {a.nome.split(" ")[0]} <i>{contaArea(id)}</i>
@@ -151,6 +158,48 @@ export default function Registro({ emRelatorio = false }) {
 
       {lista === null ? (
         <p className="fin-carregando"><span className="if-carrega" aria-hidden="true"><i /></span>Carregando…</p>
+      ) : verMesas ? (
+        !grupos.length ? (
+          <p className="reg-vazio">Nenhuma mesa mexida {per === "hoje" ? "hoje" : "neste período"}{area || pessoa || busca || soAtencao ? " com esse filtro" : ""}.</p>
+        ) : (
+          <ul className="reg-mesas">
+            {grupos.map((g) => {
+              const nomes = quemMexeu(g, quemFez);
+              const aberta2 = mesaAberta === g.mesa;
+              return (
+                <li key={g.mesa} className={`reg-mesa${aberta2 ? " aberto" : ""}`}>
+                  <button type="button" className="reg-mesa-topo" onClick={() => setMesaAberta(aberta2 ? null : g.mesa)}>
+                    <div>
+                      <strong>Mesa {g.mesa}</strong>
+                      <small>
+                        {g.linhas.length} {g.linhas.length === 1 ? "coisa feita" : "coisas feitas"}
+                        {nomes.length ? ` · ${nomes.join(", ")}` : ""}
+                      </small>
+                    </div>
+                    <span className="reg-mesa-hora">{String(g.ultimaEm).slice(11, 16)}</span>
+                  </button>
+                  {aberta2 && (
+                    <ul className="reg-mesa-linhas">
+                      {g.linhas.map((r) => (
+                        <li key={r.id} className={ATENCAO.test(r.acao) ? "atencao" : ""}>
+                          <div className="reg-l1">
+                            <strong>{r.acao}</strong>
+                            {typeof r.valor === "number" && r.valor !== 0 && (
+                              <span className={`reg-valor ${r.valor < 0 ? "neg" : ""}`}>{r.valor < 0 ? "−" : ""}{R(r.valor)}</span>
+                            )}
+                          </div>
+                          {r.texto && <p className="reg-texto">{r.texto}</p>}
+                          {r.motivo && <p className="reg-motivo">Motivo: {r.motivo}</p>}
+                          <small className="reg-quem">{String(r.em).slice(11, 16)} · {quemFez(r)}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
       ) : !dias.length ? (
         <p className="reg-vazio">Nada registrado {per === "hoje" ? "hoje" : "neste período"}{area || pessoa || busca || soAtencao ? " com esse filtro" : ""}.</p>
       ) : (
