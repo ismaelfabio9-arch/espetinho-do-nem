@@ -490,3 +490,6 @@ html body .troco-titulo { font-size: 14px; font-weight: 800; color: #111827 !imp
 .modal-nome-card .troco-input { margin: 0; padding: 11px 12px; font-size: 16px; }
 html body .modal-nome-card .troco-valor { margin: 0; font-size: 15px; color: #166534 !important; }
 html body .modal-nome-card .troco-erro { margin: 0; font-size: 13.5px; color: #dc2626 !important; }
+
+/* Aviso de serviço e cover na conta do cliente: ele precisa saber antes de pedir a conta. */
+.cl-aviso-taxa { margin: 6px 0 0; font-size: 14px; color: var(--muted); }

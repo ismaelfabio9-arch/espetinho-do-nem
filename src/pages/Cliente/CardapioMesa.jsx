@@ -29,6 +29,8 @@ import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaC
 import { useFotos } from "../../utils/fotos";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas } from "../../utils/taxas";
+import { coverAgora } from "../../utils/taxasMesa";
+import { useServicoCover } from "../../utils/useServicoCover";
 import QuerMais, { sugestoesComplemento } from "../../components/QuerMais";
 import { linkWhats, useWhatsLoja } from "../../utils/contato";
 
@@ -72,6 +74,17 @@ function CardapioMesa() {
   const [ofereceu, setOfereceu] = useState(false);
   // Aviso da taxa da maquininha repassada ao cliente (Configurações → Taxas da maquininha).
   const taxas = useTaxas();
+  // Serviço e cover: o cliente que pede pelo celular na mesa tem de saber antes de fechar a conta,
+  // e não quando a conta chega. O valor que ele vê aqui é o consumo; quem soma é o garçom.
+  const servicoCover = useServicoCover();
+  const avisoServicoCover = (() => {
+    const partes = [];
+    if (servicoCover.servico.ligado)
+      partes.push(`taxa de serviço de ${String(servicoCover.servico.pct).replace(".", ",")}% (opcional)`);
+    if (coverAgora(servicoCover))
+      partes.push(`cover de R$ ${formatarMoeda(servicoCover.cover.valor)} por pessoa`);
+    return partes.length ? `Na conta final entra ${partes.join(" e ")}.` : "";
+  })();
   const estoqueLigado = useRecurso("estoque");
   const [estoque, setEstoque] = useState({});
   const [categoriasDocs, setCategoriasDocs] = useState([]);
@@ -768,9 +781,12 @@ function CardapioMesa() {
           contaMesa ? { texto: `Conta R$ ${formatarMoeda(contaMesa.total)}` } : null,
         ]}
         aviso={
-          repassaAlguma(taxas)
+          [
+            avisoServicoCover,
+            repassaAlguma(taxas)
             ? `No cartão tem o acréscimo da taxa da maquininha${[taxas.passarDebito && taxas.debito ? `débito ${String(taxas.debito).replace(".", ",")}%` : "", taxas.passarCredito && taxas.credito ? `crédito ${String(taxas.credito).replace(".", ",")}%` : ""].filter(Boolean).join(", ").replace(/^/, ": ")}. Pix e dinheiro sem acréscimo.`
-            : null
+            : null,
+          ].filter(Boolean).join(" ") || null
         }
         acoes={[
           garcomLigado && { icone: "🛎️", texto: "Chamar garçom", onClick: chamarGarcom, disabled: enviando, destaque: true },
@@ -898,6 +914,7 @@ function CardapioMesa() {
                 <span>Total consumido</span>
                 <strong>R$ {formatarMoeda(contaMesa?.total || 0)}</strong>
               </div>
+              {avisoServicoCover && <p className="cl-aviso-taxa">{avisoServicoCover}</p>}
               {contaLigada && contaMesa && (
                 <button type="button" className="cl-btn azul" disabled={enviando} onClick={() => { setContaAberta(false); setMostrarModalPagamento(true); }}>
                   Pedir a conta

@@ -29,6 +29,15 @@ export function calcularResumoDia(vendas) {
   // Descontos dados nas contas (mesa): quantos e quanto deixou de entrar.
   const comDesconto = vendas.filter((v) => Number(v.desconto) > 0);
   const descontos = { qtd: comDesconto.length, valor: Math.round(comDesconto.reduce((s, v) => s + Number(v.desconto), 0) * 100) / 100 };
+  // Taxa de serviço e cover: entram no total vendido, mas NÃO são faturamento da casa. Os 10% são
+  // do garçom, e o cover costuma ser do músico. Separados aqui para a dona saber o que é dela.
+  const soma = (campo) => {
+    const quais = vendas.filter((v) => Number(v[campo]) > 0);
+    return { qtd: quais.length, valor: Math.round(quais.reduce((t, v) => t + Number(v[campo]), 0) * 100) / 100 };
+  };
+  const servico = soma("taxaServico");
+  const cover = soma("cover");
+  const consumo = Math.round((total - servico.valor - cover.valor) * 100) / 100;
   const formas = {};
   vendas.forEach((v) => {
     const lista = Array.isArray(v.pagamentos) && v.pagamentos.length ? v.pagamentos : [{ forma: v.formaPagamento || "Não informado", valor: Number(v.total || 0) }];
@@ -71,6 +80,9 @@ export function calcularResumoDia(vendas) {
     produtos: Object.values(produtos).sort((a, b) => b.total - a.total || b.qtd - a.qtd),
     mesasDia,
     descontos,
+    servico,
+    cover,
+    consumo,
     formas: Object.entries(formas).map(([forma, valor]) => ({ forma, valor: Math.round(valor * 100) / 100 })).sort((a, b) => b.valor - a.valor),
   };
 }
@@ -194,6 +206,9 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             {r.mexido?.saiuDiferente > 0 && <div className="rd-fp"><span>Saiu diferente</span><b>{r.mexido.saiuDiferente}</b></div>}
             {r.mexido?.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
             {r.descontos?.qtd > 0 && <div className="rd-fp"><span>Descontos ({r.descontos.qtd})</span><b>{R(r.descontos.valor)}</b></div>}
+            {r.servico?.valor > 0 && <div className="rd-fp"><span>Taxa de serviço ({r.servico.qtd}) · do garçom</span><b>{R(r.servico.valor)}</b></div>}
+            {r.cover?.valor > 0 && <div className="rd-fp"><span>Cover ({r.cover.qtd})</span><b>{R(r.cover.valor)}</b></div>}
+            {(r.servico?.valor > 0 || r.cover?.valor > 0) && <div className="rd-fp"><span>Fica com a casa</span><b>{R(r.consumo)}</b></div>}
           </div>
         ) : null}
         {(r.mesasDia || []).length > 0 && (

@@ -252,6 +252,15 @@ export function gerarResumoDiaHTML(r, config) {
     <div class="separador"></div>
     <div class="linha-central pequeno">TOTAL VENDIDO</div>
     <div class="linha-central negrito grande">R$ ${formatarMoeda(r.total)}</div>
+    ${
+      // Serviço e cover estão dentro do TOTAL VENDIDO, mas não são da casa: os 10% são do garçom.
+      // Impresso logo abaixo para a dona não fechar o caixa contando dinheiro que não é dela.
+      Number(r.servico?.valor) > 0 || Number(r.cover?.valor) > 0
+        ? `${Number(r.servico?.valor) > 0 ? linha(`Taxa de servico (${r.servico.qtd}) - do garcom`, `R$ ${formatarMoeda(r.servico.valor)}`) : ""}
+    ${Number(r.cover?.valor) > 0 ? linha(`Cover (${r.cover.qtd})`, `R$ ${formatarMoeda(r.cover.valor)}`) : ""}
+    ${linha("Fica com a casa", `R$ ${formatarMoeda(r.consumo)}`)}`
+        : ""
+    }
     ${r.lojas && r.lojas.length ? `<div class="separador"></div><div class="linha-central negrito">POR LOJA</div>${r.lojas.map((l) => linha(`${l.nome} (${l.pedidos})`, `R$ ${formatarMoeda(l.total)}`)).join("")}` : ""}
     <div class="separador"></div>
     ${linha("Pedidos", String(r.pedidos))}
