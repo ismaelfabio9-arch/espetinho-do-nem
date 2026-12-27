@@ -234,7 +234,6 @@ body.dark .whats-app-opcoes { background: var(--card-3, #222); }
   font-size: 16px;
   flex-wrap: wrap;
 }
-.config-linha input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
 .config-linha input[type="number"],
 .config-linha input[type="time"] {
   min-height: 40px;
