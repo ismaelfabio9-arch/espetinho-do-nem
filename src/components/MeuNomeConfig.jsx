@@ -2,6 +2,7 @@
 // O nome é perguntado uma vez, na primeira abertura; aqui é onde se corrige depois.
 import { useEffect, useState } from "react";
 import { salvarMeuNome, useMeuNome } from "../utils/quemSou";
+import { contarMeuNome } from "../tenant";
 
 export default function MeuNomeConfig() {
   const nome = useMeuNome();
@@ -19,6 +20,8 @@ export default function MeuNomeConfig() {
           onSubmit={(e) => {
             e.preventDefault();
             salvarMeuNome(texto);
+          contarMeuNome();
+            contarMeuNome();
             setSalvo(true);
             setTimeout(() => setSalvo(false), 2500);
           }}

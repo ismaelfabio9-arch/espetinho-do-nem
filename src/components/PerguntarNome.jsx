@@ -8,6 +8,7 @@ import { useLocation } from "react-router-dom";
 import { salvarMeuNome, useMeuNome } from "../utils/quemSou";
 import { useModoCozinha } from "../utils/modoCozinha";
 import "./PerguntarNome.css";
+import { contarMeuNome } from "../tenant";
 
 export default function PerguntarNome() {
   const nome = useMeuNome();
@@ -25,6 +26,7 @@ export default function PerguntarNome() {
         onSubmit={(e) => {
           e.preventDefault();
           salvarMeuNome(texto);
+          contarMeuNome();
         }}
       >
         <h2>Quem está usando este celular?</h2>

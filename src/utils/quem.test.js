@@ -22,3 +22,23 @@ test("aparelho desconhecido pelo link continua 'Celular sem nome'", () => {
 test("sem linha nenhuma não quebra", () => {
   expect(quemFezLinha(null, quem)).toBe("sem nome");
 });
+
+describe("nome guardado na loja", () => {
+  const { resolvedor } = require("./quem");
+  const loja = { acessosPorLink: { c1_acesso_iftechpe_com_br: { email: "c1@acesso.iftechpe.com.br", nome: "Funcionarios · aparelho 3" } } };
+  const conta = "c1@acesso.iftechpe.com.br";
+
+  test("o nome digitado pela pessoa vence o nome do link", () => {
+    const quem = resolvedor(loja, { c1_acesso_iftechpe_com_br: { nomeDigitado: "Carol" } });
+    expect(quem(conta)).toBe("Carol");
+  });
+
+  test("o nome que o dono deu vence o digitado: quem manda na loja é ele", () => {
+    const quem = resolvedor(loja, { c1_acesso_iftechpe_com_br: { nome: "Caixa", nomeDigitado: "Carol" } });
+    expect(quem(conta)).toBe("Caixa");
+  });
+
+  test("sem nenhum dos dois, continua o nome do link", () => {
+    expect(resolvedor(loja, {})(conta)).toBe("Funcionarios · aparelho 3");
+  });
+});

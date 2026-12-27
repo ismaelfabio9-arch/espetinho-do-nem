@@ -9,6 +9,7 @@ import { collection, doc, onSnapshot, query, where } from "./firestore";
 import { auth, db } from "./firebase";
 import { MULTI, setLoja } from "./loja";
 import { apresentarAparelho } from "./utils/quem";
+import { meuNome } from "./utils/quemSou";
 
 const SAVED_KEY = "mesas_loja";
 let state = { status: MULTI ? "loading" : "off", user: null, lojas: [], loja: null, error: "" };
@@ -76,11 +77,22 @@ export function escolherLoja(id) {
         ready = true;
         setLoja(id);
         apresentarAparelho(db, ["mesasLojas", id], loja, auth.currentUser);
+        // E conta o nome que a pessoa digitou. O aparelho pode CRIAR o próprio registro pela regra
+        // do banco, mas não alterar depois — então o nome vai pelo servidor. Quem já digitou o
+        // nome antes disso existir não precisa digitar de novo: vai na primeira abertura.
+        contarMeuNome();
       }
       set({ status: "ready", loja });
     },
     () => set({ status: "blocked", loja: null })
   );
+}
+
+/** Conta à loja o nome digitado neste celular. Falhar não atrapalha nada. */
+export function contarMeuNome() {
+  const nome = meuNome();
+  if (!nome) return Promise.resolve();
+  return mesasApi("meu-nome", { nome }).catch(() => undefined);
 }
 
 export async function entrarComGoogle() {

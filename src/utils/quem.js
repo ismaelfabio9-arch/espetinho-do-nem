@@ -18,7 +18,11 @@ export function resolvedor(loja, aparelhos) {
     if (!t) return "sem nome";
     if (!t.includes("@")) return t;
     const k = chaveEmail(t);
-    const nome = (aparelhos && aparelhos[k] && aparelhos[k].nome) || (porLink[k] && porLink[k].nome);
+    // Ordem: o nome que o DONO deu ao aparelho, depois o que a PESSOA digitou no celular, depois
+    // o nome do link. O do dono vence porque ele é quem manda na loja; o digitado vence o do link
+    // porque "João" diz mais que "aparelho 3".
+    const doAparelho = aparelhos && aparelhos[k];
+    const nome = (doAparelho && doAparelho.nome) || (doAparelho && doAparelho.nomeDigitado) || (porLink[k] && porLink[k].nome);
     if (nome) return String(nome);
     return ehAcessoPorLink(t) ? "Celular sem nome" : t.split("@")[0];
   };
