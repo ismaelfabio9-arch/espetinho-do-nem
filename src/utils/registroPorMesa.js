@@ -24,28 +24,55 @@ export function horaDe(em, fuso) {
 /** Só o que tem mesa. Linha de dinheiro, estoque e cardápio não entra. */
 export const ehDeMesa = (linha) => Boolean(String(linha?.mesa ?? "").trim());
 
+const ABRIU = /^abriu a mesa/i;
+const FECHOU = /^(encerrou a mesa|mesa fechada no encerramento)/i;
+
 /**
- * Agrupa por mesa, a mais mexida recentemente primeiro. Cada grupo guarda as linhas na ordem que
- * vieram (a lista chega da mais nova para a mais velha), quem mexeu e quando foi a última vez.
+ * Cada vez que a mesa abriu e fechou é um atendimento, e vira um cartão próprio.
+ *
+ * Uma mesa boa é usada cinco vezes num sábado, com cinco clientes diferentes. Juntar tudo num
+ * cartão só embolava os nomes: a Mesa 16 aparecia com seis pessoas, e não dava para saber quem
+ * atendeu o cliente das 18h. Separando, a pergunta "quem foi a mesa 16 daquele horário" tem
+ * resposta.
+ *
+ * O que vem antes do primeiro "Abriu a mesa" vira um atendimento à parte: ou o dia começou com a
+ * mesa já aberta, ou o período escolhido corta o começo. Jogar fora seria esconder movimento.
  */
-export function porMesa(linhas = []) {
-  const grupos = new Map();
+export function atendimentos(linhas = []) {
+  const porMesaId = new Map();
   for (const l of linhas) {
     if (!ehDeMesa(l)) continue;
     const mesa = String(l.mesa).trim();
-    if (!grupos.has(mesa)) grupos.set(mesa, { mesa, linhas: [], ultimaEm: "" });
-    const g = grupos.get(mesa);
-    g.linhas.push(l);
-    const em = String(l.em || "");
-    if (em > g.ultimaEm) g.ultimaEm = em;
+    if (!porMesaId.has(mesa)) porMesaId.set(mesa, []);
+    porMesaId.get(mesa).push(l);
   }
-  // Dentro da mesa, do começo para o fim: abriu, acrescentou, tirou, encerrou. A lista chega da
-  // mais nova para a mais velha, que lida de cima para baixo conta a história ao contrário.
-  for (const g of grupos.values()) g.linhas.reverse();
-  return [...grupos.values()].sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm));
+
+  const todos = [];
+  for (const [mesa, cruas] of porMesaId) {
+    // A lista chega da mais nova para a mais velha; a história se lê do começo para o fim.
+    const ordenadas = [...cruas].sort((a, b) => String(a.em).localeCompare(String(b.em)));
+    let atual = null;
+    const guarda = () => { if (atual && atual.linhas.length) todos.push(atual); };
+    for (const l of ordenadas) {
+      const acao = String(l.acao || "");
+      if (!atual || ABRIU.test(acao)) {
+        guarda();
+        atual = { mesa, linhas: [], de: String(l.em || ""), ate: "", fechada: false, total: null };
+      }
+      atual.linhas.push(l);
+      if (FECHOU.test(acao)) {
+        atual.ate = String(l.em || "");
+        atual.fechada = true;
+        atual.total = Number(l.valor || 0) || null;
+      }
+    }
+    guarda();
+  }
+  for (const a of todos) a.ultimaEm = a.linhas.length ? String(a.linhas[a.linhas.length - 1].em || "") : "";
+  return todos.sort((a, b) => String(b.ultimaEm).localeCompare(String(a.ultimaEm)));
 }
 
-/** Quem mexeu na mesa, sem repetir, na ordem em que aparecem. */
+/** Quem mexeu no atendimento, sem repetir, na ordem em que aparecem. */
 export function quemMexeu(grupo, quemFez = () => "") {
   const vistos = [];
   for (const l of grupo?.linhas || []) {
@@ -53,4 +80,10 @@ export function quemMexeu(grupo, quemFez = () => "") {
     if (nome && !vistos.includes(nome)) vistos.push(nome);
   }
   return vistos;
+}
+
+/** "18:10 → agora" / "12:59 → 13:29". */
+export function faixaDeHorario(a, fuso) {
+  const de = horaDe(a?.de, fuso);
+  return a?.fechada ? `${de} → ${horaDe(a.ate, fuso)}` : `${de} → agora`;
 }

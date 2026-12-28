@@ -6,7 +6,7 @@ import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
-import { horaDe, porMesa, quemMexeu } from "../../utils/registroPorMesa";
+import { atendimentos, faixaDeHorario, horaDe, quemMexeu } from "../../utils/registroPorMesa";
 import { combina, trechosQueCombinam } from "../../utils/buscaRegistro";
 import { resumoDoRegistro } from "../../utils/resumoRegistro";
 import { chaveEmail, quemFezLinha, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
@@ -85,8 +85,9 @@ export default function Registro({ emRelatorio = false }) {
     return [...m.entries()];
   }, [filtrada]);
 
-  // Agrupa por mesa: responde "o que rolou na mesa 6" sem ler a fita inteira.
-  const grupos = useMemo(() => porMesa(filtrada), [filtrada]);
+  // Um cartão por atendimento: a mesma mesa serve vários clientes no dia, e misturar embola
+  // os nomes de todos eles.
+  const grupos = useMemo(() => atendimentos(filtrada), [filtrada]);
   const nDeMesa = useMemo(() => (lista || []).filter((r) => r.mesa).length, [lista]);
 
   const contaArea = (id) => (lista || []).filter((r) => r.area === id).length;
@@ -151,22 +152,25 @@ export default function Registro({ emRelatorio = false }) {
           <p className="reg-vazio">Nenhuma mesa mexida {per === "hoje" ? "hoje" : "neste período"}{area || pessoa || busca || soAtencao ? " com esse filtro" : ""}.</p>
         ) : (
           <section className="reg-dia">
-            <h3>Mesas <small>{grupos.length} {grupos.length === 1 ? "mesa" : "mesas"}</small></h3>
+            <h3>Mesas <small>{grupos.length} {grupos.length === 1 ? "atendimento" : "atendimentos"}</small></h3>
             <ul>
               {grupos.map((g) => {
                 const nomes = quemMexeu(g, quemFez);
-                const aberta2 = mesaAberta === g.mesa;
+                const chave = `${g.mesa}-${g.de}`;
+                const aberta2 = mesaAberta === chave;
                 const temAtencao = g.linhas.some((r) => ATENCAO.test(r.acao));
                 return (
                   <li
-                    key={g.mesa}
+                    key={chave}
                     className={`reg-item area-pedidos${temAtencao ? " atencao" : ""}${aberta2 ? " aberto" : ""}`}
-                    onClick={() => setMesaAberta(aberta2 ? null : g.mesa)}
+                    onClick={() => setMesaAberta(aberta2 ? null : chave)}
                   >
                     <div className="reg-txt">
                       <div className="reg-l1">
-                        <strong>Mesa {g.mesa}</strong>
-                        <span className="reg-valor">{horaDe(g.ultimaEm)}</span>
+                        <strong>
+                          Mesa {g.mesa} <em>· {g.fechada ? (g.total ? R(g.total) : "fechada") : "aberta"}</em>
+                        </strong>
+                        <span className="reg-valor">{faixaDeHorario(g)}</span>
                       </div>
                       <p className="reg-texto">
                         {g.linhas.length} {g.linhas.length === 1 ? "coisa feita" : "coisas feitas"}
