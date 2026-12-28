@@ -12,6 +12,7 @@
 // "sem nome", nunca é escondida: sem isso a soma do relatório não bate com a do dia, e a dona pensa
 // que sumiu dinheiro.
 import { partesDaVenda } from "./conta";
+import { ehConta } from "./quem";
 
 const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
 export const SEM_NOME = "sem nome";
@@ -58,13 +59,13 @@ export function relatorioPorFuncionario(vendas, servicoPara = "dividir", nomeDoA
   const quem = (digitado, conta) => {
     const d = String(digitado || "").trim();
     if (d) return { nome: d, aparelho: false };
-    const a = String(nomeDoAparelho(conta) || "").trim();
+    const a = ehConta(conta) ? String(nomeDoAparelho(conta) || "").trim() : "";
     return a ? { nome: a, aparelho: true } : { nome: SEM_NOME, aparelho: false };
   };
 
   for (const v of vendas || []) {
     const digitados = (Array.isArray(v?.atendentes) ? v.atendentes : []).map((n) => String(n).trim()).filter(Boolean);
-    const contas = (Array.isArray(v?.atendentesAparelhos) ? v.atendentesAparelhos : []).map((n) => String(n).trim()).filter(Boolean);
+    const contas = (Array.isArray(v?.atendentesAparelhos) ? v.atendentesAparelhos : []).map((n) => String(n).trim()).filter(ehConta);
     // Sem nome digitado, vale o aparelho: separa o notebook do caixa do celular da equipe.
     const quais = digitados.length
       ? digitados.map((n) => ({ nome: n, aparelho: false }))
@@ -141,8 +142,8 @@ export function servicoDaVenda(venda, para = "dividir", nomeDoAparelho = () => "
   // "Aparelho da equipe", onde o dono ao menos sabe de onde veio e pode perguntar.
   const atendeu = digitados.length
     ? digitados
-    : [...new Set((Array.isArray(venda?.atendentesAparelhos) ? venda.atendentesAparelhos : []).map(doAparelho).filter(Boolean))];
-  const fechou = limpo(venda?.fechadaPorNome) || doAparelho(venda?.fechadaPor);
+    : [...new Set((Array.isArray(venda?.atendentesAparelhos) ? venda.atendentesAparelhos : []).filter(ehConta).map(doAparelho).filter(Boolean))];
+  const fechou = limpo(venda?.fechadaPorNome) || (ehConta(venda?.fechadaPor) ? doAparelho(venda?.fechadaPor) : "");
 
   if (para === "fechou") return fechou ? { [fechou]: total / 100 } : {};
   if (para === "abriu") return atendeu[0] ? { [atendeu[0]]: total / 100 } : {};

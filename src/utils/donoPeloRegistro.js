@@ -10,6 +10,8 @@
 // É dedução, não carimbo. Por isso a venda recuperada sai marcada com deduzida: true, para a tela
 // avisar o dono — num relatório de dinheiro, um palpite calado é pior que um buraco visível.
 
+import { ehConta } from "./quem";
+
 const limpo = (v) => String(v ?? "").trim();
 const mesaDe = (x) => limpo(x?.mesa);
 const horaDe = (iso) => {
@@ -23,9 +25,11 @@ const ABRIU = /^abriu a mesa/i;
 /** Quanto o horário da venda pode diferir do horário da linha do registro. */
 export const TOLERANCIA_MS = 5 * 60 * 1000;
 
+// O id solto que o celular sorteia para si não identifica ninguém: venda que só tem isso continua
+// sem dono, e por isso é procurada no registro.
 const temDono = (v) =>
-  Boolean(limpo(v?.fechadaPor) || limpo(v?.fechadaPorNome) ||
-    (Array.isArray(v?.atendentesAparelhos) && v.atendentesAparelhos.length) ||
+  Boolean(limpo(v?.fechadaPorNome) || ehConta(v?.fechadaPor) ||
+    (Array.isArray(v?.atendentesAparelhos) && v.atendentesAparelhos.some(ehConta)) ||
     (Array.isArray(v?.atendentes) && v.atendentes.length));
 
 /**

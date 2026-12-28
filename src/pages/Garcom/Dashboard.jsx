@@ -29,7 +29,7 @@ import { useSouDono } from "../../tenant";
 import AvisoCaixa from "../../components/AvisoCaixa";
 import AvisoVencimento from "../../components/AvisoVencimento";
 import { meuNome } from "../../utils/quemSou";
-import { meuAparelho } from "../../utils/sons";
+import { quemFez } from "../../utils/registro";
 
 function MesaIcon({ size = 24, strokeWidth = 2 }) {
   return (
@@ -316,8 +316,8 @@ function Dashboard() {
           formaPagamento: pagamentoAberto.formaPagamento || "Não informado",
           // Quem atendeu e quem fechou, para o relatório por funcionário.
           atendentes: [...new Set(docsMesa.map((d) => String(d.porNome || "").trim()).filter(Boolean))].slice(0, 8),
-          atendentesAparelhos: [...new Set(docsMesa.map((d) => String(d.por || "").trim()).filter(Boolean))].slice(0, 8),
-          fechadaPor: meuAparelho(),
+          atendentesAparelhos: [...new Set(docsMesa.map((d) => String(d.conta || "").trim()).filter(Boolean))].slice(0, 8),
+          fechadaPor: quemFez(),
           ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
           finalizadoEm: new Date().toISOString(),
         };

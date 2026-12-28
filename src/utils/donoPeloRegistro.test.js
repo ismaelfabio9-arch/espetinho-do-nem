@@ -90,3 +90,11 @@ test("quem fechou a conta não entra como quem atendeu: o caixa não é garçom 
   expect(v.atendentes).toEqual(["Carol"]);
   expect(v.fechadaPorNome).toBe("Caixa");
 });
+
+test("venda que só tem o id solto do aparelho ainda é procurada no registro", () => {
+  const r = [linha(6, "Encerrou a mesa", "2026-12-27T21:00:00.000Z", "nb@x", "")];
+  const venda = { mesa: 6, fechadaEm: "2026-12-27T21:00:00.000Z", fechadaPor: "k3j9fma2", atendentesAparelhos: ["k3j9fma2"] };
+  const [v] = completarPeloRegistro([venda], r);
+  expect(v.fechadaPor).toBe("nb@x");
+  expect(v.deduzida).toBe(true);
+});

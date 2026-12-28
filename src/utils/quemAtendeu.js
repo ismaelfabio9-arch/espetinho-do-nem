@@ -1,3 +1,5 @@
+import { ehConta } from "./quem";
+
 // Quem atendeu uma mesa, olhando a venda.
 //
 // O relatório por funcionário responde "quais mesas a Carol atendeu". Na loja a pergunta chega ao
@@ -13,9 +15,9 @@ export function quemAtendeu(venda, resolver = () => "") {
   // devolve "aparelho 3", que é pouco, mas é melhor que linha vazia.
   const atendeu = nomes(venda?.atendentes).length
     ? nomes(venda.atendentes)
-    : [...new Set(nomes(venda?.atendentesAparelhos).map((c) => limpo(resolver(c))).filter(Boolean))];
+    : [...new Set(nomes(venda?.atendentesAparelhos).filter(ehConta).map((c) => limpo(resolver(c))).filter(Boolean))];
 
-  const fechou = limpo(venda?.fechadaPorNome) || limpo(resolver(venda?.fechadaPor));
+  const fechou = limpo(venda?.fechadaPorNome) || (ehConta(venda?.fechadaPor) ? limpo(resolver(venda?.fechadaPor)) : "");
   return { atendeu, fechou, soFechou: Boolean(fechou) && !atendeu.includes(fechou) };
 }
 

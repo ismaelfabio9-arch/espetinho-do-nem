@@ -11,6 +11,15 @@ export const chaveEmail = (e) => String(e || "").trim().toLowerCase().replace(/[
 const ehAcessoPorLink = (e) => /@acesso\.iftechpe\.com\.br$/i.test(String(e || "").trim());
 
 /** Devolve a função "e-mail → nome do celular" para uma loja. */
+/**
+ * Isto identifica uma CONTA (e, por ela, uma pessoa)?
+ *
+ * A venda guarda dois tipos de "aparelho": a conta de quem entrou (um e-mail) e um id solto que o
+ * celular sorteia para si mesmo, usado só para o aviso de "pedido pronto" voltar para ele. O id
+ * solto não diz quem é ninguém — mostrá-lo como nome encheria o relatório de coisas como "k3j9fma2".
+ */
+export const ehConta = (v) => String(v || "").includes("@");
+
 export function resolvedor(loja, aparelhos) {
   const porLink = (loja && loja.acessosPorLink) || {};
   return (por) => {

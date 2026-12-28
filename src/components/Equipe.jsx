@@ -12,6 +12,8 @@ export default function Equipe() {
   const [email, setEmail] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pedindo, setPedindo] = useState("");
+  const [pedido, setPedido] = useState("");
   useEffect(() => subscribeTenant(setT), []);
   // O nome que cada pessoa digitou no celular, lido do registro: "aparelho 2" não diz quem é.
   // Antes do return de baixo, senão o hook some quando não há loja.
@@ -28,6 +30,19 @@ export default function Equipe() {
    * guardado na loja, e por último o que der para descobrir no registro recente. Esta tela só
    * olhava o registro, e o registro cobre poucas horas num bar cheio.
    */
+  /** Marca o aparelho para a caixinha do nome abrir nele. Quem digita é quem está usando. */
+  async function pedirNome(email) {
+    setPedindo(email);
+    try {
+      await mesasApi("pedir-nome", { chave: chaveEmail(email) });
+      setPedido(email);
+    } catch {
+      setPedido("");
+    } finally {
+      setPedindo("");
+    }
+  }
+
   const nomeDaPessoa = (m) => {
     const a = aparelhos[chaveEmail(m)] || {};
     return nomeDeQuemUsa({
@@ -89,11 +104,20 @@ export default function Equipe() {
               {ehDono(m) ? "(dono)" : ""}
               {ultimoUso(m) && <small style={{ display: "block", opacity: 0.55 }}>{ultimoUso(m)}</small>}
             </span>
-            {souDono && m !== dono && m !== eu && (
-              <button disabled={busy} onClick={() => mudar({ remove: m })} style={{ border: "none", background: "none", color: "#b91c1c" }}>
-                Remover
-              </button>
-            )}
+            <span style={{ display: "flex", gap: 10, alignItems: "flex-start", flexShrink: 0 }}>
+              {/* O dono não escreve o nome da pessoa: o nome tem que vir de quem está com o celular
+                  na mão, senão o relatório vira palpite dele. Aqui ele só pede. */}
+              {souDono && !nomeDaPessoa(m) && (
+                <button disabled={pedindo === m} onClick={() => pedirNome(m)} style={{ border: "none", background: "none", color: "#15803d" }}>
+                  {pedido === m ? "Pedido ✓" : pedindo === m ? "Pedindo…" : "Pedir o nome"}
+                </button>
+              )}
+              {souDono && m !== dono && m !== eu && (
+                <button disabled={busy} onClick={() => mudar({ remove: m })} style={{ border: "none", background: "none", color: "#b91c1c" }}>
+                  Remover
+                </button>
+              )}
+            </span>
           </li>
         ))}
       </ul>

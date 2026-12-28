@@ -10,7 +10,7 @@ import { AVISO_PARCIAL, temPagamentoParcial } from "../utils/contaMesa";
 import { gerarComprovanteHTML, imprimir } from "../utils/print";
 import FormasPagamento, { FORMAS, resolverPartes } from "./FormasPagamento";
 import { meuNome } from "../utils/quemSou";
-import { meuAparelho } from "../utils/sons";
+import { quemFez } from "../utils/registro";
 
 const moeda = (valor) => Number(valor).toFixed(2).replace(".", ",");
 
@@ -103,8 +103,8 @@ export default function useFinalizarPedido({ configImpressora, nomesMesas = {}, 
       // Quem atendeu e quem fechou, para o relatório por funcionário. O pedido já guarda quem
       // lançou; aqui entra quem recebeu o dinheiro, que pode ser outra pessoa.
       ...(pedido.porNome ? { atendentes: [String(pedido.porNome)] } : {}),
-      ...(pedido.por ? { atendentesAparelhos: [String(pedido.por)] } : {}),
-      fechadaPor: meuAparelho(),
+      ...(pedido.conta ? { atendentesAparelhos: [String(pedido.conta)] } : {}),
+      fechadaPor: quemFez(),
       ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
       finalizadoEm: new Date().toISOString(),
       criadoEm: serverTimestamp(),

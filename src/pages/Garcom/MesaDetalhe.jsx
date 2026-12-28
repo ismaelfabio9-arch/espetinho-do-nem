@@ -49,6 +49,7 @@ import { meuNome } from "../../utils/quemSou";
 import { MOTIVOS_PEDIDO, registrar } from "../../utils/registro";
 import { registrarOcorrencia } from "../../utils/ocorrencias";
 import { useFotos } from "../../utils/fotos";
+import { quemFez } from "../../utils/registro";
 
 
 
@@ -755,6 +756,7 @@ if (pedidosDaMesa.length === 0) {
       // para ele; o nome é o que a cozinha lê no cartão.
       por: meuAparelho(),
       porNome: meuNome(),
+      conta: quemFez(),
       criadoEm: serverTimestamp(),
     });
   }
@@ -850,6 +852,7 @@ if (pedidosDaMesa.length === 0) {
         // para ele; o nome é o que a cozinha lê no cartão.
         por: meuAparelho(),
         porNome: meuNome(),
+      conta: quemFez(),
         criadoEm: serverTimestamp(),
       });
 
@@ -1286,8 +1289,8 @@ if (pedidosDaMesa.length === 0) {
         // não teria como dizer quem cuidou da mesa nem quanto cada um recebeu, e ninguém consegue
         // recuperar isso depois, porque os lançamentos somem quando a mesa fecha.
         atendentes: [...new Set(resultado.docs.map((d) => String(d.data().porNome || "").trim()).filter(Boolean))].slice(0, 8),
-        atendentesAparelhos: [...new Set(resultado.docs.map((d) => String(d.data().por || "").trim()).filter(Boolean))].slice(0, 8),
-        fechadaPor: meuAparelho(),
+        atendentesAparelhos: [...new Set(resultado.docs.map((d) => String(d.data().conta || "").trim()).filter(Boolean))].slice(0, 8),
+        fechadaPor: quemFez(),
         ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
         pedidosNaMesa: resultado.docs.reduce((s, d) => s + Number(d.data().lancamentos || 1), 0),
       };

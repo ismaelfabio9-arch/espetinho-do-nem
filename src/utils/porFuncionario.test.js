@@ -181,3 +181,25 @@ describe("separar pelo aparelho quando ninguém digitou nome", () => {
     expect(servicoDaVenda(v, "dividir", quem)).toEqual({ "Aparelho da equipe": 10 });
   });
 });
+
+describe("id solto de aparelho não é nome de gente", () => {
+  const { relatorioPorFuncionario, SEM_NOME, servicoDaVenda } = require("./porFuncionario");
+  const quem = (c) => (c === "nb@x" ? "Notebook do caixa" : c);
+  // "k3j9fma2" é o id que o celular sorteia para si: serve para o aviso de pronto voltar ao
+  // aparelho certo, e não identifica ninguém.
+  const solta = { atendentesAparelhos: ["k3j9fma2"], fechadaPor: "k3j9fma2", total: 50, pagamentos: [{ forma: "Pix", valor: 50 }] };
+
+  test("não vira o nome de um bloco do relatório", () => {
+    const r = relatorioPorFuncionario([solta], "dividir", quem);
+    expect(r.map((p) => p.nome)).toEqual([SEM_NOME]);
+  });
+
+  test("nem dono da taxa de serviço", () => {
+    expect(servicoDaVenda({ ...solta, taxaServico: 10 }, "dividir", quem)).toEqual({});
+  });
+
+  test("conta de verdade continua virando nome", () => {
+    const r = relatorioPorFuncionario([{ ...solta, atendentesAparelhos: ["nb@x"], fechadaPor: "nb@x" }], "dividir", quem);
+    expect(r.map((p) => p.nome)).toEqual(["Notebook do caixa"]);
+  });
+});
