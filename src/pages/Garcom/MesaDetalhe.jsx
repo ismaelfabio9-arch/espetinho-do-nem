@@ -50,6 +50,7 @@ import { MOTIVOS_PEDIDO, registrar } from "../../utils/registro";
 import { registrarOcorrencia } from "../../utils/ocorrencias";
 import { useFotos } from "../../utils/fotos";
 import { quemFez } from "../../utils/registro";
+import QuemSou from "../../components/QuemSou";
 
 
 
@@ -1875,6 +1876,8 @@ if (pedidosDaMesa.length === 0) {
           coisa nova; o que é da conta (parcial, imprimir, desconto, taxa, cover) mora dentro de
           "Conta". Trocar de mesa fica fora: não é dinheiro, e é o único atalho do dia a dia. */}
       <div className="md-acoes">
+      {/* Quem está lançando: aparelho de bar passa de mão em mão. */}
+      <QuemSou />
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(true)}>
           Conta · R$ {formatarMoeda(totalGeralMesa)}

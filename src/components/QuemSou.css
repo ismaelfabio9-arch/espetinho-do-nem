@@ -1,0 +1,86 @@
+/* "Você: Carol" na comanda, e a janela de trocar. */
+.qs-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px dashed #9ca3af;
+  background: transparent;
+  color: #374151;
+  font: inherit;
+  cursor: pointer;
+}
+.qs-chip strong { font-weight: 700; }
+.qs-rotulo { font-size: 13px; opacity: 0.7; }
+.qs-trocar { margin-left: auto; font-size: 13px; opacity: 0.7; }
+body.dark .qs-chip { border-color: var(--border); color: #fff; }
+
+.qs-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.qs-caixa {
+  width: 100%;
+  max-width: 520px;
+  padding: 18px;
+  border-radius: 18px 18px 0 0;
+  background: var(--card, #fff);
+  color: inherit;
+}
+.qs-caixa h2 { margin: 0 0 4px; font-size: 18px; }
+.qs-caixa > p { margin: 0 0 12px; font-size: 13.5px; opacity: 0.7; }
+.qs-nomes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.qs-nome {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.qs-nome.escolhido { border-color: #22c55e; background: rgba(34, 197, 94, 0.16); }
+.qs-outro { display: flex; gap: 8px; }
+.qs-outro input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.qs-outro button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 0;
+  background: #22c55e;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.qs-outro button:disabled { opacity: 0.5; }
+.qs-fechar {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
