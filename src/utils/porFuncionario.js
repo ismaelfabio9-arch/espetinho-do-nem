@@ -16,7 +16,7 @@ import { partesDaVenda } from "./conta";
 const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
 export const SEM_NOME = "sem nome";
 
-const novo = (nome) => ({ nome, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0, servico: 0 });
+const novo = (nome, aparelho = false) => ({ nome, aparelho, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0, servico: 0 });
 
 /**
  * Os itens da mesa, juntados pelo nome: "2× Feijoada, 1× Batata Frita".
@@ -39,20 +39,42 @@ export function textoDosItens(venda) {
   return itensDaMesa(venda).map((i) => `${i.qtd}× ${i.nome}`).join(", ");
 }
 
-export function relatorioPorFuncionario(vendas, servicoPara = "dividir") {
+/**
+ * O relatório de cada pessoa.
+ *
+ * nomeDoAparelho (conta de celular -> "Aparelho da equipe") é o que salva o relatório numa loja
+ * onde quem fecha a conta é o notebook do caixa, onde ninguém digitou nome. Sem ele, 32 contas de
+ * aparelhos diferentes viravam um bloco só chamado "sem nome", que é exatamente o amontoado que o
+ * relatório existe para desfazer. O nome digitado continua vencendo o do aparelho: é melhor.
+ */
+export function relatorioPorFuncionario(vendas, servicoPara = "dividir", nomeDoAparelho = () => "") {
   const por = new Map();
-  const pega = (nome) => {
+  const pega = (nome, aparelho = false) => {
     const k = String(nome || "").trim() || SEM_NOME;
-    if (!por.has(k)) por.set(k, novo(k));
+    if (!por.has(k)) por.set(k, novo(k, aparelho && k !== SEM_NOME));
     return por.get(k);
+  };
+  /** O nome digitado, senão o do aparelho. Devolve também de onde veio, para a tela avisar. */
+  const quem = (digitado, conta) => {
+    const d = String(digitado || "").trim();
+    if (d) return { nome: d, aparelho: false };
+    const a = String(nomeDoAparelho(conta) || "").trim();
+    return a ? { nome: a, aparelho: true } : { nome: SEM_NOME, aparelho: false };
   };
 
   for (const v of vendas || []) {
-    const atendentes = (Array.isArray(v?.atendentes) ? v.atendentes : []).map((n) => String(n).trim()).filter(Boolean);
+    const digitados = (Array.isArray(v?.atendentes) ? v.atendentes : []).map((n) => String(n).trim()).filter(Boolean);
+    const contas = (Array.isArray(v?.atendentesAparelhos) ? v.atendentesAparelhos : []).map((n) => String(n).trim()).filter(Boolean);
+    // Sem nome digitado, vale o aparelho: separa o notebook do caixa do celular da equipe.
+    const quais = digitados.length
+      ? digitados.map((n) => ({ nome: n, aparelho: false }))
+      : contas.length
+        ? [...new Map(contas.map((c) => [quem("", c).nome, quem("", c)])).values()]
+        : [{ nome: SEM_NOME, aparelho: false }];
+    const atendentes = quais.map((x) => x.nome);
     const dividida = atendentes.length > 1;
-    const quais = atendentes.length ? atendentes : [SEM_NOME];
-    for (const nome of quais) {
-      const p = pega(nome);
+    for (const { nome, aparelho } of quais) {
+      const p = pega(nome, aparelho);
       p.mesas.push({
         titulo: v?.titulo || (v?.mesa ? `Mesa ${v.mesa}` : "Pedido"),
         abertaEm: v?.abertaEm || null,
@@ -66,7 +88,8 @@ export function relatorioPorFuncionario(vendas, servicoPara = "dividir") {
     }
 
     // Quem fechou a conta recebeu o dinheiro, mesmo que não tenha atendido a mesa.
-    const q = pega(v?.fechadaPorNome);
+    const f = quem(v?.fechadaPorNome, v?.fechadaPor);
+    const q = pega(f.nome, f.aparelho);
     q.contas += 1;
     for (const parte of partesDaVenda(v)) {
       const forma = parte.forma || "Não informado";
@@ -75,8 +98,8 @@ export function relatorioPorFuncionario(vendas, servicoPara = "dividir") {
     }
 
     // Os 10% são do garçom, não da casa: cada um vê quanto juntou, pelo combinado do dono.
-    for (const [nome, valor] of Object.entries(servicoDaVenda(v, servicoPara))) {
-      const dono = pega(nome);
+    for (const [nome, valor] of Object.entries(servicoDaVenda(v, servicoPara, nomeDoAparelho))) {
+      const dono = pega(nome, !digitados.includes(nome));
       dono.servico = r2(dono.servico + valor);
     }
   }
@@ -107,12 +130,18 @@ export function horarioDaMesa(m) {
  * a soma dos garçons bate exatamente com a taxa cobrada, sem centavo aparecendo ou sumindo.
  * "abriu" usa o primeiro da lista de quem atendeu, que é quem pegou a mesa.
  */
-export function servicoDaVenda(venda, para = "dividir") {
+export function servicoDaVenda(venda, para = "dividir", nomeDoAparelho = () => "") {
   const total = Math.round((Number(venda?.taxaServico) || 0) * 100);
   if (total <= 0) return {};
   const limpo = (v) => String(v || "").trim();
-  const atendeu = (Array.isArray(venda?.atendentes) ? venda.atendentes : []).map(limpo).filter(Boolean);
-  const fechou = limpo(venda?.fechadaPorNome);
+  const doAparelho = (c) => limpo(nomeDoAparelho(c));
+  const digitados = (Array.isArray(venda?.atendentes) ? venda.atendentes : []).map(limpo).filter(Boolean);
+  // Sem nome digitado, a taxa fica com o aparelho: some do relatório seria pior que ficar no
+  // "Aparelho da equipe", onde o dono ao menos sabe de onde veio e pode perguntar.
+  const atendeu = digitados.length
+    ? digitados
+    : [...new Set((Array.isArray(venda?.atendentesAparelhos) ? venda.atendentesAparelhos : []).map(doAparelho).filter(Boolean))];
+  const fechou = limpo(venda?.fechadaPorNome) || doAparelho(venda?.fechadaPor);
 
   if (para === "fechou") return fechou ? { [fechou]: total / 100 } : {};
   if (para === "abriu") return atendeu[0] ? { [atendeu[0]]: total / 100 } : {};

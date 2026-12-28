@@ -10,10 +10,14 @@ import LinhasTaxas from "../../components/LinhasTaxas";
 import PorFuncionario from "../../components/PorFuncionario";
 import { contarTaxa } from "../../utils/contagemTaxas";
 import { useServicoCover } from "../../utils/useServicoCover";
+import { useNomeDe } from "../../utils/quem";
+import { useTenant } from "../../tenant";
 
 
 function RelatorioGerencial() {
   const servicoCover = useServicoCover();
+  const { loja } = useTenant();
+  const quemCurto = useNomeDe(db, L(), loja);
   const nomeLoja = useNomeLoja();
   const [historico, setHistorico] = useState([]);
   const [dataInicio, setDataInicio] = useState("");
@@ -200,7 +204,7 @@ function RelatorioGerencial() {
           <LinhasTaxas servico={servicoDoPeriodo} cover={coverDoPeriodo} sufixo=" no período" />
         </div>
 
-        <PorFuncionario vendas={todasAsVendas} servicoPara={servicoCover.servico.para} />
+        <PorFuncionario vendas={todasAsVendas} servicoPara={servicoCover.servico.para} nomeDoAparelho={quemCurto} />
 
         <div className="relatorio-secao">
           <h2>Destaques do período</h2>

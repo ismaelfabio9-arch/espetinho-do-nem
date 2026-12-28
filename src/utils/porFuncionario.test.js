@@ -139,3 +139,45 @@ describe("taxa de serviço de cada garçom", () => {
     expect(achar("Rafaela").servico).toBe(0);
   });
 });
+
+describe("separar pelo aparelho quando ninguém digitou nome", () => {
+  const { relatorioPorFuncionario, SEM_NOME, servicoDaVenda } = require("./porFuncionario");
+  const aparelhos = { "c1@x": "Aparelho da equipe", "nb@x": "Notebook do caixa" };
+  const quem = (c) => aparelhos[c] || "";
+  const venda = (conta, total) => ({
+    atendentesAparelhos: [conta],
+    fechadaPor: conta,
+    total,
+    pagamentos: [{ forma: "Pix", valor: total }],
+  });
+
+  test("dois aparelhos sem nome viram dois blocos, não um monte só", () => {
+    const r = relatorioPorFuncionario([venda("c1@x", 100), venda("nb@x", 300)], "dividir", quem);
+    expect(r.map((p) => p.nome)).toEqual(["Notebook do caixa", "Aparelho da equipe"]);
+    expect(r[0].recebido).toBe(300);
+  });
+
+  test("o bloco do aparelho fica marcado como aparelho, não como pessoa", () => {
+    expect(relatorioPorFuncionario([venda("c1@x", 100)], "dividir", quem)[0].aparelho).toBe(true);
+  });
+
+  test("o nome digitado vence o do aparelho", () => {
+    const v = { ...venda("c1@x", 100), atendentes: ["Carol"], fechadaPorNome: "Carol" };
+    const r = relatorioPorFuncionario([v], "dividir", quem);
+    expect(r.map((p) => p.nome)).toEqual(["Carol"]);
+    expect(r[0].aparelho).toBe(false);
+  });
+
+  test("aparelho que ninguém sabe o nome ainda cai em sem nome", () => {
+    expect(relatorioPorFuncionario([venda("zz@x", 50)], "dividir", quem)[0].nome).toBe(SEM_NOME);
+  });
+
+  test("sem resolvedor, continua como era antes", () => {
+    expect(relatorioPorFuncionario([venda("c1@x", 50)])[0].nome).toBe(SEM_NOME);
+  });
+
+  test("a taxa de serviço também fica com o aparelho", () => {
+    const v = { atendentesAparelhos: ["c1@x"], fechadaPor: "c1@x", taxaServico: 10 };
+    expect(servicoDaVenda(v, "dividir", quem)).toEqual({ "Aparelho da equipe": 10 });
+  });
+});

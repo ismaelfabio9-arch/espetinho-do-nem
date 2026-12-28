@@ -10,8 +10,8 @@ import { horarioDaMesa, relatorioPorFuncionario, SEM_NOME } from "../utils/porFu
  * atendeu. Mesa com dois garçons aparece nos dois, marcada, porque não dá para dividir o trabalho
  * entre eles — e inventar uma divisão seria pior que mostrar a dúvida.
  */
-export default function PorFuncionario({ vendas, servicoPara }) {
-  const lista = relatorioPorFuncionario(vendas, servicoPara);
+export default function PorFuncionario({ vendas, servicoPara, nomeDoAparelho }) {
+  const lista = relatorioPorFuncionario(vendas, servicoPara, nomeDoAparelho);
   if (!lista.length) return null;
   return (
     <div className="relatorio-secao">
@@ -32,7 +32,12 @@ function Pessoa({ p }) {
   return (
     <div className="pf-pessoa">
       <div className="pf-topo">
-        <h3>{p.nome === SEM_NOME ? "Sem nome no celular" : p.nome}</h3>
+        <h3>
+          {p.nome === SEM_NOME ? "Sem nome no celular" : p.nome}
+          {/* Nome de aparelho não é nome de gente: a tela diz de onde veio, para o dono não
+              cobrar a taxa de um celular achando que é uma pessoa. */}
+          {p.aparelho && <small> 📱 aparelho</small>}
+        </h3>
         <strong>R$ {fmt(p.recebido)}</strong>
       </div>
       <p className="pf-sub">
