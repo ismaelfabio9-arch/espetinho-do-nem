@@ -143,8 +143,25 @@ function HorarioLoja() {
   );
 }
 
+/** O cartão continua na tela quando algo falha, dizendo o motivo, em vez de desaparecer. */
+function AvisoWhats({ texto }) {
+  return (
+    <div className="config-card taxas-card">
+      <div className="config-icon">🤖</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h2>WhatsApp automático</h2>
+        <p>Avisa o cliente pelo WhatsApp da loja quando o pedido é recebido, fica pronto e é entregue.</p>
+        <p className="wa-indisponivel">{texto}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function WhatsAppAuto() {
   const [cfg, setCfg] = useState(null);
+  // Por que o cartão não pôde carregar. O cartão nunca some em silêncio: sem isso, uma falha no
+  // servidor chegava ao dono como "a IFTech tirou a função".
+  const [falhou, setFalhou] = useState("");
   const [qr, setQr] = useState("");
   // Sem outro celular para ler o QR: conecta pelo número com um código de 8 letras.
   const [codigo, setCodigo] = useState("");
@@ -188,7 +205,10 @@ export default function WhatsAppAuto() {
     }
   }
   useEffect(() => {
-    mesasApi("_whatsapp", { op: "estado" }).then(aplicar, () => setCfg(false));
+    mesasApi("_whatsapp", { op: "estado" }).then(aplicar, (e) => {
+      setCfg(false);
+      setFalhou(String(e?.message || "").trim() || "Não deu para falar com o servidor do WhatsApp.");
+    });
     return () => clearInterval(espera.current);
   }, []);
 
@@ -239,7 +259,17 @@ export default function WhatsAppAuto() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qr, !!codigo]);
 
-  if (!cfg || (!cfg.servidor && !cfg.pelaIftech)) return null;
+  if (cfg === null && !falhou) return null;
+  if (cfg === false || (!cfg.servidor && !cfg.pelaIftech))
+    return (
+      <AvisoWhats
+        texto={
+          falhou
+            ? `Não deu para falar com o servidor do WhatsApp: ${falhou}`
+            : "O WhatsApp automático ainda não foi ligado pela IFTech nesta loja. Fale com a IFTech."
+        }
+      />
+    );
   const codigoResta = codigo ? Math.max(0, Math.round((codigoDesde + 42000 - agora) / 1000)) : 0;
 
   async function conectar() {

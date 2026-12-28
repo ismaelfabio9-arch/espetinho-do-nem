@@ -52,6 +52,7 @@ body.dark .wa-tempo.espera { color: #fbbf24; }
 .wa-numero input { font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border, #d1d5db); background: transparent; color: inherit; width: 100%; max-width: 360px; box-sizing: border-box; }
 .wa-link { border: none; background: none; padding: 0; color: var(--primary, #e11d48); text-decoration: underline; font: inherit; cursor: pointer; }
 .wa-ok { margin: 8px 0; }
+.wa-indisponivel { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(234, 179, 8, .14); font-size: 14px; }
 .wa-avisos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
 .wa-aviso { min-width: 0; }
 .wa-aviso label { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; font-size: 14px; }
