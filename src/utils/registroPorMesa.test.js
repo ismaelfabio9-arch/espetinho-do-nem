@@ -105,3 +105,29 @@ describe("faixa de horário", () => {
     expect(faixaDeHorario({ de: "2026-12-27T21:10:00.000Z", fechada: false }, "America/Recife")).toBe("18:10 → agora");
   });
 });
+
+describe("a busca escolhe atendimentos, não linhas", () => {
+  const { atendimentos: montar, atendimentosQueServem } = require("./registroPorMesa");
+  const tem = (texto) => (l) => String(l.texto || "").toLowerCase().includes(texto);
+  const linha = (em, acao, texto) => ({ mesa: 6, em: `2026-12-27T${em}:00`, acao, texto });
+
+  const mesa6 = montar([
+    linha("14:20", "Abriu a mesa", "1× Feijoada"),
+    linha("14:50", "Acrescentou na comanda", "+1× Brahma"),
+    linha("20:22", "Tirou da comanda", "−1× Feijoada"),
+  ]);
+
+  test("procurando feijoada, vem o atendimento inteiro, com quem botou e a hora", () => {
+    const r = atendimentosQueServem(mesa6, tem("feijoada"));
+    expect(r).toHaveLength(1);
+    expect(r[0].linhas.map((l) => l.acao)).toEqual(["Abriu a mesa", "Acrescentou na comanda", "Tirou da comanda"]);
+  });
+
+  test("atendimento sem nada a ver com a busca não aparece", () => {
+    expect(atendimentosQueServem(mesa6, tem("pizza"))).toEqual([]);
+  });
+
+  test("sem atendimento nenhum, lista vazia", () => {
+    expect(atendimentosQueServem()).toEqual([]);
+  });
+});

@@ -87,3 +87,14 @@ export function faixaDeHorario(a, fuso) {
   const de = horaDe(a?.de, fuso);
   return a?.fechada ? `${de} → ${horaDe(a.ate, fuso)}` : `${de} → agora`;
 }
+
+/**
+ * Fica o atendimento inteiro quando QUALQUER linha dele serve, não só as linhas que servem.
+ *
+ * Procurando "feijoada" aparecia a feijoada sendo tirada às 20:22 e nada mais: a linha que botou
+ * a feijoada naquela mesa sumia junto com o resto. Ver a retirada sem ver quem botou, e a que
+ * horas, não responde nada — e era exatamente o que o dono precisava saber.
+ */
+export function atendimentosQueServem(todos = [], serve = () => true) {
+  return (todos || []).filter((a) => (a?.linhas || []).some((l) => serve(l)));
+}

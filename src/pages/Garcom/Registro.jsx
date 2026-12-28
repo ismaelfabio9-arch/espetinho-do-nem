@@ -6,7 +6,7 @@ import { collection, onSnapshot, query, where } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { AREAS } from "../../utils/registro";
-import { atendimentos, faixaDeHorario, horaDe, quemMexeu } from "../../utils/registroPorMesa";
+import { atendimentos, atendimentosQueServem, faixaDeHorario, horaDe, quemMexeu } from "../../utils/registroPorMesa";
 import { combina, trechosQueCombinam } from "../../utils/buscaRegistro";
 import { resumoDoRegistro } from "../../utils/resumoRegistro";
 import { chaveEmail, quemFezLinha, renomearAparelho, resolvedor, useAparelhos } from "../../utils/quem";
@@ -87,7 +87,17 @@ export default function Registro({ emRelatorio = false }) {
 
   // Um cartão por atendimento: a mesma mesa serve vários clientes no dia, e misturar embola
   // os nomes de todos eles.
-  const grupos = useMemo(() => atendimentos(filtrada), [filtrada]);
+  //
+  // A busca escolhe QUAIS atendimentos aparecem, e não quais linhas. Procurando "feijoada", o
+  // atendimento inteiro fica: a feijoada sendo tirada às 20:22 não diz nada sem a linha que a
+  // botou, e a hora e o nome de quem botou é o que se quer saber.
+  const grupos = useMemo(() => {
+    const daArea = (lista || []).filter(
+      (r) => (!area || r.area === area) && (!soAtencao || ATENCAO.test(r.acao))
+    );
+    const serve = (r) => (!pessoa || quemFez(r) === pessoa) && combina(r, busca, quemFez);
+    return atendimentosQueServem(atendimentos(daArea), serve);
+  }, [lista, area, soAtencao, pessoa, busca, quemFez]);
   const nDeMesa = useMemo(() => (lista || []).filter((r) => r.mesa).length, [lista]);
 
   const contaArea = (id) => (lista || []).filter((r) => r.area === id).length;
