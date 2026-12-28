@@ -403,3 +403,6 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .ficha-dup-prep button { padding: 6px 12px; border-radius: 999px; border: 0; background: #b45309; color: #fff !important; font: inherit; font-weight: 700; cursor: pointer; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ficha-dup-prep { background: #422006; color: #fde68a; } }
 :root[data-theme="dark"] .ficha-dup-prep { background: #422006; color: #fde68a; }
+
+/* "O que mais pesa" na ficha técnica. */
+.ficha-pesa { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }

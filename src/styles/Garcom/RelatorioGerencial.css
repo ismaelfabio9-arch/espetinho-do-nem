@@ -210,5 +210,7 @@ body.dark .relatorio-nota { color: var(--muted) !important; }
 /* Os pratos de cada mesa, embaixo do horário. */
 .pf-mesas .pf-itens { display: block; opacity: 0.75; margin-top: 2px; }
 
-/* A taxa de serviço de cada garçom. */
-.pf-servico { margin: 4px 0 0; display: flex; justify-content: space-between; gap: 10px; }
+/* A taxa de serviço: mesma ficha das formas de pagamento, em verde, porque é dinheiro da pessoa. */
+.pf-servico { display: inline-flex; gap: 6px; align-items: baseline; margin: 8px 0 0; padding: 4px 10px; border-radius: 999px; background: rgba(34, 197, 94, 0.16); font-size: 13px; }
+/* "📱 aparelho" ao lado do nome: aviso, não nome. */
+.pf-topo h3 small { margin-left: 6px; font-size: 12px; font-weight: 500; opacity: 0.7; white-space: nowrap; }
