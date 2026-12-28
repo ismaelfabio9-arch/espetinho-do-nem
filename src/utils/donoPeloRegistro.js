@@ -73,6 +73,8 @@ export function completarPeloRegistro(vendas = [], linhas = []) {
     // Fora o fechamento: encerrar a conta não é atender a mesa, senão o caixa vira garçom de
     // todas elas. Quem fechou já está em fechadaPor.
     const doTrecho = lista.filter((l) => l.t >= inicio && l.t <= fechou.t && !FECHOU.test(l.acao));
+    // Quem abriu a mesa, para o caixa poder perguntar à pessoa certa o que aconteceu com a conta.
+    const abriu = doTrecho.find((l) => ABRIU.test(l.acao)) || null;
     const aparelhos = [...new Set(doTrecho.map((l) => l.por).filter(Boolean))].slice(0, 8);
     const nomes = [...new Set(doTrecho.map((l) => l.porNome).filter(Boolean))].slice(0, 8);
 
@@ -83,6 +85,8 @@ export function completarPeloRegistro(vendas = [], linhas = []) {
       ...(nomes.length ? { atendentes: nomes } : {}),
       ...(fechou.por ? { fechadaPor: fechou.por } : {}),
       ...(fechou.porNome ? { fechadaPorNome: fechou.porNome } : {}),
+      ...(abriu?.por ? { abertaPor: abriu.por } : {}),
+      ...(abriu?.porNome ? { abertaPorNome: abriu.porNome } : {}),
     };
   });
 }

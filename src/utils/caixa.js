@@ -49,13 +49,18 @@ export function resumoCaixa(caixa, vendas, movs, taxas) {
   const maq = {};
   let total = 0;
   let semForma = 0;
+  // Quais são: sem isto o aviso diz "1 venda está sem forma de pagamento" e ninguém acha qual.
+  const semFormaVendas = [];
   (vendas || []).forEach((v) => {
     // Conta paga em partes (Pix + Dinheiro…): cada parte na sua forma (utils/conta.js).
     partesDaVenda(v).forEach((p) => {
       porForma[p.forma] = (porForma[p.forma] || 0) + p.valor;
       maq[p.forma] = (maq[p.forma] || 0) + (p.valor * pctMaquininha({ formaPagamento: p.forma, taxaCartaoPct: p.taxaCartaoPct }, taxas)) / 100;
       total += p.valor;
-      if (p.forma === "Não informado") semForma += 1;
+      if (p.forma === "Não informado") {
+        semForma += 1;
+        if (!semFormaVendas.some((x) => x === v)) semFormaVendas.push(v);
+      }
     });
   });
   const meus = (movs || []).filter((m) => m.caixaId === caixa?.id);
@@ -103,6 +108,7 @@ export function resumoCaixa(caixa, vendas, movs, taxas) {
     cover: contarTaxa(vendas, "cover", "coverDevido"),
     formas,
     semForma,
+    semFormaVendas,
     inicial: r2(inicial),
     dinheiro,
     suprimentos,

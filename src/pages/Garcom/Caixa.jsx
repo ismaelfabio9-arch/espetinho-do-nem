@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
 import { registrar } from "../../utils/registro";
+import { abriuEFechou, correcaoDeForma, descreverVenda, podeCorrigir } from "../../utils/vendaSemForma";
+import { completarPeloRegistro } from "../../utils/donoPeloRegistro";
 import { useSouDono, useTenant } from "../../tenant";
 import { useComSenha } from "../../components/SenhaDona";
 import { auth, db } from "../../firebase";
@@ -76,12 +78,89 @@ function useLista(q, deps) {
   return lista;
 }
 
+/**
+ * As vendas que ficaram sem forma de pagamento, uma a uma, com o botão de dizer qual foi.
+ *
+ * Antes isto era só um contador: "1 venda está sem forma de pagamento". Saber que existe e não
+ * conseguir achar qual é pior que não saber — o dono fica com um buraco no caixa sem ter o que
+ * fazer. Agora diz a mesa e a hora, e dá para consertar ali mesmo.
+ */
+function SemForma({ vendas }) {
+  const lista = vendas || [];
+  const { loja } = useTenant();
+  const quem = useNomeDe(db, L(), loja);
+  const [abrindo, setAbrindo] = useState("");
+  const [salvando, setSalvando] = useState("");
+  const [erro, setErro] = useState("");
+  if (!lista.length) return null;
+
+  async function dizer(venda, forma) {
+    const c = correcaoDeForma(venda, forma);
+    if (!c) return;
+    setSalvando(c.id);
+    setErro("");
+    try {
+      await updateDoc(doc(db, ...L(), "vendasDia", c.id), c.dados);
+      registrar(c.registro);
+      setAbrindo("");
+    } catch {
+      setErro("Não deu para salvar. Tente de novo.");
+    } finally {
+      setSalvando("");
+    }
+  }
+
+  return (
+    <div className="cx-semforma">
+      <p className="fin-aviso">
+        ⚠️ {lista.length === 1 ? "1 venda está" : `${lista.length} vendas estão`} sem forma de pagamento: não dá para
+        saber se entrou na gaveta, no Pix ou no cartão.
+      </p>
+      <ul className="fin-lista">
+        {lista.map((v, i) => (
+          <li key={v.id || `${v.finalizadoEm}-${i}`}>
+            <span>
+              {descreverVenda(v)}
+              {/* Quem abriu e quem fechou: numa conta sem forma de pagamento o nome vale mais que
+                  o valor, porque alguém sabe se aquele dinheiro entrou. */}
+              {abriuEFechou(v, quem) && <small style={{ display: "block", opacity: 0.7 }}>{abriuEFechou(v, quem)}</small>}
+              {!podeCorrigir(v) && (
+                <small style={{ display: "block", opacity: 0.7 }}>
+                  Esta já entrou num dia encerrado: só dá para acertar no relatório daquele dia.
+                </small>
+              )}
+            </span>
+            <strong>{R(v.total)}</strong>
+            {podeCorrigir(v) && (
+              <button type="button" className="cx-dizer" disabled={salvando === v.id} onClick={() => setAbrindo(abrindo === v.id ? "" : v.id)}>
+                {abrindo === v.id ? "Deixa" : "Dizer a forma"}
+              </button>
+            )}
+            {abrindo === v.id && (
+              <div className="cx-qualforma">
+                {["Dinheiro", "Pix", "Débito", "Crédito"].map((f) => (
+                  <button type="button" key={f} disabled={salvando === v.id} onClick={() => dizer(v, f)}>
+                    {f}
+                  </button>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {erro && <p className="fin-aviso">{erro}</p>}
+    </div>
+  );
+}
+
 function Caixa() {
   const nomeLoja = useNomeLoja();
   const caixas = useLista(() => query(collection(db, ...L(), "caixas"), orderBy("abertoEm", "desc"), limit(40)), []);
   const movs = useLista(() => query(collection(db, ...L(), "caixaMov"), orderBy("em", "desc"), limit(300)), []);
   const hoje = useLista(() => collection(db, ...L(), "vendasDia"), []);
   const dias = useLista(() => query(collection(db, ...L(), "relatorioGerencial"), orderBy("criadoEm", "desc"), limit(15)), []);
+  // Venda de antes de 27/12 não guardou quem fechou. O registro guardou: é de lá que vêm os nomes.
+  const registro = useLista(() => query(collection(db, ...L(), "registro"), orderBy("em", "desc"), limit(1000)), []);
   const [verId, setVerId] = useState(null);
   const taxas = useTaxas();
   // Guarda só o id: assim a tela acompanha o caixa ao vivo e mostra a correção assim que ela é salva.
@@ -102,9 +181,9 @@ function Caixa() {
       {carregando ? (
         <p className="fin-carregando"><span className="if-carrega" aria-hidden="true"><i /></span>Carregando…</p>
       ) : ver ? (
-        <Fechamento caixa={ver} r={resumoCaixa(ver, vendasDoCaixa(ver, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(ver, dias, hoje)} nomeLoja={nomeLoja} voltar={() => setVerId(null)} />
+        <Fechamento caixa={ver} r={resumoCaixa(ver, completarPeloRegistro(vendasDoCaixa(ver, dias, hoje), registro || []), movs, taxas)} vendas={completarPeloRegistro(vendasDoCaixa(ver, dias, hoje), registro || [])} nomeLoja={nomeLoja} voltar={() => setVerId(null)} />
       ) : aberto ? (
-        <Aberto caixa={aberto} r={resumoCaixa(aberto, vendasDoCaixa(aberto, dias, hoje), movs, taxas)} vendas={vendasDoCaixa(aberto, dias, hoje)} />
+        <Aberto caixa={aberto} r={resumoCaixa(aberto, completarPeloRegistro(vendasDoCaixa(aberto, dias, hoje), registro || []), movs, taxas)} vendas={completarPeloRegistro(vendasDoCaixa(aberto, dias, hoje), registro || [])} />
       ) : (
         <Abrir ultimo={fechados[0]} />
       )}
@@ -196,7 +275,7 @@ function Aberto({ caixa, r, vendas }) {
         <h2>Tem que ter em cada lugar</h2>
         <p className="fin-explica">{r.pedidos} {r.pedidos === 1 ? "pedido fechado" : "pedidos fechados"} desde a abertura · vendas {R(r.total)}.</p>
         <TabelaFormas r={r} />
-        {r.semForma > 0 && <p className="fin-aviso cx-semforma">⚠️ {r.semForma === 1 ? "1 venda está" : `${r.semForma} vendas estão`} sem forma de pagamento: não dá para saber se entrou na gaveta, no Pix ou no cartão.</p>}
+        <SemForma vendas={r.semFormaVendas} />
         <LinhasTaxas servico={r.servico} cover={r.cover} />
         {r.movimentos.length > 0 && (
           <>
@@ -454,7 +533,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
 /** Cada forma de pagamento num cartão: vendido, quanto tem que ter (e onde), quanto cai na conta e a conferência. */
 function TabelaFormas({ r, conferencia }) {
   return (
-    <ul className="cx-formas">
+    <ul className="cx-qualforma">
       {r.formas.map((f) => {
         const c = conferencia?.[f.nome];
         const d = c?.diferenca;
@@ -638,7 +717,7 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
           <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
             A diferença desce sozinha em <strong>{formaAjuste || "—"}</strong>. Toque em outra forma para a diferença cair nela.
           </p>
-          <ul className="cx-formas">
+          <ul className="cx-qualforma">
             {formasEdit.map((f, i) => {
               const ajuste = f.nome === formaAjuste;
               return (

@@ -98,3 +98,25 @@ test("venda que só tem o id solto do aparelho ainda é procurada no registro", 
   expect(v.fechadaPor).toBe("nb@x");
   expect(v.deduzida).toBe(true);
 });
+
+test("diz também quem abriu a mesa, não só quem fechou", () => {
+  const r = [
+    linha(6, "Abriu a mesa", "2026-12-27T19:44:00.000Z", "c1@x", "Carol"),
+    linha(6, "Acrescentou pedido", "2026-12-27T19:50:00.000Z", "c1@x", "Carol"),
+    linha(6, "Encerrou a mesa", "2026-12-27T21:00:00.000Z", "nb@x", "Caixa"),
+  ];
+  const [v] = completarPeloRegistro([{ mesa: 6, fechadaEm: "2026-12-27T21:00:00.000Z" }], r);
+  expect(v.abertaPorNome).toBe("Carol");
+  expect(v.fechadaPorNome).toBe("Caixa");
+});
+
+test("mesa usada duas vezes: pega quem abriu AQUELE atendimento", () => {
+  const r = [
+    linha(16, "Abriu a mesa", "2026-12-27T15:00:00.000Z", "c1@x", "Carol"),
+    linha(16, "Encerrou a mesa", "2026-12-27T15:30:00.000Z", "c1@x", "Carol"),
+    linha(16, "Abriu a mesa", "2026-12-27T20:00:00.000Z", "c2@x", "Bn"),
+    linha(16, "Encerrou a mesa", "2026-12-27T20:40:00.000Z", "c2@x", "Bn"),
+  ];
+  const [v] = completarPeloRegistro([{ mesa: 16, fechadaEm: "2026-12-27T20:40:00.000Z" }], r);
+  expect(v.abertaPorNome).toBe("Bn");
+});

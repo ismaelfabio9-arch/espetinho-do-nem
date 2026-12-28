@@ -44,6 +44,12 @@
 .cx-onde { color: var(--muted); font-size: 12px; font-weight: 500; }
 .cx-tabela td { white-space: nowrap; }
 .cx-semforma { cursor: default; margin-top: 12px; }
+/* Cada venda sem forma, com o botão de dizer qual foi. As formas descem para a linha de baixo:
+   na largura de um celular elas não cabem ao lado do valor. */
+.cx-semforma .fin-lista li { flex-wrap: wrap; align-items: baseline; }
+.cx-dizer { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; }
+.cx-qualforma { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cx-qualforma button { flex: 0 0 auto; width: auto; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(127, 127, 127, 0.35); background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .cx-conf { display: grid; gap: 10px; margin: 6px 0 14px; }
 .cx-conf-linha { display: grid; gap: 4px; background: var(--card-2); border-radius: 12px; padding: 10px 12px; }
 .cx-conf-linha label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 14px; }
