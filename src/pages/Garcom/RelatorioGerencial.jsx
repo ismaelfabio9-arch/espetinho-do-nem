@@ -12,12 +12,15 @@ import { contarTaxa } from "../../utils/contagemTaxas";
 import { useServicoCover } from "../../utils/useServicoCover";
 import { useNomeDe } from "../../utils/quem";
 import { useTenant } from "../../tenant";
+import { completarPeloRegistro } from "../../utils/donoPeloRegistro";
+import { where } from "../../firestore";
 
 
 function RelatorioGerencial() {
   const servicoCover = useServicoCover();
   const { loja } = useTenant();
   const quemCurto = useNomeDe(db, L(), loja);
+  const [registro, setRegistro] = useState([]);
   const nomeLoja = useNomeLoja();
   const [historico, setHistorico] = useState([]);
   const [dataInicio, setDataInicio] = useState("");
@@ -56,6 +59,20 @@ function RelatorioGerencial() {
 
     return () => cancelar();
   }, []);
+
+  // O registro do mesmo período, para recuperar o dono das vendas antigas. Quando não há período
+  // escolhido, vale a janela que o registro costuma guardar; mais que isso não existe para buscar.
+  useEffect(() => {
+    const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const noventaDias = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const de = dataInicio || diaDe(noventaDias);
+    const ate = dataFim || diaDe(new Date());
+    return onSnapshot(
+      query(collection(db, ...L(), "registro"), where("dia", ">=", de), where("dia", "<=", ate)),
+      (s) => setRegistro(s.docs.map((d) => d.data())),
+      () => setRegistro([])
+    );
+  }, [dataInicio, dataFim]);
 
   const diasFiltrados = historico.filter((dia) => {
     const dataDia = converterDataBR(dia.data);
@@ -106,7 +123,12 @@ function RelatorioGerencial() {
 
   // Taxa de serviço e cover do período inteiro: quanto, quantos pagaram e quantos tiraram. Mesma
   // conta do caixa e do fechamento, para os três baterem.
-  const todasAsVendas = [...vendasPorTipo.mesa, ...vendasPorTipo.balcao, ...vendasPorTipo.entrega];
+  // Vendas de antes de 27/12/2025 não guardaram qual aparelho fechou a mesa. O registro guardou,
+  // então o dono delas é recuperado de lá, marcado como deduzido.
+  const todasAsVendas = completarPeloRegistro(
+    [...vendasPorTipo.mesa, ...vendasPorTipo.balcao, ...vendasPorTipo.entrega],
+    registro
+  );
   const servicoDoPeriodo = contarTaxa(todasAsVendas, "taxaServico", "servicoDevido", "taxaServicoPct");
   const coverDoPeriodo = contarTaxa(todasAsVendas, "cover", "coverDevido");
 

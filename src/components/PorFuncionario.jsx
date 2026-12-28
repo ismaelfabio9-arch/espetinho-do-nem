@@ -45,6 +45,14 @@ function Pessoa({ p }) {
         {p.mesas.length > 0 && ` · atendeu ${p.mesas.length} ${p.mesas.length === 1 ? "mesa" : "mesas"}`}
         {p.divididas > 0 && ` · ${p.divididas} com outro garçom`}
       </p>
+      {/* Venda antiga não guardou o aparelho; o dono veio do registro. É dedução, e num relatório
+          de dinheiro um palpite calado é pior que um buraco visível. */}
+      {p.deduzidas > 0 && (
+        <p className="pf-aviso">
+          {p.deduzidas === p.contas ? "Essas contas" : `${p.deduzidas} dessas contas`} não guardaram quem fechou:
+          foi encontrado no registro, pela mesa e pelo horário.
+        </p>
+      )}
       {/* Os 10% são do garçom, não da casa: cada um precisa ver quanto juntou. */}
       {p.servico > 0 && (
         <p className="pf-servico">

@@ -16,7 +16,7 @@ import { partesDaVenda } from "./conta";
 const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
 export const SEM_NOME = "sem nome";
 
-const novo = (nome, aparelho = false) => ({ nome, aparelho, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0, servico: 0 });
+const novo = (nome, aparelho = false) => ({ nome, aparelho, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0, servico: 0, deduzidas: 0 });
 
 /**
  * Os itens da mesa, juntados pelo nome: "2× Feijoada, 1× Batata Frita".
@@ -91,6 +91,7 @@ export function relatorioPorFuncionario(vendas, servicoPara = "dividir", nomeDoA
     const f = quem(v?.fechadaPorNome, v?.fechadaPor);
     const q = pega(f.nome, f.aparelho);
     q.contas += 1;
+    if (v?.deduzida) q.deduzidas += 1;
     for (const parte of partesDaVenda(v)) {
       const forma = parte.forma || "Não informado";
       q.formas[forma] = r2((q.formas[forma] || 0) + Number(parte.valor || 0));
