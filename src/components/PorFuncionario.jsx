@@ -10,8 +10,8 @@ import { horarioDaMesa, relatorioPorFuncionario, SEM_NOME } from "../utils/porFu
  * atendeu. Mesa com dois garçons aparece nos dois, marcada, porque não dá para dividir o trabalho
  * entre eles — e inventar uma divisão seria pior que mostrar a dúvida.
  */
-export default function PorFuncionario({ vendas }) {
-  const lista = relatorioPorFuncionario(vendas);
+export default function PorFuncionario({ vendas, servicoPara }) {
+  const lista = relatorioPorFuncionario(vendas, servicoPara);
   if (!lista.length) return null;
   return (
     <div className="relatorio-secao">
@@ -40,6 +40,12 @@ function Pessoa({ p }) {
         {p.mesas.length > 0 && ` · atendeu ${p.mesas.length} ${p.mesas.length === 1 ? "mesa" : "mesas"}`}
         {p.divididas > 0 && ` · ${p.divididas} com outro garçom`}
       </p>
+      {/* Os 10% são do garçom, não da casa: cada um precisa ver quanto juntou. */}
+      {p.servico > 0 && (
+        <p className="pf-servico">
+          Taxa de serviço <strong>R$ {fmt(p.servico)}</strong>
+        </p>
+      )}
       {formas.length > 0 && (
         <ul className="pf-formas">
           {formas.map(([forma, valor]) => (

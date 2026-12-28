@@ -16,7 +16,7 @@ import { partesDaVenda } from "./conta";
 const r2 = (v) => Math.round(Number(v || 0) * 100) / 100;
 export const SEM_NOME = "sem nome";
 
-const novo = (nome) => ({ nome, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0 });
+const novo = (nome) => ({ nome, mesas: [], contas: 0, recebido: 0, formas: {}, divididas: 0, servico: 0 });
 
 /**
  * Os itens da mesa, juntados pelo nome: "2× Feijoada, 1× Batata Frita".
@@ -39,7 +39,7 @@ export function textoDosItens(venda) {
   return itensDaMesa(venda).map((i) => `${i.qtd}× ${i.nome}`).join(", ");
 }
 
-export function relatorioPorFuncionario(vendas) {
+export function relatorioPorFuncionario(vendas, servicoPara = "dividir") {
   const por = new Map();
   const pega = (nome) => {
     const k = String(nome || "").trim() || SEM_NOME;
@@ -73,6 +73,12 @@ export function relatorioPorFuncionario(vendas) {
       q.formas[forma] = r2((q.formas[forma] || 0) + Number(parte.valor || 0));
       q.recebido = r2(q.recebido + Number(parte.valor || 0));
     }
+
+    // Os 10% são do garçom, não da casa: cada um vê quanto juntou, pelo combinado do dono.
+    for (const [nome, valor] of Object.entries(servicoDaVenda(v, servicoPara))) {
+      const dono = pega(nome);
+      dono.servico = r2(dono.servico + valor);
+    }
   }
 
   // Quem mais recebeu primeiro; "sem nome" sempre por último, porque não é uma pessoa.
@@ -92,4 +98,32 @@ export function horarioDaMesa(m) {
   const ate = h(m?.fechadaEm);
   if (de && ate) return `${de} → ${ate}`;
   return de || ate || "";
+}
+
+/**
+ * De quem é a taxa de serviço de cada mesa, pelo que o dono escolheu.
+ *
+ * "dividir" reparte entre quem atendeu, em centavos inteiros, e a sobra vai para o primeiro: assim
+ * a soma dos garçons bate exatamente com a taxa cobrada, sem centavo aparecendo ou sumindo.
+ * "abriu" usa o primeiro da lista de quem atendeu, que é quem pegou a mesa.
+ */
+export function servicoDaVenda(venda, para = "dividir") {
+  const total = Math.round((Number(venda?.taxaServico) || 0) * 100);
+  if (total <= 0) return {};
+  const limpo = (v) => String(v || "").trim();
+  const atendeu = (Array.isArray(venda?.atendentes) ? venda.atendentes : []).map(limpo).filter(Boolean);
+  const fechou = limpo(venda?.fechadaPorNome);
+
+  if (para === "fechou") return fechou ? { [fechou]: total / 100 } : {};
+  if (para === "abriu") return atendeu[0] ? { [atendeu[0]]: total / 100 } : {};
+
+  const gente = atendeu.length ? atendeu : fechou ? [fechou] : [];
+  if (!gente.length) return {};
+  const parte = Math.floor(total / gente.length);
+  const sobra = total - parte * gente.length;
+  const centavos = {};
+  gente.forEach((nome, i) => {
+    centavos[nome] = (centavos[nome] || 0) + parte + (i === 0 ? sobra : 0);
+  });
+  return Object.fromEntries(Object.entries(centavos).map(([nome, c]) => [nome, c / 100]));
 }

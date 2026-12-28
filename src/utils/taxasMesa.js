@@ -5,7 +5,7 @@
 // desliga: na loja (configuracoes/taxas) e na mesa, uma conta de cada vez.
 //
 // configuracoes/loja.servicoCover = {
-//   servico: { ligado: false, pct: 10 },
+//   servico: { ligado: false, pct: 10, para: "dividir" },
 //   cover:   { ligado: false, valor: 0, horario: { de: "20:00", ate: "02:00", dias: [4,5,6] } },
 // }
 // Fica no mesmo documento das taxas da maquininha porque o cliente do QR Code também o lê: quem
@@ -16,8 +16,21 @@
 import { noHorario } from "./horario";
 import { totalDe, valorDoDesconto } from "./itensMesa";
 
+/**
+ * De quem é a taxa de serviço quando mais de um garçom atendeu a mesa.
+ *
+ * Não existe resposta certa: depende do combinado da casa. Em lugar que trabalha em dupla,
+ * dividir é justo; em lugar onde cada um toma conta das suas mesas, a taxa é de quem tomou conta.
+ * Por ser dinheiro de gente, quem escolhe é o dono, e o padrão é dividir, que não tira de ninguém.
+ */
+export const SERVICO_PARA = {
+  dividir: "Dividir entre quem atendeu",
+  fechou: "Quem fechou a conta",
+  abriu: "Quem abriu a mesa",
+};
+
 export const TAXAS_PADRAO = {
-  servico: { ligado: false, pct: 10 },
+  servico: { ligado: false, pct: 10, para: "dividir" },
   cover: { ligado: false, valor: 0, horario: { de: "", ate: "", dias: [] } },
 };
 
@@ -30,7 +43,11 @@ export function lerServicoCover(doc) {
   const pct = Number(s.pct);
   const valor = Number(c.valor);
   return {
-    servico: { ligado: s.ligado === true, pct: Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 10 },
+    servico: {
+      ligado: s.ligado === true,
+      pct: Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 10,
+      para: SERVICO_PARA[s.para] ? s.para : "dividir",
+    },
     cover: {
       ligado: c.ligado === true,
       valor: Number.isFinite(valor) && valor > 0 ? dinheiro(valor) : 0,

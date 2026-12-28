@@ -6,7 +6,7 @@ import { doc, onSnapshot, setDoc } from "../firestore";
 import { db } from "../firebase";
 import { L } from "../loja";
 import { DIAS } from "../utils/horario";
-import { coverAgora, lerServicoCover } from "../utils/taxasMesa";
+import { coverAgora, lerServicoCover, SERVICO_PARA } from "../utils/taxasMesa";
 import { registrar } from "../utils/registro";
 
 const moeda = (v) => (Number(v) || 0).toFixed(2).replace(".", ",");
@@ -73,6 +73,25 @@ export default function ServicoCoverConfig() {
               style={{ width: 90 }}
             />
           </label>
+        )}
+        {t.servico.ligado && (
+          <label className="config-linha">
+            <span>A taxa é de quem</span>
+            <select
+              value={t.servico.para}
+              onChange={(e) => salvar({ ...t, servico: { ...t.servico, para: e.target.value } })}
+            >
+              {Object.entries(SERVICO_PARA).map(([id, nome]) => (
+                <option key={id} value={id}>{nome}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {t.servico.ligado && (
+          <p className="config-dica">
+            Vale quando mais de um garçom atendeu a mesma mesa. O relatório por funcionário mostra quanto
+            cada um juntou de taxa. Mudar aqui muda o relatório inteiro, inclusive os dias passados.
+          </p>
         )}
         <p className="config-dica">
           Por lei o cliente pode não pagar. O garçom tira de uma conta só, com um toque, sem precisar de senha.

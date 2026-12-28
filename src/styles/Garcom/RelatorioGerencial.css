@@ -209,3 +209,6 @@ body.dark .relatorio-nota { color: var(--muted) !important; }
 
 /* Os pratos de cada mesa, embaixo do horário. */
 .pf-mesas .pf-itens { display: block; opacity: 0.75; margin-top: 2px; }
+
+/* A taxa de serviço de cada garçom. */
+.pf-servico { margin: 4px 0 0; display: flex; justify-content: space-between; gap: 10px; }

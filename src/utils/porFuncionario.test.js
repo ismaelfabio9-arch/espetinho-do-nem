@@ -96,3 +96,46 @@ describe("itens de cada mesa", () => {
     expect(r[0].mesas[0].itens).toBe("1× Feijoada");
   });
 });
+
+describe("taxa de serviço de cada garçom", () => {
+  const { relatorioPorFuncionario, servicoDaVenda } = require("./porFuncionario");
+  const venda = { atendentes: ["Carol", "Bn"], fechadaPorNome: "Rafaela", taxaServico: 10, total: 110 };
+
+  test("dividir reparte entre quem atendeu", () => {
+    expect(servicoDaVenda(venda, "dividir")).toEqual({ Carol: 5, Bn: 5 });
+  });
+
+  test("dividindo centavo quebrado, a soma continua batendo com a taxa cobrada", () => {
+    const f = servicoDaVenda({ atendentes: ["A", "B", "C"], taxaServico: 10 }, "dividir");
+    expect(Object.values(f).reduce((s, v) => s + v, 0)).toBeCloseTo(10, 2);
+    expect(f).toEqual({ A: 3.34, B: 3.33, C: 3.33 });
+  });
+
+  test("quem fechou leva tudo", () => {
+    expect(servicoDaVenda(venda, "fechou")).toEqual({ Rafaela: 10 });
+  });
+
+  test("quem abriu leva tudo: é o primeiro de quem atendeu", () => {
+    expect(servicoDaVenda(venda, "abriu")).toEqual({ Carol: 10 });
+  });
+
+  test("mesa sem taxa não gera nada para ninguém", () => {
+    expect(servicoDaVenda({ atendentes: ["Carol"], taxaServico: 0 }, "dividir")).toEqual({});
+  });
+
+  test("sem nome de ninguém, não inventa dono para o dinheiro", () => {
+    expect(servicoDaVenda({ taxaServico: 10 }, "dividir")).toEqual({});
+  });
+
+  test("dividir cai em quem fechou quando ninguém foi carimbado como atendente", () => {
+    expect(servicoDaVenda({ fechadaPorNome: "Rafaela", taxaServico: 10 }, "dividir")).toEqual({ Rafaela: 10 });
+  });
+
+  test("o relatório mostra a taxa de cada um", () => {
+    const r = relatorioPorFuncionario([venda], "dividir");
+    const achar = (n) => r.find((p) => p.nome === n);
+    expect(achar("Carol").servico).toBe(5);
+    expect(achar("Bn").servico).toBe(5);
+    expect(achar("Rafaela").servico).toBe(0);
+  });
+});

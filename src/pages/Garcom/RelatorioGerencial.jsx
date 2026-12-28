@@ -9,9 +9,11 @@ import { TIPOS_VENDA, nomeProduto, qtdItem, resumir, tipoVenda } from "../../uti
 import LinhasTaxas from "../../components/LinhasTaxas";
 import PorFuncionario from "../../components/PorFuncionario";
 import { contarTaxa } from "../../utils/contagemTaxas";
+import { useServicoCover } from "../../utils/useServicoCover";
 
 
 function RelatorioGerencial() {
+  const servicoCover = useServicoCover();
   const nomeLoja = useNomeLoja();
   const [historico, setHistorico] = useState([]);
   const [dataInicio, setDataInicio] = useState("");
@@ -198,7 +200,7 @@ function RelatorioGerencial() {
           <LinhasTaxas servico={servicoDoPeriodo} cover={coverDoPeriodo} sufixo=" no período" />
         </div>
 
-        <PorFuncionario vendas={todasAsVendas} />
+        <PorFuncionario vendas={todasAsVendas} servicoPara={servicoCover.servico.para} />
 
         <div className="relatorio-secao">
           <h2>Destaques do período</h2>
