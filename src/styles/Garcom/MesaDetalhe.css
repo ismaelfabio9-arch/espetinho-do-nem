@@ -956,6 +956,7 @@ body:not(.dark) .md-pagina { --d-bg: #f4f5f7; --d-card: #fff; --d-card2: #f3f4f6
 body:not(.dark) .md-nome { background: #dcfce7; color: #166534; }
 .md-total { text-align: right; }
 .md-total strong { font-size: 21px; color: var(--d-verde-txt) !important; font-weight: 800; }
+.md-total-pago { margin-top: 2px; font-size: 11.5px; white-space: nowrap; }
 .md-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; gap: 8px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--d-bg) 28%); }
 .md-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 14px; border: 1px solid var(--d-linha); background: var(--d-card); color: var(--d-txt); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
 .md-btn.verde { flex: 2.3; background: var(--d-verde); border-color: var(--d-verde); color: #fff; justify-content: space-between; padding: 0 14px; }

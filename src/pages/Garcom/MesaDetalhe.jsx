@@ -622,6 +622,10 @@ if (pedidosDaMesa.length === 0) {
   // com itens na tela pagaria serviço de menos.
   const contaGeralMesa = contaDaMesa({ base: consumoMesa + total, taxas: servicoCover, pessoas, semServico, semCover });
   const totalGeralMesa = contaGeralMesa.total;
+  // Pagamento parcial já recebido: o garçom precisa ver o que ainda falta cobrar, não o valor
+  // cheio. O total da mesa continua à vista, na linha de baixo, para ninguém se perder.
+  const jaPagoMesa = totalPagoMesa(pagamentosMesa);
+  const faltaGeralMesa = jaPagoMesa > 0 ? faltaDaConta(totalGeralMesa, pagamentosMesa) : totalGeralMesa;
   const extrasMesa = linhasExtras(contaGeralMesa);
   // O cover só aparece para o garçom quando a loja liga E é dia e hora dele.
   const coverVale = coverAgora(servicoCover);
@@ -1867,8 +1871,13 @@ if (pedidosDaMesa.length === 0) {
           </h1>
         </div>
         <div className="md-total">
-          <small>Total</small>
-          <strong>R$ {formatarMoeda(totalGeralMesa)}</strong>
+          <small>{jaPagoMesa > 0 ? "Falta" : "Total"}</small>
+          <strong>R$ {formatarMoeda(faltaGeralMesa)}</strong>
+          {jaPagoMesa > 0 && (
+            <small className="md-total-pago">
+              Já pago R$ {formatarMoeda(jaPagoMesa)} de R$ {formatarMoeda(totalGeralMesa)}
+            </small>
+          )}
         </div>
       </div>
 
@@ -1880,7 +1889,7 @@ if (pedidosDaMesa.length === 0) {
       <QuemSou />
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(true)}>
-          Conta · R$ {formatarMoeda(totalGeralMesa)}
+          {jaPagoMesa > 0 ? `Conta · falta R$ ${formatarMoeda(faltaGeralMesa)}` : `Conta · R$ ${formatarMoeda(totalGeralMesa)}`}
         </button>
       )}
 
@@ -1907,6 +1916,12 @@ if (pedidosDaMesa.length === 0) {
                 <p key={x.nome}><span>{x.nome}</span><span>R$ {formatarMoeda(x.valor)}</span></p>
               ))}
               <p className="md-conta-total"><span>Total</span><strong>R$ {formatarMoeda(totalGeralMesa)}</strong></p>
+              {jaPagoMesa > 0 && (
+                <>
+                  <p><span>Já pago</span><span>− R$ {formatarMoeda(jaPagoMesa)}</span></p>
+                  <p className="md-conta-total"><span>Falta</span><strong>R$ {formatarMoeda(faltaGeralMesa)}</strong></p>
+                </>
+              )}
             </div>
 
             <div className="md-conta-botoes">
