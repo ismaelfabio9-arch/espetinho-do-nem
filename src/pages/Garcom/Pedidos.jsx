@@ -2,6 +2,7 @@ import { liquidar } from "../../utils/itensMesa";
 import { agruparMesas } from "../../utils/pedidosAgrupados";
 import { L } from "../../loja";
 import { mesasApi } from "../../tenant";
+import { useRecurso } from "../../recursos";
 import { partesDoItem } from "../../utils/montagem";
 import { useEffect, useState } from "react";
 
@@ -102,6 +103,9 @@ function Pedidos() {
     return () => m.removeEventListener?.("change", f);
   }, []);
 
+  // Quem atende na mesa: função de uma loja só (Central da Loja no Admin).
+  const atendenteLigado = useRecurso("atendente-mesa");
+
   function formatarMoeda(valor) {
     return Number(valor).toFixed(2).replace(".", ",");
   }
@@ -133,7 +137,7 @@ function Pedidos() {
 
     const cliente = nomesMesas[String(pedido.mesa)];
     // Quem lançou vai junto: cada funcionário responde pela mesa dele, e aqui a lista mistura todas.
-    const atende = String(pedido.porNome || "").trim();
+    const atende = atendenteLigado ? String(pedido.porNome || "").trim() : "";
 
     return `Mesa ${pedido.mesa}${cliente ? ` - ${cliente}` : ""}${atende ? ` · ${atende}` : ""}`;
   }

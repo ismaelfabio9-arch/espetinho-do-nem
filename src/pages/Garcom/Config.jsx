@@ -81,6 +81,7 @@ function Config() {
   const [modalCorrigir, setModalCorrigir] = useState(false);
   // Loja com "resumo-no-fechamento" (Chef Baguette): o resumo do dia aparece ao encerrar o dia.
   const resumoNoFechamento = useRecurso("resumo-no-fechamento");
+  const checklistLigado = useRecurso("checklist-caixa");
   const dinheiroCompleto = useRecurso("dinheiro-completo");
   // Loja com "valores-so-dono": o resumo não aparece no aparelho da loja; o dono vê e imprime no Painel do Dono.
   const valoresSoDono = useRecurso("valores-so-dono");
@@ -418,7 +419,7 @@ function Config() {
         </a>
       )}
 
-      {souDono && <ChecklistCaixaConfig />}
+      {souDono && checklistLigado && <ChecklistCaixaConfig />}
 
       {MULTI && souDono && (
         <Link to="/dono" style={{ textDecoration: "none" }}>

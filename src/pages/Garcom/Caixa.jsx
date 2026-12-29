@@ -8,6 +8,7 @@ import { registrar } from "../../utils/registro";
 import { abriuEFechou, correcaoDeForma, descreverVenda, podeCorrigir } from "../../utils/vendaSemForma";
 import { completarPeloRegistro } from "../../utils/donoPeloRegistro";
 import { useSouDono, useTenant } from "../../tenant";
+import { useRecurso } from "../../recursos";
 import { useComSenha } from "../../components/SenhaDona";
 import { auth, db } from "../../firebase";
 import { lerValor } from "../../utils/financas";
@@ -171,6 +172,8 @@ function Caixa() {
   const fechados = (caixas || []).filter((c) => c.status === "fechado");
   // Nomes já usados em turnos anteriores: viram sugestão na abertura, sem custar leitura nenhuma.
   const nomesConhecidos = [...new Set((caixas || []).map((c) => String(c.responsavel || "").trim()).filter(Boolean))].slice(0, 20);
+  // Turnos no caixa: pedido de uma loja só, então fica atrás de chave (Central da Loja no Admin).
+  const turnosLigado = useRecurso("turnos-caixa");
   // Os caixas de hoje, para a conferência do dia por turno.
   const diaDe = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
   const hojeChave = new Date().toLocaleDateString("pt-BR");
@@ -241,7 +244,7 @@ function Caixa() {
       ) : (
         <Abrir ultimo={fechados[0]} nomes={nomesConhecidos} />
       )}
-      {!carregando && !ver && doDia.length > 0 && (
+      {turnosLigado && !carregando && !ver && doDia.length > 0 && (
         <div className="relatorio-documento no-print">
           <h2>Turnos de hoje</h2>
           <p className="fin-explica">Cada vez que o caixa é aberto e fechado vira um turno. Aqui dá para ver quanto cada pessoa fez e se bateu.</p>
@@ -336,6 +339,7 @@ const turnoDaHora = () => {
 export function Abrir({ ultimo, onAberto, nomes = [] }) {
   const sugerido = ultimo ? Math.max(0, Number(ultimo.contado || 0) - Number(ultimo.retiradoNoFechamento || 0)) : 0;
   const [valor, setValor] = useState("");
+  const turnos = useRecurso("turnos-caixa");
   const [turno, setTurno] = useState(turnoDaHora());
   const [responsavel, setResponsavel] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -343,7 +347,7 @@ export function Abrir({ ultimo, onAberto, nomes = [] }) {
   async function abrir(e) {
     e.preventDefault();
     // O nome é obrigatório: é ele que separa um turno do outro quando a loja usa o mesmo aparelho.
-    if (responsavel.trim().length < 2) return setErro("Escreva o nome de quem está abrindo o caixa.");
+    if (turnos && responsavel.trim().length < 2) return setErro("Escreva o nome de quem está abrindo o caixa.");
     setErro("");
     setSalvando(true);
     try {
@@ -375,17 +379,21 @@ export function Abrir({ ultimo, onAberto, nomes = [] }) {
           Troco na gaveta (R$)
           <input autoFocus inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
         </label>
-        <label className="fin-largo">
-          Quem está abrindo o caixa
-          <input list="cx-nomes" placeholder="Nome de quem assume o turno" value={responsavel} onChange={(e) => setResponsavel(e.target.value)} />
-          <datalist id="cx-nomes">{nomes.map((n) => <option key={n} value={n} />)}</datalist>
-        </label>
+        {turnos && (
+          <label className="fin-largo">
+            Quem está abrindo o caixa
+            <input list="cx-nomes" placeholder="Nome de quem assume o turno" value={responsavel} onChange={(e) => setResponsavel(e.target.value)} />
+            <datalist id="cx-nomes">{nomes.map((n) => <option key={n} value={n} />)}</datalist>
+          </label>
+        )}
       </div>
-      <div className="cx-turnos-escolha" role="group" aria-label="Turno">
-        {["Manhã", "Tarde", "Noite"].map((t) => (
-          <button key={t} type="button" className={`ins-btn${turno === t ? " ativo" : ""}`} onClick={() => setTurno(t)}>{t}</button>
-        ))}
-      </div>
+      {turnos && (
+        <div className="cx-turnos-escolha" role="group" aria-label="Turno">
+          {["Manhã", "Tarde", "Noite"].map((t) => (
+            <button key={t} type="button" className={`ins-btn${turno === t ? " ativo" : ""}`} onClick={() => setTurno(t)}>{t}</button>
+          ))}
+        </div>
+      )}
       {erro && <p className="fin-erro">{erro}</p>}
       <button className="btn-verde" disabled={salvando}>{salvando ? <><span className="girando" aria-hidden="true" />Abrindo…</> : "Abrir caixa"}</button>
     </form>
@@ -573,17 +581,20 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   const [erro, setErro] = useState("");
   // Quem fecha pode não ser quem abriu (troca de turno, a dona fecha pela moça). O nome fica no
   // caixa, não no aparelho: dois turnos no mesmo notebook continuam separados.
+  const turnos = useRecurso("turnos-caixa");
   const [fechaNome, setFechaNome] = useState(String(caixa.responsavel || ""));
   // Checklist de fim de turno: a dona cadastra os itens em Configurações. Uma leitura por
   // fechamento, que acontece uma ou duas vezes por dia.
+  const checklistLigado = useRecurso("checklist-caixa");
   const [checklist, setChecklist] = useState([]);
   const [marcados, setMarcados] = useState({});
   const [motivo, setMotivo] = useState("");
   useEffect(() => {
+    if (!checklistLigado) return;
     getDoc(docChecklist())
       .then((d) => setChecklist(Array.isArray(d.data()?.itens) ? d.data().itens.map(String).filter(Boolean) : []))
       .catch(() => setChecklist([]));
-  }, []);
+  }, [checklistLigado]);
   const pendentes = checklist.filter((t) => !marcados[t]);
   const linhas = r.formas.filter((f) => f.nome === "Dinheiro" || f.vendido > 0);
   const valorDe = (f) => (conf[f.nome] === undefined || conf[f.nome] === "" ? null : lerValor(conf[f.nome]));
@@ -593,7 +604,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   async function confirmar(e) {
     e.preventDefault();
     if (c === null) return setErro("Conte o dinheiro da gaveta e informe o valor.");
-    if (fechaNome.trim().length < 2) return setErro("Escreva o nome de quem está fechando o caixa.");
+    if (turnos && fechaNome.trim().length < 2) return setErro("Escreva o nome de quem está fechando o caixa.");
     // Pode fechar com item pendente, desde que diga por quê: fica registrado para a dona ver depois.
     if (pendentes.length > 0 && motivo.trim().length < 3)
       return setErro(`Faltou marcar ${pendentes.length === 1 ? "um item" : `${pendentes.length} itens`} do checklist. Escreva o motivo para poder fechar.`);
@@ -674,10 +685,12 @@ function Fechar({ caixa, r, vendas, cancelar }) {
             Fica na gaveta para amanhã (R$)
             <input inputMode="decimal" placeholder="Tudo" value={fica} onChange={(e) => setFica(e.target.value)} />
           </label>
-          <label>
-            Quem está fechando o caixa
-            <input placeholder="Nome de quem confere e fecha" value={fechaNome} onChange={(e) => setFechaNome(e.target.value)} />
-          </label>
+          {turnos && (
+            <label>
+              Quem está fechando o caixa
+              <input placeholder="Nome de quem confere e fecha" value={fechaNome} onChange={(e) => setFechaNome(e.target.value)} />
+            </label>
+          )}
           <label>
             Observação (opcional)
             <input placeholder="Ex.: troco errado na mesa 4" value={obs} onChange={(e) => setObs(e.target.value)} />

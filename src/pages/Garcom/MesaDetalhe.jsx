@@ -91,6 +91,7 @@ function MesaDetalhe() {
   // Quem está atendendo esta mesa: vem carimbado em cada pedido (porNome). O primeiro da lista é
   // quem abriu a mesa, ou seja, o responsável por ela.
   const [atendentesMesa, setAtendentesMesa] = useState([]);
+  const atendenteLigado = useRecurso("atendente-mesa");
   const [mostrarPedidoMesa, setMostrarPedidoMesa] = useState(false);
   const [nomeCliente, setNomeCliente] = useState("");
   // Partes da conta já pagas (mesas/<n>.pagamentos) e a janela da conta parcial.
@@ -1875,7 +1876,7 @@ if (pedidosDaMesa.length === 0) {
               {nomeCliente || "Nome"}
             </button>
           </h1>
-          {atendentesMesa.length > 0 && (
+          {atendenteLigado && atendentesMesa.length > 0 && (
             <small className="md-atende">
               Atende {atendentesMesa.length > 1 ? `${atendentesMesa.slice(0, -1).join(", ")} e ${atendentesMesa[atendentesMesa.length - 1]}` : atendentesMesa[0]}
             </small>

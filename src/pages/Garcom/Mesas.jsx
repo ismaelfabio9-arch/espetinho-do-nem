@@ -63,6 +63,7 @@ function Mesas() {
   const [adicionandoMesa, setAdicionandoMesa] = useState(false);
   const [pedidosViagem, setPedidosViagem] = useState({ count: 0, total: 0 });
   const viagemLigado = useRecurso("viagem");
+  const atendenteLigado = useRecurso("atendente-mesa");
 
   const gridRef = useRef(null);
   const origemRef = useRef({ x: 0, y: 0, width: 0, height: 0 });
@@ -477,7 +478,7 @@ function Mesas() {
 
               <small>{mesa.totalItens} itens</small>
 
-              {mesa.atendentes?.length > 0 && (
+              {atendenteLigado && mesa.atendentes?.length > 0 && (
                 <small className="mesa-atende" title={mesa.atendentes.join(", ")}>
                   {mesa.atendentes[0]}
                   {mesa.atendentes.length > 1 ? ` +${mesa.atendentes.length - 1}` : ""}
