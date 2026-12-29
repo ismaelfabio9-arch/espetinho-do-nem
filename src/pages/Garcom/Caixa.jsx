@@ -2,7 +2,8 @@ import { L } from "../../loja";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
+import { docChecklist } from "../../components/ChecklistCaixaConfig";
 import { registrar } from "../../utils/registro";
 import { abriuEFechou, correcaoDeForma, descreverVenda, podeCorrigir } from "../../utils/vendaSemForma";
 import { completarPeloRegistro } from "../../utils/donoPeloRegistro";
@@ -256,6 +257,12 @@ function Caixa() {
                     {hora(c.abertoEm)} {c.status === "aberto" ? "· aberto agora" : `até ${hora(c.fechadoEm)}`}
                     {c.status !== "aberto" ? ` · vendas ${R(c.resumo?.total || 0)} · na gaveta ${R(c.contado || 0)}` : ""}
                   </small>
+                  {Array.isArray(c.checklistPendentes) && c.checklistPendentes.length > 0 && (
+                    <small className="ck-pendente">
+                      Checklist: faltou {c.checklistPendentes.join(", ")}
+                      {c.checklistMotivo ? ` · motivo: ${c.checklistMotivo}` : ""}
+                    </small>
+                  )}
                 </div>
                 <span className={`fin-valor ${c.status === "aberto" ? "" : Number(c.diferenca) < 0 ? "fin-neg" : Number(c.diferenca) > 0 ? "fin-pos" : ""}`}>
                   {c.status === "aberto" ? "Em andamento" : Number(c.diferenca) === 0 ? "Bateu" : Number(c.diferenca) > 0 ? `Sobrou ${R(c.diferenca)}` : `Faltou ${R(-c.diferenca)}`}
@@ -560,6 +567,17 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   const [obs, setObs] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  // Checklist de fim de turno: a dona cadastra os itens em Configurações. Uma leitura por
+  // fechamento, que acontece uma ou duas vezes por dia.
+  const [checklist, setChecklist] = useState([]);
+  const [marcados, setMarcados] = useState({});
+  const [motivo, setMotivo] = useState("");
+  useEffect(() => {
+    getDoc(docChecklist())
+      .then((d) => setChecklist(Array.isArray(d.data()?.itens) ? d.data().itens.map(String).filter(Boolean) : []))
+      .catch(() => setChecklist([]));
+  }, []);
+  const pendentes = checklist.filter((t) => !marcados[t]);
   const linhas = r.formas.filter((f) => f.nome === "Dinheiro" || f.vendido > 0);
   const valorDe = (f) => (conf[f.nome] === undefined || conf[f.nome] === "" ? null : lerValor(conf[f.nome]));
   const difDe = (f) => (valorDe(f) === null ? null : Math.round((valorDe(f) - f.temQueTer) * 100) / 100);
@@ -568,6 +586,9 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   async function confirmar(e) {
     e.preventDefault();
     if (c === null) return setErro("Conte o dinheiro da gaveta e informe o valor.");
+    // Pode fechar com item pendente, desde que diga por quê: fica registrado para a dona ver depois.
+    if (pendentes.length > 0 && motivo.trim().length < 3)
+      return setErro(`Faltou marcar ${pendentes.length === 1 ? "um item" : `${pendentes.length} itens`} do checklist. Escreva o motivo para poder fechar.`);
     setSalvando(true);
     try {
       const deixar = fica === "" ? c : Math.min(c, lerValor(fica));
@@ -590,6 +611,9 @@ function Fechar({ caixa, r, vendas, cancelar }) {
         conferencia,
         retiradoNoFechamento: Math.round((c - deixar) * 100) / 100,
         obs: obs.trim().slice(0, 200),
+        checklist: checklist.map((t) => ({ item: t, feito: !!marcados[t] })),
+        checklistPendentes: pendentes,
+        checklistMotivo: pendentes.length ? motivo.trim().slice(0, 200) : "",
         resumo: { total: r.total, pedidos: r.pedidos, formas: r.formas, inicial: r.inicial, dinheiro: r.dinheiro, suprimentos: r.suprimentos, sangrias: r.sangrias, caiNaConta: r.caiNaConta, semForma: r.semForma },
         resumoDia,
       });
@@ -646,6 +670,27 @@ function Fechar({ caixa, r, vendas, cancelar }) {
             <input placeholder="Ex.: troco errado na mesa 4" value={obs} onChange={(e) => setObs(e.target.value)} />
           </label>
         </div>
+        {checklist.length > 0 && (
+          <div className="ck-fechar">
+            <h3>Antes de fechar o turno</h3>
+            <ul>
+              {checklist.map((t) => (
+                <li key={t}>
+                  <label>
+                    <input type="checkbox" checked={!!marcados[t]} onChange={(e) => setMarcados({ ...marcados, [t]: e.target.checked })} />
+                    <span>{t}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {pendentes.length > 0 && (
+              <label className="ck-motivo">
+                Faltou marcar {pendentes.length === 1 ? "1 item" : `${pendentes.length} itens`}. Por quê?
+                <input placeholder="Ex.: a maquininha fica com o turno da noite" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              </label>
+            )}
+          </div>
+        )}
         {configImpressora.habilitada && (
           <label className="cx-imprimir">
             <input type="checkbox" checked={comRelatorio} onChange={(e) => setComRelatorio(e.target.checked)} />

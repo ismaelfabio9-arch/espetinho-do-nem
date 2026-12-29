@@ -38,6 +38,7 @@ import ResumoDia, { calcularResumoDia } from "../../components/ResumoDia";
 import { aconteceuNoDia, isoDoDia } from "../../utils/aconteceu";
 import FechamentoDia from "../../components/FechamentoDia";
 import CorrigirFechamento from "../../components/CorrigirFechamento";
+import ChecklistCaixaConfig from "../../components/ChecklistCaixaConfig";
 import { SenhaDonaConfig, useComSenha } from "../../components/SenhaDona";
 import { FundoLojaConfig } from "../../components/FundoLoja";
 import { isoDia } from "../../utils/financas";
@@ -416,6 +417,8 @@ function Config() {
           </div>
         </a>
       )}
+
+      {souDono && <ChecklistCaixaConfig />}
 
       {MULTI && souDono && (
         <Link to="/dono" style={{ textDecoration: "none" }}>

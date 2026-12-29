@@ -288,3 +288,19 @@ body.dark .pc-despesas li.repetida { background: #3a2a08; }
 .cx-turnos-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--card-2); }
 .cx-turnos-total span { font-size: 13px; color: var(--muted); font-weight: 700; }
 .cx-turnos-total strong { font-size: 15px; color: var(--text); }
+
+/* Checklist de fim de turno. */
+.ck-fechar { margin-top: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card-2); }
+.ck-fechar h3 { margin: 0 0 10px; font-size: 15px; color: var(--text); }
+.ck-fechar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ck-fechar label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; }
+.ck-fechar input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.ck-motivo { display: block !important; margin-top: 12px; font-size: 13px; color: var(--red); font-weight: 700; }
+.ck-motivo input { margin-top: 6px; width: 100%; }
+.ck-pendente { display: block; margin-top: 4px; color: var(--red); font-weight: 700; }
+.ck-lista { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ck-lista li { display: flex; gap: 8px; align-items: center; }
+.ck-lista input { flex: 1; min-width: 0; }
+.ck-novo { display: flex; gap: 8px; margin-top: 10px; }
+.ck-novo input { flex: 1; min-width: 0; }
+.ck-ok { color: var(--green); font-weight: 700; }
