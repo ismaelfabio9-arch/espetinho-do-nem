@@ -255,6 +255,7 @@ function Caixa() {
                   </strong>
                   <small>
                     {hora(c.abertoEm)} {c.status === "aberto" ? "· aberto agora" : `até ${hora(c.fechadoEm)}`}
+                    {c.status !== "aberto" && c.fechadoNome && c.fechadoNome !== c.responsavel ? ` · fechou ${c.fechadoNome}` : ""}
                     {c.status !== "aberto" ? ` · vendas ${R(c.resumo?.total || 0)} · na gaveta ${R(c.contado || 0)}` : ""}
                   </small>
                   {Array.isArray(c.checklistPendentes) && c.checklistPendentes.length > 0 && (
@@ -341,6 +342,9 @@ export function Abrir({ ultimo, onAberto, nomes = [] }) {
   const [erro, setErro] = useState("");
   async function abrir(e) {
     e.preventDefault();
+    // O nome é obrigatório: é ele que separa um turno do outro quando a loja usa o mesmo aparelho.
+    if (responsavel.trim().length < 2) return setErro("Escreva o nome de quem está abrindo o caixa.");
+    setErro("");
     setSalvando(true);
     try {
       // Turno e responsável ficam no caixa, não no aparelho: duas pessoas que usam o mesmo notebook
@@ -372,7 +376,7 @@ export function Abrir({ ultimo, onAberto, nomes = [] }) {
           <input autoFocus inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
         </label>
         <label className="fin-largo">
-          Quem fica no caixa
+          Quem está abrindo o caixa
           <input list="cx-nomes" placeholder="Nome de quem assume o turno" value={responsavel} onChange={(e) => setResponsavel(e.target.value)} />
           <datalist id="cx-nomes">{nomes.map((n) => <option key={n} value={n} />)}</datalist>
         </label>
@@ -567,6 +571,9 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   const [obs, setObs] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  // Quem fecha pode não ser quem abriu (troca de turno, a dona fecha pela moça). O nome fica no
+  // caixa, não no aparelho: dois turnos no mesmo notebook continuam separados.
+  const [fechaNome, setFechaNome] = useState(String(caixa.responsavel || ""));
   // Checklist de fim de turno: a dona cadastra os itens em Configurações. Uma leitura por
   // fechamento, que acontece uma ou duas vezes por dia.
   const [checklist, setChecklist] = useState([]);
@@ -586,6 +593,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   async function confirmar(e) {
     e.preventDefault();
     if (c === null) return setErro("Conte o dinheiro da gaveta e informe o valor.");
+    if (fechaNome.trim().length < 2) return setErro("Escreva o nome de quem está fechando o caixa.");
     // Pode fechar com item pendente, desde que diga por quê: fica registrado para a dona ver depois.
     if (pendentes.length > 0 && motivo.trim().length < 3)
       return setErro(`Faltou marcar ${pendentes.length === 1 ? "um item" : `${pendentes.length} itens`} do checklist. Escreva o motivo para poder fechar.`);
@@ -605,6 +613,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
         status: "fechado",
         fechadoEm: new Date().toISOString(),
         fechadoPor: quem(),
+        fechadoNome: fechaNome.trim().slice(0, 40),
         contado: c,
         esperado: r.esperado,
         diferenca: difDe(dinheiro),
@@ -664,6 +673,10 @@ function Fechar({ caixa, r, vendas, cancelar }) {
           <label>
             Fica na gaveta para amanhã (R$)
             <input inputMode="decimal" placeholder="Tudo" value={fica} onChange={(e) => setFica(e.target.value)} />
+          </label>
+          <label>
+            Quem está fechando o caixa
+            <input placeholder="Nome de quem confere e fecha" value={fechaNome} onChange={(e) => setFechaNome(e.target.value)} />
           </label>
           <label>
             Observação (opcional)
