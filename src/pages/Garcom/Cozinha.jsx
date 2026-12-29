@@ -25,6 +25,7 @@ import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { comPrazo, textoDoErroPronto } from "../../utils/erroPronto";
 import { chaveDoItem } from "../../utils/itensMesa";
+import { useRecurso } from "../../recursos";
 import { mesasApi } from "../../tenant";
 import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
 import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
@@ -102,6 +103,9 @@ function Cozinha() {
   /** Praça desta tela: cozinheiro da comida e cara do bar cada um na sua. null = padrão da loja. */
   const daTela = useCategoriasDaTela();
   const [praca, setPraca] = useState(false);
+  // Avisar prato a prato: pedido de uma loja só (Central da Loja no Admin). Sem a chave, o cartão
+  // continua sendo um bloco só, com o PRONTO no fim.
+  const pratoAPrato = useRecurso("prato-a-prato");
   const [verProntos, setVerProntos] = useState(false);
   const [menu, setMenu] = useState(false);
   /** Cartões marcados agora, ainda dentro do tempo de desfazer: { [id]: { titulo, ids, volta } } */
@@ -502,7 +506,18 @@ function Cozinha() {
                   {p.itens.map((i, n) => {
                     const { nome, detalhes } = partesDoItem(i);
                     const { aviso, resto } = separarObservacao(detalhes);
-                    const saiu = p.saiu?.has(chaveDoItem(i));
+                    const saiu = pratoAPrato && p.saiu?.has(chaveDoItem(i));
+                    if (!pratoAPrato)
+                      return (
+                        <div key={n} className="cozinha-item">
+                          <span className="cozinha-item-nome">
+                            {Number(i.qtd || 0)}x {nome}
+                            {i.acrescentado > 0 && <span className="cozinha-novo">ITEM NOVO</span>}
+                          </span>
+                          {resto.length > 0 && <span className="cozinha-item-det">{resto.join(" · ")}</span>}
+                          {aviso.length > 0 && <span className="cozinha-obs">{aviso.join(" · ")}</span>}
+                        </div>
+                      );
                     return (
                       <button
                         key={n}

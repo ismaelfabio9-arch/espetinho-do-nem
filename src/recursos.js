@@ -63,6 +63,9 @@ export const RECURSOS = {
   "checklist-caixa": false,
   // Pedido da Bruma Leve: o nome de quem atende aparece junto da mesa (grade, comanda e pedidos).
   "atendente-mesa": false,
+  // Pedido da Bruma Leve: na tela da cozinha, cada prato avisa o garçom quando fica pronto, sem
+  // esperar o pedido inteiro.
+  "prato-a-prato": false,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,
@@ -77,7 +80,7 @@ export const NIVEL_FUNCAO_PADRAO = {
   "montar-prato": "basico", "imprimir-cozinha": "basico", "mais-vendidos": "basico", registro: "basico",
   viagem: "completo", estoque: "completo", relatorios: "completo", financas: "completo", fotos: "completo", "whatsapp-auto": "completo",
   "qr-pedido": "premium", "chamar-garcom": "premium", "pedir-conta": "premium", "pedido-online": "premium", custos: "premium",
-  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "balcao-acumulado": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", "nota-fiscal": "quem-pediu", autoatendimento: "quem-pediu", "turnos-caixa": "quem-pediu", "checklist-caixa": "quem-pediu", "atendente-mesa": "quem-pediu", beta: "quem-pediu",
+  "voltar-ao-salvar": "quem-pediu", "resumo-no-fechamento": "quem-pediu", "balcao-acumulado": "quem-pediu", "dinheiro-completo": "quem-pediu", "por-quilo": "quem-pediu", "sistemas-dono": "quem-pediu", "valores-so-dono": "quem-pediu", "encerrar-7h": "quem-pediu", "nota-fiscal": "quem-pediu", autoatendimento: "quem-pediu", "turnos-caixa": "quem-pediu", "checklist-caixa": "quem-pediu", "atendente-mesa": "quem-pediu", "prato-a-prato": "quem-pediu", beta: "quem-pediu",
 };
 const RANK = { basico: 0, completo: 1, premium: 2, "quem-pediu": 9 };
 let cfgPlanos = null;
