@@ -5,7 +5,7 @@
 // Aqui a pergunta é feita uma vez por abertura, com 1,5 s de espera, e some de vez quando a Ponte
 // responde naquele computador.
 import { useEffect, useState } from "react";
-import { calarConvite, conviteCalado, ponteJaVistaAqui, ponteStatus } from "../utils/ponteLocal";
+import { calarConvite, conviteCalado, ponteJaVistaAqui, ponteStatus, registrarPonte } from "../utils/ponteLocal";
 import { ehCelular } from "../utils/print";
 import "../styles/Garcom/AvisoCaixa.css";
 
@@ -14,11 +14,22 @@ export const PONTE_EXE = "https://iftechpe.com.br/downloads/IFTech-Ponte-Impress
 export default function AvisoPonte() {
   const [mostrar, setMostrar] = useState(false);
   useEffect(() => {
-    if (ehCelular() || ponteJaVistaAqui() || conviteCalado()) return undefined;
+    // Celular nunca tem Ponte: não pergunta e não registra, senão toda loja apareceria "sem Ponte"
+    // por causa dos celulares dos garçons.
+    if (ehCelular()) return undefined;
     let vivo = true;
+    // O registro vai de qualquer jeito, mesmo com o convite calado ou a Ponte já conhecida aqui: é
+    // ele que diz no Admin quais lojas ainda imprimem com a janela do Chrome.
+    const calado = ponteJaVistaAqui() || conviteCalado();
     ponteStatus().then(
-      (s) => vivo && setMostrar(!s),
-      () => vivo && setMostrar(true)
+      (s) => {
+        registrarPonte(s);
+        if (vivo && !calado) setMostrar(!s);
+      },
+      () => {
+        registrarPonte(null);
+        if (vivo && !calado) setMostrar(true);
+      }
     );
     return () => {
       vivo = false;

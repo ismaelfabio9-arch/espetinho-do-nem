@@ -6,7 +6,7 @@
 // uma tela só atende as duas: a comanda sai na cozinha e o resto (conta, comprovante, resumo do dia,
 // fechamento e relatório do caixa) sai no balcão.
 import { escposDaImagem } from "./impressoraBt";
-import { getLoja } from "../loja";
+import { getLoja, L } from "../loja";
 
 const BASE = "http://127.0.0.1:47658";
 // Quanto tempo a resposta do /status vale. A ponte aberta depois disso entra na próxima impressão.
@@ -172,5 +172,55 @@ export function calarConvite() {
     localStorage.setItem(CHAVE_CONVITE, String(Date.now() + SILENCIO_MS));
   } catch {
     /* sem armazenamento: vale só até fechar */
+  }
+}
+
+// Avisar a IFTech se ESTE computador tem a Ponte, para dar para ver no Admin quais lojas ainda
+// imprimem com a janela do Chrome. Antes isso só existia no navegador do aparelho: ninguém de fora
+// sabia onde a Ponte estava instalada.
+//
+// mesasLojas/<loja>/ponte/<aparelho> { em, tem, cozinha, balcao, separadas, nome }. Coleção própria
+// de propósito: as regras só deixam o DONO gravar em "configuracoes", e quem encontra a Ponte é o
+// aparelho do caixa, que é da equipe.
+const CHAVE_AVISO = "iftech_ponte_avisado";
+const REAVISAR_MS = 12 * 3600 * 1000;
+
+export async function registrarPonte(status) {
+  const tem = Boolean(status);
+  let marca = null;
+  try {
+    marca = JSON.parse(localStorage.getItem(CHAVE_AVISO) || "null");
+  } catch {
+    marca = null;
+  }
+  // Grava de novo só quando muda de estado ou passa meio dia: abrir o sistema não pode virar uma
+  // escrita por vez.
+  if (marca && marca.tem === tem && Date.now() - Number(marca.em || 0) < REAVISAR_MS) return;
+  const [{ doc, setDoc, serverTimestamp }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
+    import("../firestore"),
+    import("../firebase"),
+    import("./quem"),
+    import("./quemSou"),
+  ]);
+  const { db, auth } = fb;
+  const email = String(auth.currentUser?.email || "");
+  if (!email) return;
+  try {
+    await setDoc(
+      doc(db, ...L(), "ponte", chaveEmail(email)),
+      {
+        tem,
+        cozinha: Boolean(status?.cozinha),
+        balcao: Boolean(status?.balcao),
+        separadas: Boolean(status?.separadas),
+        nome: meuNome() || "",
+        em: new Date().toISOString(),
+        criadoEm: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    localStorage.setItem(CHAVE_AVISO, JSON.stringify({ tem, em: Date.now() }));
+  } catch {
+    // Sem internet ou sem permissão: não atrapalha a impressão, tenta na próxima abertura.
   }
 }
