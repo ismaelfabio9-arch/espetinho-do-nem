@@ -87,12 +87,14 @@ export default function PainelDono() {
         .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"));
       const comDados = await Promise.all(
         minhas.map(async (l) => {
-          const [dias, hoje, abertos] = await Promise.all([
-            getDocs(collection(dbDono, "mesasLojas", l.id, "relatorioGerencial")),
+          // O relatório gerencial de cada loja era lido inteiro aqui e jogado fora: nada nesta tela
+          // usa "dias". É uma coleção que cresce para sempre, então eram milhares de leituras por
+          // abertura, em cada loja, à toa - parte do que estourava a cota diária do banco.
+          const [hoje, abertos] = await Promise.all([
             getDocs(collection(dbDono, "mesasLojas", l.id, "vendasDia")),
             getDocs(collection(dbDono, "mesasLojas", l.id, "pedidos")).catch(() => ({ docs: [] })),
           ]);
-          return { id: l.id, nome: l.name || "Loja", membros: Array.isArray(l.memberEmails) ? l.memberEmails.length : null, dias: dias.docs.map((d) => d.data()), hoje: hoje.docs.map((d) => d.data()), abertos: abertos.docs.map((d) => d.data()) };
+          return { id: l.id, nome: l.name || "Loja", membros: Array.isArray(l.memberEmails) ? l.memberEmails.length : null, hoje: hoje.docs.map((d) => d.data()), abertos: abertos.docs.map((d) => d.data()) };
         })
       );
       setLojas(comDados);
