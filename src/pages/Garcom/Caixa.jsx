@@ -168,6 +168,46 @@ function Caixa() {
   const carregando = caixas === null || movs === null || hoje === null || dias === null;
   const aberto = (caixas || []).find((c) => c.status === "aberto") || null;
   const fechados = (caixas || []).filter((c) => c.status === "fechado");
+  const [confirmaReabrir, setConfirmaReabrir] = useState(null);
+  const [reabrindo, setReabrindo] = useState(false);
+  const [erroReabrir, setErroReabrir] = useState("");
+
+  // Fechou o caixa sem querer, ou contou errado o dinheiro da gaveta: devolve o caixa para aberto,
+  // com as vendas e os lançamentos no lugar - nada é apagado, só a conferência do fechamento, que
+  // vai ser refeita. Só o último fechado, e só enquanto não houver outro aberto, para a loja nunca
+  // ficar com dois caixas abertos ao mesmo tempo.
+  async function reabrirCaixa(c) {
+    setReabrindo(true);
+    setErroReabrir("");
+    try {
+      await updateDoc(doc(db, ...L(), "caixas", c.id), {
+        status: "aberto",
+        fechadoEm: null,
+        fechadoPor: null,
+        contado: null,
+        esperado: null,
+        diferenca: null,
+        conferencia: null,
+        retiradoNoFechamento: null,
+        obs: null,
+        resumo: null,
+        resumoDia: null,
+        reabertoEm: new Date().toISOString(),
+        reabertoPor: String(auth.currentUser?.email || ""),
+      });
+      registrar({
+        area: "dinheiro",
+        acao: "Reabriu o caixa",
+        texto: `O caixa fechado em ${hora(c.fechadoEm)} voltou a ficar aberto para refazer a conferência.`,
+        valor: Number(c.resumo?.total || 0),
+      });
+      setConfirmaReabrir(null);
+    } catch {
+      setErroReabrir("Não foi possível reabrir o caixa. Tente de novo.");
+    } finally {
+      setReabrindo(false);
+    }
+  }
 
   return (
     <div className="container relatorio-page fin-page">
@@ -204,9 +244,31 @@ function Caixa() {
                   {Number(c.diferenca) === 0 ? "Bateu" : Number(c.diferenca) > 0 ? `Sobrou ${R(c.diferenca)}` : `Faltou ${R(-c.diferenca)}`}
                 </span>
                 <button type="button" className="ins-btn" onClick={() => setVerId(c.id)}>Ver</button>
+                {!aberto && c.id === fechados[0]?.id && (
+                  <button type="button" className="ins-btn" onClick={() => { setErroReabrir(""); setConfirmaReabrir(c); }}>Reabrir</button>
+                )}
               </li>
             ))}
           </ul>
+          {erroReabrir && <p className="fin-dica" style={{ color: "var(--red)", fontWeight: 700 }}>{erroReabrir}</p>}
+          {confirmaReabrir && (
+            <div className="cx-reabrir">
+              <h3>Reabrir o caixa de {hora(confirmaReabrir.fechadoEm)}?</h3>
+              <p>
+                O caixa volta a ficar aberto com as vendas e os lançamentos no lugar. Só a conferência do fechamento é
+                desfeita: a contagem do dinheiro vai ser feita de novo, na hora de fechar.
+              </p>
+              <p className="cx-reabrir-aviso">
+                O relatório já impresso deste fechamento deixa de valer. Imprima de novo depois de fechar outra vez.
+              </p>
+              <div className="cx-reabrir-acoes">
+                <button type="button" className="ins-btn" onClick={() => setConfirmaReabrir(null)} disabled={reabrindo}>Cancelar</button>
+                <button type="button" className="ins-btn cx-reabrir-ok" onClick={() => reabrirCaixa(confirmaReabrir)} disabled={reabrindo}>
+                  {reabrindo ? "Reabrindo…" : "Reabrir o caixa"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
