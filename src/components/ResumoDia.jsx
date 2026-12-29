@@ -30,6 +30,14 @@ export function calcularResumoDia(vendas) {
     })
   );
   // Descontos dados nas contas (mesa): quantos e quanto deixou de entrar.
+  // Conta inteira dada pela casa. Fica fora do total vendido (a venda foi gravada com total zero),
+  // então sem esta linha o dia não dizia em lugar nenhum quanto foi dado. É outra coisa da cortesia
+  // de item, que vem do registro em "mexido": aquela é um prato, esta é a conta da mesa.
+  const contasDadas = vendas.filter((v) => Number(v.cortesia) > 0);
+  const cortesiasConta = { qtd: contasDadas.length, valor: Math.round(contasDadas.reduce((s2, v) => s2 + Number(v.cortesia), 0) * 100) / 100 };
+  // Fiado: foi vendido e está no total, mas o dinheiro não entrou. A dona precisa ver isso no dia.
+  const saiuFiado = vendas.filter((v) => v.fiado && v.fiado.pago === false);
+  const fiado = { qtd: saiuFiado.length, valor: Math.round(saiuFiado.reduce((s2, v) => s2 + Number(v.total || 0), 0) * 100) / 100 };
   const comDesconto = vendas.filter((v) => Number(v.desconto) > 0);
   const descontos = { qtd: comDesconto.length, valor: Math.round(comDesconto.reduce((s, v) => s + Number(v.desconto), 0) * 100) / 100 };
   // Taxa de serviço e cover: entram no total vendido, mas NÃO são faturamento da casa. Os 10% são
@@ -81,6 +89,8 @@ export function calcularResumoDia(vendas) {
     produtos: Object.values(produtos).sort((a, b) => b.total - a.total || b.qtd - a.qtd),
     mesasDia,
     descontos,
+    cortesiasConta,
+    fiado,
     servico,
     cover,
     consumo,
@@ -103,6 +113,9 @@ function textoResumo(r, loja) {
     "",
     "*Como pagaram*",
     ...r.formas.map((f) => `${f.forma}: ${R(f.valor)}`),
+    // O que a dona precisa ver mesmo recebendo só o texto no WhatsApp.
+    ...(r.cortesiasConta?.qtd > 0 ? ["", `Contas dadas pela casa: ${r.cortesiasConta.qtd} · ${R(r.cortesiasConta.valor)} (fora do total vendido)`] : []),
+    ...(r.fiado?.qtd > 0 ? [`Saiu fiado: ${r.fiado.qtd} · ${R(r.fiado.valor)} (está no total, mas ainda não entrou)`] : []),
   ].join("\n");
 }
 
@@ -200,13 +213,15 @@ export default function ResumoDia({ resumo: r, loja = "", onFechar, rotulo = "Di
             ))}
           </div>
         )}
-        {(r.mexido && (r.mexido.tirados || r.mexido.saiuDiferente || r.mexido.cortesias)) || r.descontos?.qtd ? (
+        {(r.mexido && (r.mexido.tirados || r.mexido.saiuDiferente || r.mexido.cortesias)) || r.descontos?.qtd || r.cortesiasConta?.qtd || r.fiado?.qtd ? (
           <div className="rd-card rd-formas">
             <h3>Nas comandas</h3>
             {r.mexido?.tirados > 0 && <div className="rd-fp"><span>Itens tirados ({r.mexido.tirados})</span><b>{R(r.mexido.tiradosValor)}</b></div>}
             {r.mexido?.saiuDiferente > 0 && <div className="rd-fp"><span>Saiu diferente</span><b>{r.mexido.saiuDiferente}</b></div>}
             {r.mexido?.cortesias > 0 && <div className="rd-fp"><span>Cortesias ({r.mexido.cortesias})</span><b>{R(r.mexido.cortesiasValor)}</b></div>}
             {r.descontos?.qtd > 0 && <div className="rd-fp"><span>Descontos ({r.descontos.qtd})</span><b>{R(r.descontos.valor)}</b></div>}
+            {r.cortesiasConta?.qtd > 0 && <div className="rd-fp"><span>Contas dadas pela casa ({r.cortesiasConta.qtd})<small>fora do total vendido</small></span><b>{R(r.cortesiasConta.valor)}</b></div>}
+            {r.fiado?.qtd > 0 && <div className="rd-fp"><span>Saiu fiado ({r.fiado.qtd})<small>está no total, mas ainda não entrou</small></span><b>{R(r.fiado.valor)}</b></div>}
             {(r.servico?.valor > 0 || r.servico?.naoPagaram > 0) && (
               <div className="rd-fp"><span>Taxa de serviço{r.servico.pct ? ` (${pctTexto(r.servico.pct)}%)` : ""} · do garçom<small>{contagem(r.servico)}</small></span><b>{R(r.servico.valor)}</b></div>
             )}
