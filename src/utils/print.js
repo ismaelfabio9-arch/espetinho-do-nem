@@ -160,7 +160,7 @@ function linhasDesconto(subtotal, desconto, descontoTexto) {
     <div class="linha-item negrito"><span>${escapeHtml(descontoTexto || "Desconto")}</span><span>- R$ ${formatarMoeda(desconto)}</span></div>`;
 }
 
-export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, total, observacoes, config, avisoConta = false, desconto = 0, descontoTexto = "", extrasConta = [] }) {
+export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, total, observacoes, config, avisoConta = false, desconto = 0, descontoTexto = "", extrasConta = [], atendente = "" }) {
   const agora = new Date();
   const extra = somaDaConta(extrasConta);
   return `
@@ -169,6 +169,7 @@ export function gerarComandaHTML({ numeroPedido, mesa, titulo, cliente, itens, t
     ${numeroPedido ? `<div class="linha-central">Pedido #${escapeHtml(numeroPedido)}</div>` : ""}
     <div class="linha-central negrito">${titulo ? escapeHtml(titulo) : `MESA ${escapeHtml(mesa)}`}</div>
     ${cliente ? `<div class="linha-central">Cliente: ${escapeHtml(cliente)}</div>` : ""}
+    ${atendente ? `<div class="linha-central">Atendimento: ${escapeHtml(atendente)}</div>` : ""}
     <div class="separador"></div>
     ${linhasDeItens(itens)}
     <div class="separador"></div>
@@ -300,7 +301,7 @@ export function gerarResumoDiaHTML(r, config) {
 }
 
 /** Documento 2 — Comprovante de consumo (entregue ao cliente). */
-export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, formaPagamento, config, taxaCartao = 0, taxaPct = 0, desconto = 0, descontoTexto = "", extrasConta = [] }) {
+export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, formaPagamento, config, taxaCartao = 0, taxaPct = 0, desconto = 0, descontoTexto = "", extrasConta = [], atendente = "" }) {
   const desc = desconto > 0 ? desconto : 0;
   const extra = somaDaConta(extrasConta);
   const agora = new Date();
@@ -309,6 +310,7 @@ export function gerarComprovanteHTML({ mesa, titulo, cliente, itens, total, form
     <div class="linha-central negrito grande">COMPROVANTE DE CONSUMO</div>
     <div class="linha-central negrito">${escapeHtml(titulo || `MESA ${mesa}`)}</div>
     ${cliente ? `<div class="linha-central">Cliente: ${escapeHtml(cliente)}</div>` : ""}
+    ${atendente ? `<div class="linha-central">Atendimento: ${escapeHtml(atendente)}</div>` : ""}
     <div class="separador"></div>
     ${linhasDeItens(itens)}
     <div class="separador"></div>

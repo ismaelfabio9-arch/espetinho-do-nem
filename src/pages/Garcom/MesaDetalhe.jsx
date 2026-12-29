@@ -92,6 +92,7 @@ function MesaDetalhe() {
   // quem abriu a mesa, ou seja, o responsável por ela.
   const [atendentesMesa, setAtendentesMesa] = useState([]);
   const atendenteLigado = useRecurso("atendente-mesa");
+  const juntarNomes = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(", ")} e ${ns[ns.length - 1]}` : ns[0] || "");
   const [mostrarPedidoMesa, setMostrarPedidoMesa] = useState(false);
   const [nomeCliente, setNomeCliente] = useState("");
   // Partes da conta já pagas (mesas/<n>.pagamentos) e a janela da conta parcial.
@@ -980,6 +981,8 @@ if (pedidosDaMesa.length === 0) {
       observacoes,
       config: configImpressora,
       avisoConta: destino === "salao",
+      // Quem atendeu só na via do cliente: a comanda da cozinha é para fazer a comida.
+      ...(destino === "salao" && atendenteLigado && atendentesMesa.length ? { atendente: juntarNomes(atendentesMesa) } : {}),
       ...(destino === "salao" && descontoValor > 0 ? { desconto: descontoValor, descontoTexto: textoDoDesconto(descontoMesa) } : {}),
       // Só na via do salão: a comanda da cozinha é para fazer a comida, não leva dinheiro de taxa.
       ...(destino === "salao"
@@ -1256,6 +1259,7 @@ if (pedidosDaMesa.length === 0) {
           total: totalComprovante,
           formaPagamento: (pagamentosFinal ? textoPagamentos(pagamentosFinal) : formaPagamento) + (troco > 0 ? ` · Troco R$ ${formatarMoeda(troco)}` : ""),
           config: configImpressora,
+          ...(atendenteLigado && atendentesMesa.length ? { atendente: juntarNomes(atendentesMesa) } : {}),
           taxaCartao: taxaTotal,
           taxaPct: pagamentosFinal ? 0 : cartao.taxaPct,
           desconto: valorDoDesconto(descontoMesa, totalComprovante),
@@ -1877,9 +1881,7 @@ if (pedidosDaMesa.length === 0) {
             </button>
           </h1>
           {atendenteLigado && atendentesMesa.length > 0 && (
-            <small className="md-atende">
-              Atende {atendentesMesa.length > 1 ? `${atendentesMesa.slice(0, -1).join(", ")} e ${atendentesMesa[atendentesMesa.length - 1]}` : atendentesMesa[0]}
-            </small>
+            <small className="md-atende">Atende {juntarNomes(atendentesMesa)}</small>
           )}
         </div>
         <div className="md-total">
