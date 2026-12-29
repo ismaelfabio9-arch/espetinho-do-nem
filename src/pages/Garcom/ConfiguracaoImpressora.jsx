@@ -53,11 +53,12 @@ function CartaoPonte() {
       <div className="config-card impressora-card">
         <div className="config-icon">🖨️</div>
         <div style={{ flex: 1 }}>
-          <h2>Duas impressoras no computador da loja</h2>
+          <h2>Imprimir sem a janela de impressão</h2>
           <p>
-            Uma impressora para a cozinha e outra para o balcão, as duas no cabo do mesmo computador, se resolve com a
-            Ponte de impressão — e ela se configura sozinha. Como é um programa de Windows, abra este endereço{" "}
-            <b>no computador das impressoras</b>:
+            A janela de impressão que aparece a cada comanda é do navegador. Quem não vê essa janela é quem tem a Ponte
+            de impressão no computador: a comanda sai direto na impressora. Vale com uma impressora só, e com duas ela
+            ainda separa cozinha e balcão sozinha. Como é um programa de Windows, abra este endereço{" "}
+            <b>no computador da impressora</b>:
           </p>
           <p>
             <a href="https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.exe">
@@ -73,7 +74,7 @@ function CartaoPonte() {
     <div className="config-card impressora-card">
       <div className="config-icon">🖨️</div>
       <div style={{ flex: 1 }}>
-        <h2>Duas impressoras neste computador</h2>
+        <h2>Imprimir sem a janela de impressão</h2>
         {estado === "duas" && (
           <p style={{ fontWeight: 700, color: "#15803d" }}>
             ✅ Reconhecidas: a comanda sai na impressora da cozinha e o resto (conta, comprovante, resumo do dia,
@@ -81,14 +82,16 @@ function CartaoPonte() {
           </p>
         )}
         {estado === "uma" && (
-          <p style={{ fontWeight: 700, color: "#15803d" }}>✅ Ponte de impressão ligada, com uma impressora. Tudo sai nela.</p>
+          <p style={{ fontWeight: 700, color: "#15803d" }}>✅ Ponte de impressão ligada, com uma impressora. Tudo sai nela, sem a janela de impressão.</p>
         )}
         {estado === "procurando" && <p>Procurando a ponte de impressão neste computador…</p>}
         {estado === "sem" && (
           <>
             <p>
-              Com duas impressoras no cabo deste computador, baixe e abra a Ponte de impressão: ela escolhe as duas
-              sozinha e passa a separar cozinha e balcão. Não precisa configurar nada.
+              A janela de impressão que aparece a cada comanda é do navegador, não do sistema. Baixe e abra a Ponte de
+              impressão neste computador: a comanda passa a sair direto na impressora, sem essa janela. Ela escolhe a
+              impressora sozinha, se instala e abre junto com o Windows — não precisa configurar nada. Com duas
+              impressoras no cabo, ela ainda separa cozinha e balcão.
             </p>
             <p>
               <a

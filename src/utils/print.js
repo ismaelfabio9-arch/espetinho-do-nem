@@ -421,6 +421,63 @@ function aviso(texto, cor) {
   }
 }
 
+/**
+ * Oferece a Ponte de impressão no computador que imprime pela janela do Chrome.
+ *
+ * A janela de impressão é do navegador: nenhum código daqui faz ela não aparecer. Quem não vê essa
+ * janela é quem tem a Ponte, e a Ponte se instala sozinha, escolhe a impressora e abre junto com o
+ * Windows. O problema era só este: em todo lugar ela se chamava "duas impressoras", então a loja de
+ * uma impressora só achava que não era com ela e convivia com a janela para sempre. Agora o convite
+ * aparece sozinho, na hora em que a janela incomoda, e some de vez quando a Ponte responde.
+ */
+const CHAVE_PONTE_CONVITE = "iftech_ponte_convite_ate";
+function ofereceraPonte() {
+  try {
+    if (ehCelular() || ponteJaVistaAqui()) return;
+    const ate = Number(localStorage.getItem(CHAVE_PONTE_CONVITE) || 0);
+    if (ate && Date.now() < ate) return;
+    if (document.getElementById("iftech-ponte-convite")) return;
+    const cx = document.createElement("div");
+    cx.id = "iftech-ponte-convite";
+    cx.style.cssText =
+      "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#0f172a;" +
+      "padding:16px 18px;border-radius:14px;max-width:min(92vw,460px);z-index:99999;" +
+      "box-shadow:0 10px 30px rgba(0,0,0,.25);border:1px solid #e2e8f0;font-size:14px;line-height:1.45";
+    const titulo = document.createElement("strong");
+    titulo.textContent = "Essa janela de impressão não precisa aparecer";
+    titulo.style.cssText = "display:block;font-size:15px;margin-bottom:6px";
+    const texto = document.createElement("p");
+    texto.textContent =
+      "Com a Ponte de impressão neste computador a comanda sai direto na impressora, sem essa janela. " +
+      "Ela se instala sozinha, escolhe a impressora e passa a abrir junto com o Windows.";
+    texto.style.cssText = "margin:0 0 12px";
+    const botoes = document.createElement("div");
+    botoes.style.cssText = "display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap";
+    const baixar = document.createElement("a");
+    baixar.href = "https://iftechpe.com.br/downloads/IFTech-Ponte-Impressao.exe";
+    baixar.textContent = "Baixar a Ponte";
+    baixar.style.cssText = "background:#16a34a;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;text-decoration:none";
+    const depois = document.createElement("button");
+    depois.type = "button";
+    depois.textContent = "Agora não";
+    depois.style.cssText = "background:none;border:0;color:#475569;font-weight:700;padding:10px 12px;cursor:pointer";
+    // Uma semana de silêncio: lembra de novo porque a janela continua aparecendo todo dia.
+    depois.onclick = () => {
+      try {
+        localStorage.setItem(CHAVE_PONTE_CONVITE, String(Date.now() + 7 * 24 * 3600_000));
+      } catch {
+        /* sem armazenamento */
+      }
+      cx.remove();
+    };
+    botoes.append(depois, baixar);
+    cx.append(titulo, texto, botoes);
+    document.body.appendChild(cx);
+  } catch {
+    // sem convite na tela
+  }
+}
+
 function enviarParaPc(conteudoHTML, larguraPapel, destino) {
   // Não espera o servidor: sem internet o Firebase guarda e manda quando voltar.
   addDoc(collection(db, ...L(), "impressoes"), {
@@ -551,6 +608,7 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   if (mandarParaPc && !saiAqui) return enviarParaPc(conteudoHTML, larguraPapel, destino);
   // Computador e notebook: imprime num quadro escondido, sem abrir janela (a janela de impressão ficava
   // aberta e, no app instalado, aparecia com a barra branca do endereço).
+  ofereceraPonte();
   return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
 }
 
