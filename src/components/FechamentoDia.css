@@ -56,3 +56,10 @@ body.dark .fd .fd-alerta { color: #fbbf24 !important; }
 .fd-encerrando b { font-size: 18px; }
 html body .fd .fd-encerrando small { color: var(--f-mute); font-size: 13.5px; }
 .fd-encerrando .if-pontos { margin-top: 2px; }
+
+/* Dia com troca de turno: o caminho do dinheiro na gaveta, turno a turno. */
+.fd-aviso-turno { font-size: 12.5px; margin: 8px 0 0; color: var(--texto-suave, #64748b); }
+.fd-dia-turnos { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border, #e2e8f0); }
+.fd-dia-turnos h4 { margin: 0 0 8px; font-size: 13px; }
+.fd-ln.fd-turno span:first-child { display: flex; flex-direction: column; }
+.fd-ln.fd-turno small { font-weight: 400; color: var(--texto-suave, #64748b); }

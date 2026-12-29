@@ -16,6 +16,7 @@ import { gerarResumoDiaHTML, imprimir as imprimirCupom } from "../utils/print";
 import { useConfigImpressora } from "../hooks/useConfigImpressora";
 import "./FechamentoDia.css";
 
+const r2x = (v) => Math.round(Number(v || 0) * 100) / 100;
 const R = (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -29,7 +30,7 @@ function qtdDaSaida(s) {
 }
 
 /** Junta tudo o que o fechamento mostra e grava. */
-export function montarFechamento({ vendas, caixa, movsCaixa, movsIns, ocorrencias, taxas }) {
+export function montarFechamento({ vendas, caixa, caixasHoje, movsCaixa, movsIns, ocorrencias, taxas }) {
   const dia = isoDia();
   const r = calcularResumoDia(vendas);
   const rc = caixa ? resumoCaixa(caixa, vendasDoCaixa(caixa, [], vendas), movsCaixa, taxas) : null;
@@ -37,8 +38,68 @@ export function montarFechamento({ vendas, caixa, movsCaixa, movsIns, ocorrencia
   const oc = ocorrencias || [];
   const conta = (tipo) => oc.filter((o) => o.tipo === tipo);
   const somaValor = (l) => Math.round(l.reduce((s, o) => s + Number(o.valor || 0), 0) * 100) / 100;
+  // Os turnos do dia. Cada turno fechado guardou o seu resumo; o aberto é o rc de agora.
+  const turnosDia = (caixasHoje || []).length ? caixasHoje : caixa ? [caixa] : [];
+  const numeros = (x) =>
+    x.status === "aberto"
+      ? { dinheiro: Number(rc?.dinheiro || 0), suprimentos: Number(rc?.suprimentos || 0), sangrias: Number(rc?.sangrias || 0), vendas: Number(rc?.total || 0) }
+      : {
+          dinheiro: Number(x.resumo?.dinheiro || 0),
+          suprimentos: Number(x.resumo?.suprimentos || 0),
+          sangrias: Number(x.resumo?.sangrias || 0),
+          vendas: Number(x.resumo?.total || 0),
+        };
+  const turnos = turnosDia.map((x) => {
+    const n = numeros(x);
+    return {
+      nome: x.responsavel || x.turno || "Turno",
+      fechouNome: x.fechadoNome && x.fechadoNome !== x.responsavel ? x.fechadoNome : "",
+      de: x.abertoEm || "",
+      ate: x.fechadoEm || "",
+      aberto: x.status === "aberto",
+      vendas: r2x(n.vendas),
+      dinheiro: r2x(n.dinheiro),
+      diferenca: x.status === "aberto" ? null : Number(x.diferenca || 0),
+      // Dinheiro que saiu da gaveta no fechamento do turno. Não vira sangria nem lançamento: fica
+      // só aqui. Sem esta linha, o dinheiro do turno anterior some do dia sem explicação.
+      retirado: x.status === "aberto" ? 0 : r2x(Number(x.retiradoNoFechamento || 0)),
+      contado: x.status === "aberto" ? null : Number(x.contado || 0),
+    };
+  });
+  // A gaveta do DIA: começa com o troco do primeiro turno, soma o dinheiro de todos e desconta o que
+  // foi tirado no fechamento de cada turno. É o caminho do dinheiro do dia inteiro, não o do último
+  // turno. O "tem agora" continua vindo do turno corrente, que é o que está fisicamente na gaveta.
+  const diaGaveta = turnos.length
+    ? {
+        turnos,
+        inicial: r2x(Number(turnosDia[0]?.valorInicial || 0)),
+        dinheiro: r2x(turnos.reduce((t, x) => t + x.dinheiro, 0)),
+        reforcos: r2x(turnos.reduce((t, x, i) => t + numeros(turnosDia[i]).suprimentos, 0)),
+        sangrias: r2x(turnos.reduce((t, x, i) => t + numeros(turnosDia[i]).sangrias, 0)),
+        retirado: r2x(turnos.reduce((t, x) => t + x.retirado, 0)),
+        vendas: r2x(turnos.reduce((t, x) => t + x.vendas, 0)),
+        diferenca: r2x(turnos.reduce((t, x) => t + Number(x.diferenca || 0), 0)),
+      }
+    : null;
+  // Sem caixa aberto (fechou o turno e ninguém abriu outro), a gaveta do encerramento é o que ficou
+  // no último turno fechado: contado menos o que foi tirado ali. Antes o bloco sumia inteiro e a
+  // dona não conseguia dividir o dinheiro.
+  const ultimo = !rc ? [...turnosDia].reverse().find((x) => x.status !== "aberto") : null;
+  const gavetaFechada = ultimo
+    ? {
+        inicial: Number(ultimo.resumo?.inicial || ultimo.valorInicial || 0),
+        dinheiro: Number(ultimo.resumo?.dinheiro || 0),
+        reforcos: Number(ultimo.resumo?.suprimentos || 0),
+        sangrias: Number(ultimo.resumo?.sangrias || 0),
+        esperado: r2x(Number(ultimo.contado || 0) - Number(ultimo.retiradoNoFechamento || 0)),
+        movimentos: (movsCaixa || []).filter((m) => m.caixaId === ultimo.id).map((m) => ({ tipo: m.tipo, valor: Number(m.valor || 0), motivo: m.motivo || "", em: m.em })),
+        doTurnoFechado: true,
+        fechouNome: ultimo.fechadoNome || "",
+      }
+    : null;
   return {
     ...r,
+    diaGaveta,
     gaveta: rc
       ? {
           inicial: rc.inicial,
@@ -48,7 +109,7 @@ export function montarFechamento({ vendas, caixa, movsCaixa, movsIns, ocorrencia
           esperado: rc.formas.find((f) => f.nome === "Dinheiro")?.temQueTer ?? rc.inicial + rc.dinheiro + rc.suprimentos - rc.sangrias,
           movimentos: (movsCaixa || []).filter((m) => m.caixaId === caixa.id).map((m) => ({ tipo: m.tipo, valor: Number(m.valor || 0), motivo: m.motivo || "", em: m.em })),
         }
-      : null,
+      : gavetaFechada,
     saidas: saidas.lista.map((s) => ({ texto: s.descricoes.join(" + ") || s.itens.map((i) => i.nome).join(", "), motivo: String(s.motivo || "").split(" · ")[0], qtd: qtdDaSaida(s), valor: s.valor, em: s.em })),
     saidasTotal: saidas.total,
     acabou: conta("acabou").map((o) => ({ nome: o.texto, em: o.em })),
@@ -81,7 +142,7 @@ export default function FechamentoDia({ onCancelar, onConfirmar, encerrando }) {
     const dia = isoDia();
     Promise.all([
       getDocs(collection(db, ...L(), "vendasDia")),
-      getDocs(query(collection(db, ...L(), "caixas"), orderBy("abertoEm", "desc"), limit(5))),
+      getDocs(query(collection(db, ...L(), "caixas"), orderBy("abertoEm", "desc"), limit(40))),
       getDocs(query(collection(db, ...L(), "caixaMov"), where("em", ">=", inicio))),
       getDocs(query(collection(db, ...L(), "insumosMov"), where("em", ">=", inicio))),
       getDocs(query(collection(db, ...L(), "ocorrencias"), where("dia", "==", dia))),
@@ -94,11 +155,18 @@ export default function FechamentoDia({ onCancelar, onConfirmar, encerrando }) {
         const tiradoMes = (desp ? lista(desp) : []).filter((d) => d.tipo === "retirada").reduce((t, d) => t + Number(d.valor || 0), 0);
         setMeta({ metaDona: Number(c0.metaDona || 0), gavetaPadrao: Number(c0.gavetaPadrao || 0), tiradoMes: Math.round(tiradoMes * 100) / 100 });
         const caixa = lista(c).find((x) => x.status === "aberto") || null;
+        // Todos os turnos de hoje, do primeiro para o último: num dia com troca de turno a gaveta do
+        // dia não é a do caixa aberto, e pode nem haver caixa aberto na hora de encerrar.
+        const hojeChave = new Date().toLocaleDateString("pt-BR");
+        const caixasHoje = lista(c)
+          .filter((x) => x.abertoEm && new Date(x.abertoEm).toLocaleDateString("pt-BR") === hojeChave)
+          .slice()
+          .reverse();
         const daMesa = lista(ped).filter((p) => p.tipo === "mesa" && p.mesa != null);
         setAbertas({ n: new Set(daMesa.map((p) => String(p.mesa))).size, total: Math.round(daMesa.reduce((t, p) => t + Number(p.total || 0), 0) * 100) / 100 });
-        setDados({ vendas: lista(v), caixa, movsCaixa: lista(cm), movsIns: lista(im), ocorrencias: lista(oc) });
+        setDados({ vendas: lista(v), caixa, caixasHoje, movsCaixa: lista(cm), movsIns: lista(im), ocorrencias: lista(oc) });
       })
-      .catch(() => setDados({ vendas: [], caixa: null, movsCaixa: [], movsIns: [], ocorrencias: [] }));
+      .catch(() => setDados({ vendas: [], caixa: null, caixasHoje: [], movsCaixa: [], movsIns: [], ocorrencias: [] }));
   }, []);
 
   const f = useMemo(() => {
@@ -219,6 +287,41 @@ export default function FechamentoDia({ onCancelar, onConfirmar, encerrando }) {
                     <div key={i} className="fd-ln"><span>{m.tipo === "sangria" ? "Sangria" : "Reforço"}{m.motivo ? ` (${m.motivo})` : ""}</span><span>{m.tipo === "sangria" ? "− " : "+ "}{R(m.valor)}</span></div>
                   ))}
                   <div className="fd-ln fd-t"><span>Tem na gaveta</span><span>{R(esperado)}</span></div>
+                  {f.gaveta.doTurnoFechado && (
+                    <p className="fd-aviso-turno">
+                      O caixa já está fechado{f.gaveta.fechouNome ? ` (fechou ${f.gaveta.fechouNome})` : ""}. Este é o dinheiro que ficou na gaveta depois do
+                      fechamento do turno.
+                    </p>
+                  )}
+                  {f.diaGaveta?.turnos?.length > 1 && (
+                    <div className="fd-dia-turnos">
+                      <h4>No dia inteiro ({f.diaGaveta.turnos.length} turnos)</h4>
+                      {f.diaGaveta.turnos.map((t, i) => (
+                        <div key={i} className="fd-ln fd-turno">
+                          <span>
+                            {t.nome}
+                            {t.fechouNome ? ` · fechou ${t.fechouNome}` : ""}
+                            <small>
+                              {hora(t.de)}{t.aberto ? " · aberto agora" : ` até ${hora(t.ate)}`}
+                              {t.retirado > 0 ? ` · tirou ${R(t.retirado)} da gaveta` : ""}
+                            </small>
+                          </span>
+                          <span>
+                            {R(t.vendas)}
+                            {t.aberto ? "" : Number(t.diferenca) === 0 ? " · bateu" : Number(t.diferenca) > 0 ? ` · sobrou ${R(t.diferenca)}` : ` · faltou ${R(-t.diferenca)}`}
+                          </span>
+                        </div>
+                      ))}
+                      <div className="fd-ln"><span>Abriu o dia com</span><span>{R(f.diaGaveta.inicial)}</span></div>
+                      <div className="fd-ln"><span>Vendas em dinheiro no dia</span><span>{R(f.diaGaveta.dinheiro)}</span></div>
+                      {f.diaGaveta.reforcos > 0 && <div className="fd-ln"><span>Reforços no dia</span><span>+ {R(f.diaGaveta.reforcos)}</span></div>}
+                      {f.diaGaveta.sangrias > 0 && <div className="fd-ln"><span>Sangrias no dia</span><span>− {R(f.diaGaveta.sangrias)}</span></div>}
+                      {f.diaGaveta.retirado > 0 && (
+                        <div className="fd-ln"><span>Tirado no fechamento dos turnos</span><span>− {R(f.diaGaveta.retirado)}</span></div>
+                      )}
+                      <div className="fd-ln fd-t"><span>Diferença somada dos turnos</span><span>{f.diaGaveta.diferenca === 0 ? "bateu" : f.diaGaveta.diferenca > 0 ? `sobrou ${R(f.diaGaveta.diferenca)}` : `faltou ${R(-f.diaGaveta.diferenca)}`}</span></div>
+                    </div>
+                  )}
                   <div className="fd-meta">
                     {meta.metaDona > 0 && !editMeta ? (
                       <span>Meta da dona: {R(meta.metaDona)}/mês · já tirou {R(meta.tiradoMes)} · hoje o certo é {R(sugerido)}</span>
