@@ -561,3 +561,30 @@ body.dark .cozinha-erro.cozinha-erro {
   font-size: 15px;
   font-weight: 700;
 }
+
+/* Cada prato é um botão: tocar avisa o garçom que aquele saiu, sem esperar o pedido inteiro. */
+.cozinha .cozinha-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.cozinha .cozinha-item.saiu { opacity: .55; }
+.cozinha .cozinha-item.saiu .cozinha-item-nome { text-decoration: line-through; }
+.cozinha .cozinha-item-saiu {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #166534;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  display: inline-block;
+  vertical-align: middle;
+}

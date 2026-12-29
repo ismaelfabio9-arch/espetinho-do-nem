@@ -14,7 +14,7 @@
 //   viraria lixo na primeira noite. O dono ajusta a lista em "Ajustes" nesta própria tela.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "../../firestore";
+import { addDoc, arrayRemove, arrayUnion, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "../../firestore";
 import { db } from "../../firebase";
 import { L } from "../../loja";
 import { agruparMesas } from "../../utils/pedidosAgrupados";
@@ -24,6 +24,7 @@ import { atualizarCategoriasDoAviso } from "../../push";
 import { ehCategoriaDeBebida, partesDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
 import { comPrazo, textoDoErroPronto } from "../../utils/erroPronto";
+import { chaveDoItem } from "../../utils/itensMesa";
 import { mesasApi } from "../../tenant";
 import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSom } from "../../utils/sons";
 import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
@@ -266,7 +267,10 @@ function Cozinha() {
           // cozinha. Errar mostrando é melhor que errar escondendo um prato.
           return cat === undefined ? true : apareceAqui(cat);
         });
-        return itens.length ? { ...p, itens } : null;
+        // O que a cozinha já marcou prato a prato. O cartão junta vários lançamentos da mesma mesa,
+        // então a lista é a soma do que está gravado em cada um deles.
+        const saiu = new Set((p.ids || [p.id]).flatMap((id) => pedidos.find((x) => x.id === id)?.itensProntos || []));
+        return itens.length ? { ...p, itens, saiu } : null;
       })
       .filter(Boolean)
       .sort((a, b) => (Date.parse(a.salvoEm || "") || 0) - (Date.parse(b.salvoEm || "") || 0));
@@ -302,14 +306,15 @@ function Cozinha() {
    * Sem ninguém guardado (pedido feito pelo cliente no QR, ou lançado antes desta versão), avisa a
    * equipe toda — melhor um apito a mais do que o prato esfriando no balcão.
    */
-  function avisarQuemLancou(p) {
+  function avisarQuemLancou(p, mensagem = "") {
+    const texto = mensagem || `${tituloDoPedido(p, nomesMesas)}: o prato está pronto`;
     const paras = p.pors?.length ? p.pors : p.por ? [p.por] : [];
     addDoc(collection(db, ...L(), "notificacoes"), {
       tipo: "pronto",
       som: "garcom",
       paras,
       mesa: p.tipo === "mesa" ? Number(p.mesa) : null,
-      mensagem: `${tituloDoPedido(p, nomesMesas)}: o prato está pronto`,
+      mensagem: texto,
       de: meuAparelho(),
       lida: false,
       horario: new Date().toISOString(),
@@ -321,10 +326,40 @@ function Cozinha() {
     if (paras.length) {
       mesasApi("aviso-garcom", {
         titulo: "Prato pronto",
-        texto: `${tituloDoPedido(p, nomesMesas)}: pode levar`,
+        texto: mensagem || `${tituloDoPedido(p, nomesMesas)}: pode levar`,
         paras,
       }).catch(() => {});
     }
+  }
+
+  /**
+   * Prato a prato: a mesa pede três coisas e uma sai antes. Marcar o prato avisa o garçom na hora,
+   * em vez de deixar o que já saiu esfriando no balcão esperando o resto do pedido.
+   *
+   * O cartão junta vários lançamentos da mesma mesa e os itens iguais viram uma linha só, então o
+   * que identifica a linha é a chave do item (nome, cliente e preço), gravada em cada lançamento do
+   * cartão. Tocar de novo desmarca, para o toque sem querer não virar apito falso.
+   */
+  async function marcarItem(p, item) {
+    const chave = chaveDoItem(item);
+    const jaSaiu = p.saiu?.has(chave);
+    const ids = p.ids?.length ? p.ids : [p.id];
+    setErroPronto("");
+    try {
+      await comPrazo(
+        Promise.all(ids.map((id) => updateDoc(doc(db, ...L(), "pedidos", id), { itensProntos: jaSaiu ? arrayRemove(chave) : arrayUnion(chave) })))
+      );
+    } catch (e) {
+      setErroPronto(textoDoErroPronto(e, tituloDoPedido(p, nomesMesas)));
+      return;
+    }
+    if (jaSaiu) return;
+    const { nome } = partesDoItem(item);
+    const faltam = p.itens.filter((i) => chaveDoItem(i) !== chave && !p.saiu?.has(chaveDoItem(i))).length;
+    avisarQuemLancou(
+      p,
+      `${tituloDoPedido(p, nomesMesas)}: ${Number(item.qtd || 0)}x ${nome} pronto${faltam ? ` · faltam ${faltam}` : " · era o último"}`
+    );
   }
 
   async function marcarPronto(p) {
@@ -467,15 +502,24 @@ function Cozinha() {
                   {p.itens.map((i, n) => {
                     const { nome, detalhes } = partesDoItem(i);
                     const { aviso, resto } = separarObservacao(detalhes);
+                    const saiu = p.saiu?.has(chaveDoItem(i));
                     return (
-                      <div key={n} className="cozinha-item">
+                      <button
+                        key={n}
+                        type="button"
+                        className={`cozinha-item${saiu ? " saiu" : ""}`}
+                        onClick={() => marcarItem(p, i)}
+                        aria-pressed={!!saiu}
+                        title={saiu ? "Tocar de novo para voltar à fila" : "Avisar que este prato saiu"}
+                      >
                         <span className="cozinha-item-nome">
                           {Number(i.qtd || 0)}x {nome}
                           {i.acrescentado > 0 && <span className="cozinha-novo">ITEM NOVO</span>}
+                          {saiu && <span className="cozinha-item-saiu">saiu</span>}
                         </span>
                         {resto.length > 0 && <span className="cozinha-item-det">{resto.join(" · ")}</span>}
                         {aviso.length > 0 && <span className="cozinha-obs">{aviso.join(" · ")}</span>}
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
