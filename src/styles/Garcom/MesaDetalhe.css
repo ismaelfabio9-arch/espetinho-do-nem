@@ -1347,3 +1347,6 @@ body.dark .btn-viagem.on { color: #fbbf24 !important; }
   font-weight: 600;
 }
 .md-conta-botoes button.fora { border-color: var(--orange); color: var(--orange); }
+
+/* Quem atende esta mesa, logo abaixo do número: o responsável por ela. */
+.md-mesa .md-atende { margin-top: 4px; font-weight: 800; }

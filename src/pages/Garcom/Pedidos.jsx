@@ -132,8 +132,10 @@ function Pedidos() {
     }
 
     const cliente = nomesMesas[String(pedido.mesa)];
+    // Quem lançou vai junto: cada funcionário responde pela mesa dele, e aqui a lista mistura todas.
+    const atende = String(pedido.porNome || "").trim();
 
-    return `Mesa ${pedido.mesa}${cliente ? ` - ${cliente}` : ""}`;
+    return `Mesa ${pedido.mesa}${cliente ? ` - ${cliente}` : ""}${atende ? ` · ${atende}` : ""}`;
   }
 
   // Para mostrar: junta o mesmo item de pessoas diferentes (pedidos do QR Code guardam quem pediu).

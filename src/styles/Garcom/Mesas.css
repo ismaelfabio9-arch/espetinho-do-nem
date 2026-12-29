@@ -232,3 +232,6 @@ body.dark .mesa-card.alvo-troca {
   font-weight: 700;
 }
 .mesa-servico.fora { border-color: var(--orange); color: var(--orange); }
+
+/* Quem atende a mesa: o nome vai junto do cartão, para o cliente ser atendido por quem o conhece. */
+.mesa-atende { display: block; margin-top: 2px; font-weight: 800; opacity: .85; }

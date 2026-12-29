@@ -128,10 +128,15 @@ function Mesas() {
           0
         );
 
+        // Quem está atendendo a mesa: o nome vai carimbado em cada pedido (porNome). Na ordem em
+        // que apareceram, então o primeiro é quem abriu a mesa - o responsável por ela.
+        const atendentes = [...new Set(pedidosMesa.map((x) => String(x.porNome || "").trim()).filter(Boolean))];
+
         resultado[i] = {
           status: pedidosMesa.length > 0 ? "aberta" : "livre",
           total,
           totalItens,
+          atendentes,
         };
       }
 
@@ -471,6 +476,13 @@ function Mesas() {
               <p>R$ {formatarMoeda(mesa.total)}</p>
 
               <small>{mesa.totalItens} itens</small>
+
+              {mesa.atendentes?.length > 0 && (
+                <small className="mesa-atende" title={mesa.atendentes.join(", ")}>
+                  {mesa.atendentes[0]}
+                  {mesa.atendentes.length > 1 ? ` +${mesa.atendentes.length - 1}` : ""}
+                </small>
+              )}
 
               {/* Os 10% na própria lista: o garçom tira de pé, ao lado do cliente, sem abrir a
                   mesa. O valor acima já é o que vai ser cobrado, com ou sem a taxa. */}

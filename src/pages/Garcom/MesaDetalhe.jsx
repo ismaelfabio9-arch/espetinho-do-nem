@@ -88,6 +88,9 @@ function MesaDetalhe() {
   const [pedidoMesa, setPedidoMesa] = useState(null);
   const [pedidoMesaId, setPedidoMesaId] = useState(null);
   const [todosPedidosIds, setTodosPedidosIds] = useState([]); // ✅ CORREÇÃO BUG 4
+  // Quem está atendendo esta mesa: vem carimbado em cada pedido (porNome). O primeiro da lista é
+  // quem abriu a mesa, ou seja, o responsável por ela.
+  const [atendentesMesa, setAtendentesMesa] = useState([]);
   const [mostrarPedidoMesa, setMostrarPedidoMesa] = useState(false);
   const [nomeCliente, setNomeCliente] = useState("");
   // Partes da conta já pagas (mesas/<n>.pagamentos) e a janela da conta parcial.
@@ -247,6 +250,7 @@ function MesaDetalhe() {
         setPedidoMesa(null);
         setPedidoMesaId(null);
         setTodosPedidosIds([]); // ✅ CORREÇÃO BUG 4
+        setAtendentesMesa([]);
         return;
       }
 
@@ -261,12 +265,14 @@ if (pedidosDaMesa.length === 0) {
   setPedidoMesa(null);
   setPedidoMesaId(null);
   setTodosPedidosIds([]);
+  setAtendentesMesa([]);
   return;
 }
 
       // ✅ CORREÇÃO BUG 4: guarda todos os ids, não só o primeiro
       const idsEncontrados = pedidosDaMesa.map((p) => p.id);
       setTodosPedidosIds(idsEncontrados);
+      setAtendentesMesa([...new Set(pedidosDaMesa.map((x) => String(x.porNome || "").trim()).filter(Boolean))]);
 
       // Conta líquida: os lançamentos com os ajustes (− do que foi tirado) já descontados.
       const todosItens = liquidar(pedidosDaMesa.flatMap((pedido) => pedido.itens || []));
@@ -1869,6 +1875,11 @@ if (pedidosDaMesa.length === 0) {
               {nomeCliente || "Nome"}
             </button>
           </h1>
+          {atendentesMesa.length > 0 && (
+            <small className="md-atende">
+              Atende {atendentesMesa.length > 1 ? `${atendentesMesa.slice(0, -1).join(", ")} e ${atendentesMesa[atendentesMesa.length - 1]}` : atendentesMesa[0]}
+            </small>
+          )}
         </div>
         <div className="md-total">
           <small>{jaPagoMesa > 0 ? "Falta" : "Total"}</small>
