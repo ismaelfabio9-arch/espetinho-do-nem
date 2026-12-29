@@ -6,6 +6,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  limit,
   addDoc,
   deleteDoc,
   doc,
@@ -46,9 +47,14 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
   }
 
   useEffect(() => {
+    // Sem limite, esta tela lia o histórico INTEIRO a cada abertura, e ele cresce para sempre:
+    // numa loja com um ano de uso são milhares de leituras por abertura, em cada aparelho. Foi o que
+    // estourou a cota diária do banco e derrubou o WhatsApp, o cardápio e o painel das lojas.
+    // As últimas 300 vendas cobrem o que esta tela serve para: conferir o que foi fechado agora.
     const historicoRef = query(
       collection(db, ...L(), "historicoMesas"),
-      orderBy("finalizadoEm", "desc")
+      orderBy("finalizadoEm", "desc"),
+      limit(300)
     );
 
     const cancelar = onSnapshot(historicoRef, (snapshot) => {
