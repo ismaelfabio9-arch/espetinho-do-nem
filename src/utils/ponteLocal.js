@@ -152,3 +152,25 @@ export async function ponteImprimirCanvas(canvas, destino) {
   if (!r.ok) throw new Error("A ponte de impressão não aceitou a comanda (" + r.status + ").");
   return nela;
 }
+
+// Silêncio do convite da Ponte, compartilhado pelo aviso da abertura e pelo que aparece ao imprimir:
+// "Agora não" num deles cala os dois. Uma semana, porque a janela de impressão volta todo dia.
+const CHAVE_CONVITE = "iftech_ponte_convite_ate";
+const SILENCIO_MS = 7 * 24 * 3600 * 1000;
+
+export function conviteCalado() {
+  try {
+    const ate = Number(localStorage.getItem(CHAVE_CONVITE) || 0);
+    return Boolean(ate) && Date.now() < ate;
+  } catch {
+    return false;
+  }
+}
+
+export function calarConvite() {
+  try {
+    localStorage.setItem(CHAVE_CONVITE, String(Date.now() + SILENCIO_MS));
+  } catch {
+    /* sem armazenamento: vale só até fechar */
+  }
+}

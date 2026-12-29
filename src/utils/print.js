@@ -25,7 +25,7 @@
 // ============================================================
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
-import { SEM_IMPRESSORA, ponteImprimirCanvas, ponteJaVistaAqui, ponteLojaSeparada } from "./ponteLocal";
+import { SEM_IMPRESSORA, calarConvite, conviteCalado, ponteImprimirCanvas, ponteJaVistaAqui, ponteLojaSeparada } from "./ponteLocal";
 import { formatarMoeda } from "./texto";
 import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
@@ -430,12 +430,9 @@ function aviso(texto, cor) {
  * uma impressora só achava que não era com ela e convivia com a janela para sempre. Agora o convite
  * aparece sozinho, na hora em que a janela incomoda, e some de vez quando a Ponte responde.
  */
-const CHAVE_PONTE_CONVITE = "iftech_ponte_convite_ate";
 function ofereceraPonte() {
   try {
-    if (ehCelular() || ponteJaVistaAqui()) return;
-    const ate = Number(localStorage.getItem(CHAVE_PONTE_CONVITE) || 0);
-    if (ate && Date.now() < ate) return;
+    if (ehCelular() || ponteJaVistaAqui() || conviteCalado()) return;
     if (document.getElementById("iftech-ponte-convite")) return;
     const cx = document.createElement("div");
     cx.id = "iftech-ponte-convite";
@@ -463,11 +460,7 @@ function ofereceraPonte() {
     depois.style.cssText = "background:none;border:0;color:#475569;font-weight:700;padding:10px 12px;cursor:pointer";
     // Uma semana de silêncio: lembra de novo porque a janela continua aparecendo todo dia.
     depois.onclick = () => {
-      try {
-        localStorage.setItem(CHAVE_PONTE_CONVITE, String(Date.now() + 7 * 24 * 3600_000));
-      } catch {
-        /* sem armazenamento */
-      }
+      calarConvite();
       cx.remove();
     };
     botoes.append(depois, baixar);
