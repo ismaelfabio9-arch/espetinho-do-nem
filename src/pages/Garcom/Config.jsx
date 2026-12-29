@@ -255,6 +255,8 @@ function Config() {
       for (const d of acabados) await setDoc(doc(db, ...L(), "produtos", d.id), { foraHoje: false, acabouEm: null }, { merge: true });
 
       const horarioFechamento = new Date().toLocaleTimeString("pt-BR");
+      // Guardado para o dono poder reabrir o caixa depois: identifica o fechamento de hoje.
+      let idDoFechamento = "";
       for (const [chave, vendasGrupo] of gruposPorDia) {
         const souDiaAtual = chave === chaveAtual;
         const { totalVendido, totalItens, produtosVendidos } = resumoDoGrupo(vendasGrupo);
@@ -272,7 +274,8 @@ function Config() {
           criadoEm: serverTimestamp(),
         };
 
-        await addDoc(collection(db, ...L(), "historicoDias"), fechamentoDoDia);
+        const refFechamento = await addDoc(collection(db, ...L(), "historicoDias"), fechamentoDoDia);
+        if (souDiaAtual) idDoFechamento = refFechamento.id;
         await addDoc(collection(db, ...L(), "relatorioGerencial"), fechamentoDoDia);
       }
 
@@ -294,6 +297,30 @@ function Config() {
       }
 
       const historicoMesasSnapshot = await getDocs(collection(db, ...L(), "historicoMesas"));
+
+      // Guarda o que o encerramento apaga, para o dono poder reabrir o caixa depois. As vendas já vão
+      // dentro do fechamento; o histórico de mesas e o estoque não iam, e sumiam para sempre. Vai em
+      // pedaços porque um documento do banco não aguenta um dia inteiro de mesas.
+      if (idDoFechamento) {
+        const mesasSalvas = historicoMesasSnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const POR_PEDACO = 80;
+        for (let i = 0; i * POR_PEDACO < mesasSalvas.length; i++) {
+          await setDoc(doc(db, ...L(), "fechamentoGuardado", `${idDoFechamento}_mesas_${i}`), {
+            fechamentoId: idDoFechamento,
+            tipo: "historicoMesas",
+            parte: i,
+            itens: mesasSalvas.slice(i * POR_PEDACO, (i + 1) * POR_PEDACO),
+            criadoEm: new Date().toISOString(),
+          });
+        }
+        await setDoc(doc(db, ...L(), "fechamentoGuardado", `${idDoFechamento}_estoque`), {
+          fechamentoId: idDoFechamento,
+          tipo: "estoque",
+          itens: estoqueSnapshot.docs.map((d) => ({ id: d.id, quantidade: d.data().quantidade ?? 0 })),
+          acabados: acabados.map((d) => d.id),
+          criadoEm: new Date().toISOString(),
+        });
+      }
 
       for (const mesa of historicoMesasSnapshot.docs) {
         await deleteDoc(doc(db, ...L(), "historicoMesas", mesa.id));
