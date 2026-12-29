@@ -7,6 +7,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, onSnapshot, query, where } from "../../firestore";
 import { authDono, dbDono, entrarDono, sairDono } from "../../donoAuth";
 import PainelDonoVisao from "./PainelDonoVisao";
+import ReabrirCaixa from "../../components/ReabrirCaixa";
 import SistemasDoDono from "./SistemasDoDono";
 import { getLoja } from "../../loja";
 import { auth } from "../../firebase";
@@ -194,7 +195,10 @@ export default function PainelDono() {
           <button type="button" className="dono-btn secundario" onClick={fechar}>Sair</button>
         </div>
       ) : (
-        <PainelDonoVisao lojas={lojas} periodo={periodo} setPeriodo={setPeriodo} email={user.email} atualizadoEm={atualizadoEm} onAtualizar={() => carregar(user)} onPdf={() => window.print()} onSair={fechar} />
+        <>
+          <PainelDonoVisao lojas={lojas} periodo={periodo} setPeriodo={setPeriodo} email={user.email} atualizadoEm={atualizadoEm} onAtualizar={() => carregar(user)} onPdf={() => window.print()} onSair={fechar} />
+          <ReabrirCaixa db={dbDono} lojas={lojas.map((l) => ({ id: l.id, nome: l.nome }))} />
+        </>
       )}
       {!user && <p className="dono-rodape no-print"><Link to="/config">Voltar para Configurações</Link></p>}
     </div>

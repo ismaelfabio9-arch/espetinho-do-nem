@@ -65,3 +65,22 @@
 .dono-sistema-btns a, .dono-sistema-btns button { padding: 8px 14px; border-radius: 999px; background: var(--green, #16a34a); color: #fff !important; font-size: 13.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .dono-sistema-btns a + a { background: transparent; color: var(--green, #16a34a) !important; border: 1px solid var(--green, #16a34a); }
 .dono-aqui { padding: 8px 12px; border-radius: 999px; background: var(--bg, #f3f4f6); color: var(--muted); font-size: 13px; font-weight: 700; }
+
+/* Reabrir o caixa: o dono desfaz um encerramento feito sem querer. */
+.dono-reabrir { margin-top: 26px; }
+.dono-reabrir-sub { margin: 0 2px 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.dono-reabrir-ok { margin: 0 2px 12px; padding: 12px 14px; border-radius: 12px; background: var(--green-bg); color: #14532d; font-size: 13px; font-weight: 700; line-height: 1.5; }
+.dono-reabrir-lista { display: flex; flex-direction: column; gap: 10px; }
+.dono-reabrir-item { padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); display: flex; align-items: center; gap: 12px; }
+.dono-reabrir-item.dia { margin-top: 10px; margin-left: 14px; background: var(--card-2); }
+.dono-reabrir-txt { flex: 1; min-width: 0; }
+.dono-reabrir-txt b { display: block; font-size: 15px; color: var(--text); }
+.dono-reabrir-txt span { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.dono-reabrir-vazio { margin: 10px 0 0 14px; font-size: 13px; color: var(--muted); }
+.dono-reabrir-cx { margin-top: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--border); background: var(--card); }
+.dono-reabrir-cx h3 { margin: 0 0 8px; font-size: 17px; color: var(--text); }
+.dono-reabrir-cx p { margin: 0 0 10px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.dono-reabrir-volta { margin: 0 0 10px; padding: 12px 14px; border-radius: 12px; background: var(--green-bg); color: #14532d; font-size: 13px; line-height: 1.7; }
+.dono-reabrir-aviso { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #fef3c7; color: #78350f; font-size: 13px; line-height: 1.5; }
+.dono-reabrir-acoes { display: flex; gap: 10px; }
+.dono-reabrir-acoes .dono-btn { flex: 1; height: 46px; }
