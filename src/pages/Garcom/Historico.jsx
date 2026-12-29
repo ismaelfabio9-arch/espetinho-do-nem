@@ -16,9 +16,12 @@ import "../../styles/Garcom/Pedidos.css";
 import AbasTipo from "../../components/AbasTipo";
 import { TIPOS_VENDA, contarPorTipo, mesasAtendidas, moeda, resumir, tipoVenda } from "../../utils/tipoVenda";
 import { partesDoItem } from "../../utils/montagem";
+import { textoQuemAtendeu } from "../../utils/quemAtendeu";
+import { useRecurso } from "../../recursos";
 
 
 function Historico({ emRelatorio = false }) {
+  const atendenteLigado = useRecurso("atendente-mesa");
   const [historico, setHistorico] = useState([]);
   const [fechamentoAberto, setFechamentoAberto] = useState(null);
   const [tipo, setTipo] = useState("mesa");
@@ -141,7 +144,7 @@ function Historico({ emRelatorio = false }) {
                                 <button type="button" className="hist-mesa-topo" onClick={() => setMesaAberta(ab ? null : k)} aria-expanded={ab}>
                                   <span className="hist-mesa-num">{m.mesa ?? "?"}</span>
                                   <span className="hist-mesa-info">
-                                    <strong>Mesa {m.mesa}{m.cliente ? ` · ${m.cliente}` : ""}</strong>
+                                    <strong>Mesa {m.mesa}{m.cliente ? ` · ${m.cliente}` : ""}</strong>{atendenteLigado && textoQuemAtendeu(m) ? <small className="hist-atende">{textoQuemAtendeu(m)}</small> : null}
                                     <small>
                                       {[m.horario, m.tempo, `${m.pedidos} ${m.pedidos === 1 ? "pedido" : "pedidos"}`, m.formaPagamento].filter(Boolean).join(" · ")}
                                     </small>

@@ -16,6 +16,7 @@ import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
 import "../../styles/Garcom/Historico.css";
 import AbasTipo from "../../components/AbasTipo";
+import { textoQuemAtendeu } from "../../utils/quemAtendeu";
 import { TIPOS_VENDA, contarPorTipo, moeda, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 import { partesDoItem } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
@@ -24,6 +25,7 @@ import { EmitirNota, abrirArquivoNota, useNotasDasVendas } from "../../component
 // semValores: funcionário da loja com "Equipe não vê valores": vê as mesas fechadas hoje (para restaurar) com o
 // valor de cada mesa (para achar a mesa sem nome), mas sem o total do dia nem o preço de cada item.
 function HistoricoMesas({ emRelatorio = false, semValores = false }) {
+  const atendenteLigado = useRecurso("atendente-mesa");
   const [historico, setHistorico] = useState([]);
   const [mensagem, setMensagem] = useState("");
   const [tipo, setTipo] = useState("mesa");
@@ -147,6 +149,8 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
                       ? `${new Date(mesa.abertaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} às ${new Date(mesa.fechadaEm || mesa.finalizadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · ${Number(mesa.pedidosNaMesa || 1)} ${Number(mesa.pedidosNaMesa || 1) === 1 ? "pedido" : "pedidos"}`
                       : formatarData(mesa.finalizadoEm)}
                   </small>
+                  {/* Quem atendeu: vem da própria venda (atendentes), gravado ao encerrar a mesa. */}
+                  {atendenteLigado && textoQuemAtendeu(mesa) && <small className="hist-atende">{textoQuemAtendeu(mesa)}</small>}
                 </div>
                 {/* O valor de cada mesa aparece também para a equipe: é como acham a mesa sem nome para restaurar. */}
                 <strong>R$ {moeda(mesa.total)}</strong>
