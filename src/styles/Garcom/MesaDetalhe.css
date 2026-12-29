@@ -1350,3 +1350,11 @@ body.dark .btn-viagem.on { color: #fbbf24 !important; }
 
 /* Quem atende esta mesa, logo abaixo do número: o responsável por ela. */
 .md-mesa .md-atende { margin-top: 4px; font-weight: 800; }
+
+/* Fechar a mesa sem receber: cortesia da casa e fiado. */
+.md-sem-pagar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+.md-fiado, .md-cortesia { width: 100%; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--d-card-2, #f1f5f9); text-align: left; }
+.md-fiado label { display: block; font-size: 13px; font-weight: 700; }
+.md-fiado input { width: 100%; margin-top: 6px; }
+.md-fiado-aviso { font-size: 13px; margin: 10px 0 0; }
+.md-fiado-botoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }

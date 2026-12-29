@@ -86,8 +86,10 @@ export function resumoCaixa(caixa, vendas, movs, taxas) {
         taxa,
         caiNaConta: r2(vendido - taxa),
         // O que tem que conferir: gaveta no dinheiro; nas outras, o que passou (Pix no banco, cartão na maquininha).
-        temQueTer: f === "Dinheiro" ? gaveta : f === "Pix" ? r2(vendido - sangriasPix) : vendido,
-        onde: f === "Dinheiro" ? "na gaveta" : f === "Pix" ? "no banco" : f === "Débito" || f === "Crédito" ? "na maquininha" : "",
+        // Fiado não está em lugar nenhum: a venda foi feita, o dinheiro não entrou. Cobrar isso na
+        // conferência faria a gaveta "faltar" todo dia o valor do que foi fiado.
+        temQueTer: f === "Fiado" ? 0 : f === "Dinheiro" ? gaveta : f === "Pix" ? r2(vendido - sangriasPix) : vendido,
+        onde: f === "Fiado" ? "a receber" : f === "Dinheiro" ? "na gaveta" : f === "Pix" ? "no banco" : f === "Débito" || f === "Crédito" ? "na maquininha" : "",
       };
     });
   // Tirou da maquininha: sai do débito e, se não der, do crédito.

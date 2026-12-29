@@ -10,6 +10,7 @@ import { useRecurso } from "../../recursos";
 import { useSouDono } from "../../tenant";
 import Caixa from "./Caixa";
 import HistoricoMesas from "./HistoricoMesas";
+import Fiado from "./Fiado";
 import Historico from "./Historico";
 import RelatorioGerencial from "./RelatorioGerencial";
 import Produtos from "./Produtos";
@@ -45,6 +46,7 @@ export function Vendas() {
         { id: "caixa", nome: "Caixa", recurso: "financas", valores: true, senha: true, tela: () => <Caixa /> },
         { id: "hoje", nome: equipeSemValores ? "Mesas fechadas hoje" : "Pedidos de hoje", tela: () => <HistoricoMesas semValores={equipeSemValores} /> },
         { id: "dias", nome: "Dias anteriores", valores: true, tela: () => <Historico /> },
+        { id: "fiado", nome: "Fiado", recurso: "fiado", valores: true, senha: true, tela: () => <Fiado /> },
         { id: "relatorio", nome: "Relatório", recurso: "relatorios", valores: true, senha: true, tela: () => (completo ? <RelatorioCompleto /> : <RelatorioGerencial />) },
         { id: "mexido", nome: "O que foi mexido", recurso: "registro", soDono: true, senha: true, tela: () => <Registro /> },
       ]}
@@ -101,6 +103,7 @@ export function Dinheiro() {
         padrao="hoje"
         abas={[
           { id: "hoje", antigos: ["lancamentos", "despesas"], nome: "Hoje", senha: !soEquipe, valores: !soEquipe, tela: () => <DinheiroHoje /> },
+          { id: "fiado", nome: "Fiado", recurso: "fiado", valores: true, senha: true, tela: () => <Fiado /> },
           { id: "relatorio", antigos: ["lucro", "pedidos", "dias", "mexido"], nome: "Relatório", valores: true, tela: () => <RelatorioArea /> },
         ]}
       />

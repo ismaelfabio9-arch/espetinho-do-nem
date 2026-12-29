@@ -115,6 +115,12 @@ function MesaDetalhe() {
   const [notificacao, setNotificacao] = useState("");
   const [encerrando, setEncerrando] = useState(false);
   const [mostrarModalEncerrarMesa, setMostrarModalEncerrarMesa] = useState(false);
+  // Cortesia da casa e fiado: pedido de uma loja só (Central da Loja no Admin).
+  const cortesiaLigada = useRecurso("cortesia");
+  const fiadoLigado = useRecurso("fiado");
+  const [pedindoFiado, setPedindoFiado] = useState(false);
+  const [nomeFiado, setNomeFiado] = useState("");
+  const [confirmaCortesia, setConfirmaCortesia] = useState(false);
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
   const [etapaEncerrar, setEtapaEncerrar] = useState("opcoes"); // opcoes | pagamento | pixqr
@@ -1198,7 +1204,7 @@ if (pedidosDaMesa.length === 0) {
     });
   }
 
-  async function encerrarMesa({ emitirComprovante, partes = [], troco = 0, parcelas = 1 }) {
+  async function encerrarMesa({ emitirComprovante, partes = [], troco = 0, parcelas = 1, cortesia = false, fiado = "" }) {
     setEncerrando(true);
     setMostrarModalEncerrarMesa(false);
 
@@ -1236,7 +1242,10 @@ if (pedidosDaMesa.length === 0) {
         ? null
         : [...parciais.map(({ valor, forma, taxaCartao, taxaCartaoPct, quem }) => ({ valor, forma, ...(taxaCartao ? { taxaCartao, taxaCartaoPct } : {}), ...(quem ? { quem } : {}) })), ...agora];
       const formasUsadas = pagamentosFinal ? [...new Set(pagamentosFinal.map((x) => x.forma))] : [];
-      const formaDaVenda = pagamentosFinal ? (formasUsadas.length === 1 ? formasUsadas[0] : "Dividido") : formaPagamento;
+      let formaDaVenda = pagamentosFinal ? (formasUsadas.length === 1 ? formasUsadas[0] : "Dividido") : formaPagamento;
+      // Cortesia e fiado não passam pelas formas de pagamento: ninguém pagou nada agora.
+      if (cortesia) formaDaVenda = "Cortesia";
+      else if (fiado) formaDaVenda = "Fiado";
       const taxaTotal = pagamentosFinal ? Math.round(pagamentosFinal.reduce((t, x) => t + Number(x.taxaCartao || 0), 0) * 100) / 100 : cartao.taxa;
       let taxaPendente = taxaTotal;
 
@@ -1323,9 +1332,12 @@ if (pedidosDaMesa.length === 0) {
       const contaVenda = contaDaMesa({ base: consumoVenda, taxas: servicoCover, pessoas, semServico, semCover });
       const totalVenda = contaVenda.total;
       const totalItensVenda = docsMesa.reduce((s, d) => s + Number(d.totalItens || 0), 0);
-      const pagamentoVenda = pagamentosFinal
-        ? { formaPagamento: formaDaVenda, pagamentos: pagamentosFinal, ...(taxaPendente ? { taxaCartao: taxaPendente } : {}) }
-        : { formaPagamento: formaPagamento || "", ...(taxaPendente ? { taxaCartao: taxaPendente, taxaCartaoPct: cartao.taxaPct } : {}) };
+      const pagamentoVenda =
+        cortesia || fiado
+          ? { formaPagamento: formaDaVenda }
+          : pagamentosFinal
+          ? { formaPagamento: formaDaVenda, pagamentos: pagamentosFinal, ...(taxaPendente ? { taxaCartao: taxaPendente } : {}) }
+          : { formaPagamento: formaPagamento || "", ...(taxaPendente ? { taxaCartao: taxaPendente, taxaCartaoPct: cartao.taxaPct } : {}) };
       taxaPendente = 0;
       const finalizadoEm = new Date().toISOString();
       const venda = {
@@ -1344,12 +1356,32 @@ if (pedidosDaMesa.length === 0) {
         ...(contaVenda.cover > 0 ? { cover: contaVenda.cover, coverPessoas: contaVenda.coverPessoas, coverValor: contaVenda.coverValor } : {}),
         ...(contaVenda.servico > 0 || contaVenda.cover > 0 ? { consumo: consumoVenda } : {}),
         totalItens: totalItensVenda,
+        // Cortesia: a casa deu a conta. O total vai zero para não virar faturamento que nunca
+        // entrou, e o valor do que foi dado fica guardado à parte - é custo, não desconto.
+        ...(cortesia ? { total: 0, cortesia: totalVenda } : {}),
+        // Fiado: a venda vale o valor cheio (foi vendido), mas o dinheiro ainda não entrou. Quem
+        // controla o que falta receber é a caderneta, em "fiados".
+        ...(fiado ? { fiado: { nome: fiado, pago: false } } : {}),
         ...pagamentoVenda,
         comprovanteEmitido: Boolean(emitirComprovante),
         ...sessaoMesa,
         finalizadoEm,
       };
       await addDoc(collection(db, ...L(), "vendasDia"), { ...venda, criadoEm: serverTimestamp() });
+      // A caderneta é o que a dona abre para cobrar: fica separada das vendas do dia, que o
+      // encerramento do dia leva embora.
+      if (fiado)
+        await addDoc(collection(db, ...L(), "fiados"), {
+          nome: fiado,
+          valor: totalVenda,
+          mesa: Number(id),
+          titulo: venda.titulo,
+          pago: false,
+          em: finalizadoEm,
+          por: quemFez(),
+          ...(meuNome() ? { porNome: meuNome() } : {}),
+          criadoEm: serverTimestamp(),
+        });
       await addDoc(collection(db, ...L(), "historicoMesas"), {
         ...venda,
         pedidoOriginalId: docsMesa[0]?.id || "",
@@ -1525,6 +1557,68 @@ if (pedidosDaMesa.length === 0) {
             )}
             {valorAPagarEncerrar > 0 && (
               <FormasPagamento valor={valorAPagarEncerrar} partes={partesEncerrar} onChange={setPartesEncerrar} taxas={taxas} />
+            )}
+
+            {valorAPagarEncerrar > 0 && (cortesiaLigada || fiadoLigado) && (
+              <div className="md-sem-pagar">
+                {cortesiaLigada && !pedindoFiado && (
+                  <button type="button" className="ins-btn" disabled={encerrando} onClick={() => setConfirmaCortesia(true)}>
+                    Cortesia da casa
+                  </button>
+                )}
+                {fiadoLigado && !pedindoFiado && (
+                  <button type="button" className="ins-btn" disabled={encerrando} onClick={() => setPedindoFiado(true)}>
+                    Fiado
+                  </button>
+                )}
+                {pedindoFiado && (
+                  <div className="md-fiado">
+                    <label>
+                      Quem está levando fiado
+                      <input autoFocus maxLength={40} placeholder="Nome de quem vai pagar depois" value={nomeFiado} onChange={(e) => setNomeFiado(e.target.value)} />
+                    </label>
+                    <p className="md-fiado-aviso">
+                      A mesa fecha agora com R$ {formatarMoeda(totalGeralMesa)} a receber. O valor não entra na gaveta hoje: fica
+                      na caderneta até a dona dar baixa.
+                    </p>
+                    <div className="md-fiado-botoes">
+                      <button type="button" className="ins-btn" onClick={() => { setPedindoFiado(false); setNomeFiado(""); }} disabled={encerrando}>
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        className="modal-btn confirmar"
+                        disabled={encerrando || nomeFiado.trim().length < 2}
+                        onClick={() => encerrarMesa({ emitirComprovante: comComprovante, fiado: nomeFiado.trim().slice(0, 40) })}
+                      >
+                        {encerrando ? "Encerrando..." : "Anotar e encerrar"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {confirmaCortesia && (
+              <div className="md-cortesia">
+                <p>
+                  A casa vai dar esta conta de <strong>R$ {formatarMoeda(totalGeralMesa)}</strong>. A comida sai do estoque
+                  igual, e o valor aparece como cortesia no relatório - não entra como venda.
+                </p>
+                <div className="md-fiado-botoes">
+                  <button type="button" className="ins-btn" onClick={() => setConfirmaCortesia(false)} disabled={encerrando}>
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="modal-btn confirmar"
+                    disabled={encerrando}
+                    onClick={() => encerrarMesa({ emitirComprovante: comComprovante, cortesia: true })}
+                  >
+                    {encerrando ? "Encerrando..." : "Dar a cortesia"}
+                  </button>
+                </div>
+              </div>
             )}
 
             <div className="modal-acoes">

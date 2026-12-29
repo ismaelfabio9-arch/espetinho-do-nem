@@ -304,3 +304,6 @@ body.dark .pc-despesas li.repetida { background: #3a2a08; }
 .ck-novo { display: flex; gap: 8px; margin-top: 10px; }
 .ck-novo input { flex: 1; min-width: 0; }
 .ck-ok { color: var(--green); font-weight: 700; }
+
+/* Caderneta do fiado. */
+.fia-direita { display: flex; align-items: center; gap: 10px; }
