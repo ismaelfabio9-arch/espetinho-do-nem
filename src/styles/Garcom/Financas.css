@@ -280,3 +280,11 @@ body.dark .pc-despesas li.repetida { background: #3a2a08; }
 .cx-reabrir-acoes { display: flex; gap: 10px; margin-top: 14px; }
 .cx-reabrir-acoes .ins-btn { flex: 1; height: 46px; }
 .cx-reabrir-acoes .cx-reabrir-ok { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Turnos do caixa: quem assumiu cada turno e se bateu no fim do dia. */
+.cx-turnos-escolha { display: flex; gap: 8px; margin: 10px 0 2px; }
+.cx-turnos-escolha .ins-btn { flex: 1; }
+.cx-turnos-escolha .ins-btn.ativo { background: var(--green); border-color: var(--green); color: #fff; }
+.cx-turnos-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--card-2); }
+.cx-turnos-total span { font-size: 13px; color: var(--muted); font-weight: 700; }
+.cx-turnos-total strong { font-size: 15px; color: var(--text); }

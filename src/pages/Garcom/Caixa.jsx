@@ -168,6 +168,19 @@ function Caixa() {
   const carregando = caixas === null || movs === null || hoje === null || dias === null;
   const aberto = (caixas || []).find((c) => c.status === "aberto") || null;
   const fechados = (caixas || []).filter((c) => c.status === "fechado");
+  // Nomes já usados em turnos anteriores: viram sugestão na abertura, sem custar leitura nenhuma.
+  const nomesConhecidos = [...new Set((caixas || []).map((c) => String(c.responsavel || "").trim()).filter(Boolean))].slice(0, 20);
+  // Os caixas de hoje, para a conferência do dia por turno.
+  const diaDe = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
+  const hojeChave = new Date().toLocaleDateString("pt-BR");
+  const doDia = (caixas || []).filter((c) => diaDe(c.abertoEm) === hojeChave).slice().reverse();
+  const somaDia = doDia.reduce(
+    (t, c) => ({
+      vendas: t.vendas + Number(c.resumo?.total || 0),
+      diferenca: t.diferenca + Number(c.diferenca || 0),
+    }),
+    { vendas: 0, diferenca: 0 }
+  );
   const [confirmaReabrir, setConfirmaReabrir] = useState(null);
   const [reabrindo, setReabrindo] = useState(false);
   const [erroReabrir, setErroReabrir] = useState("");
@@ -225,7 +238,38 @@ function Caixa() {
       ) : aberto ? (
         <Aberto caixa={aberto} r={resumoCaixa(aberto, completarPeloRegistro(vendasDoCaixa(aberto, dias, hoje), registro || []), movs, taxas)} vendas={completarPeloRegistro(vendasDoCaixa(aberto, dias, hoje), registro || [])} />
       ) : (
-        <Abrir ultimo={fechados[0]} />
+        <Abrir ultimo={fechados[0]} nomes={nomesConhecidos} />
+      )}
+      {!carregando && !ver && doDia.length > 0 && (
+        <div className="relatorio-documento no-print">
+          <h2>Turnos de hoje</h2>
+          <p className="fin-explica">Cada vez que o caixa é aberto e fechado vira um turno. Aqui dá para ver quanto cada pessoa fez e se bateu.</p>
+          <ul className="fin-despesas cx-turnos">
+            {doDia.map((c) => (
+              <li key={c.id}>
+                <div>
+                  <strong>
+                    {c.turno || "Turno"}
+                    {c.responsavel ? ` · ${c.responsavel}` : ""}
+                  </strong>
+                  <small>
+                    {hora(c.abertoEm)} {c.status === "aberto" ? "· aberto agora" : `até ${hora(c.fechadoEm)}`}
+                    {c.status !== "aberto" ? ` · vendas ${R(c.resumo?.total || 0)} · na gaveta ${R(c.contado || 0)}` : ""}
+                  </small>
+                </div>
+                <span className={`fin-valor ${c.status === "aberto" ? "" : Number(c.diferenca) < 0 ? "fin-neg" : Number(c.diferenca) > 0 ? "fin-pos" : ""}`}>
+                  {c.status === "aberto" ? "Em andamento" : Number(c.diferenca) === 0 ? "Bateu" : Number(c.diferenca) > 0 ? `Sobrou ${R(c.diferenca)}` : `Faltou ${R(-c.diferenca)}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="cx-turnos-total">
+            <span>Dia inteiro</span>
+            <strong>
+              {R(somaDia.vendas)} · {somaDia.diferenca === 0 ? "bateu" : somaDia.diferenca > 0 ? `sobrou ${R(somaDia.diferenca)}` : `faltou ${R(-somaDia.diferenca)}`}
+            </strong>
+          </p>
+        </div>
       )}
       {!carregando && !ver && fechados.length > 0 && (
         <div className="relatorio-documento no-print">
@@ -275,17 +319,33 @@ function Caixa() {
   );
 }
 
-export function Abrir({ ultimo, onAberto }) {
+// Turno sugerido pela hora, só para o botão já vir marcado: quem abre o caixa pode trocar.
+const turnoDaHora = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Manhã" : h < 17 ? "Tarde" : "Noite";
+};
+
+export function Abrir({ ultimo, onAberto, nomes = [] }) {
   const sugerido = ultimo ? Math.max(0, Number(ultimo.contado || 0) - Number(ultimo.retiradoNoFechamento || 0)) : 0;
   const [valor, setValor] = useState("");
+  const [turno, setTurno] = useState(turnoDaHora());
+  const [responsavel, setResponsavel] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   async function abrir(e) {
     e.preventDefault();
     setSalvando(true);
     try {
-      await addDoc(collection(db, ...L(), "caixas"), { status: "aberto", abertoEm: new Date().toISOString(), abertoPor: quem(), valorInicial: lerValor(valor), criadoEm: serverTimestamp() });
-      registrar({ area: "dinheiro", acao: "Abriu o caixa", texto: `Caixa aberto com R$ ${lerValor(valor).toFixed(2).replace(".", ",")} de troco`, valor: lerValor(valor) });
+      // Turno e responsável ficam no caixa, não no aparelho: duas pessoas que usam o mesmo notebook
+      // continuam separadas na conferência do dia.
+      const quemFica = responsavel.trim().slice(0, 40);
+      await addDoc(collection(db, ...L(), "caixas"), { status: "aberto", abertoEm: new Date().toISOString(), abertoPor: quem(), turno, responsavel: quemFica, valorInicial: lerValor(valor), criadoEm: serverTimestamp() });
+      registrar({
+        area: "dinheiro",
+        acao: "Abriu o caixa",
+        texto: `Caixa aberto com R$ ${lerValor(valor).toFixed(2).replace(".", ",")} de troco · turno ${turno}${quemFica ? ` · ${quemFica}` : ""}`,
+        valor: lerValor(valor),
+      });
       onAberto?.();
     } catch {
       setErro("Não foi possível abrir. Confira a internet.");
@@ -304,6 +364,16 @@ export function Abrir({ ultimo, onAberto }) {
           Troco na gaveta (R$)
           <input autoFocus inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
         </label>
+        <label className="fin-largo">
+          Quem fica no caixa
+          <input list="cx-nomes" placeholder="Nome de quem assume o turno" value={responsavel} onChange={(e) => setResponsavel(e.target.value)} />
+          <datalist id="cx-nomes">{nomes.map((n) => <option key={n} value={n} />)}</datalist>
+        </label>
+      </div>
+      <div className="cx-turnos-escolha" role="group" aria-label="Turno">
+        {["Manhã", "Tarde", "Noite"].map((t) => (
+          <button key={t} type="button" className={`ins-btn${turno === t ? " ativo" : ""}`} onClick={() => setTurno(t)}>{t}</button>
+        ))}
       </div>
       {erro && <p className="fin-erro">{erro}</p>}
       <button className="btn-verde" disabled={salvando}>{salvando ? <><span className="girando" aria-hidden="true" />Abrindo…</> : "Abrir caixa"}</button>
