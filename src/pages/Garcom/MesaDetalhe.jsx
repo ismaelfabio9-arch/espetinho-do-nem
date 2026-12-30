@@ -116,6 +116,9 @@ function MesaDetalhe() {
   const [encerrando, setEncerrando] = useState(false);
   const [mostrarModalEncerrarMesa, setMostrarModalEncerrarMesa] = useState(false);
   // Cortesia da casa e fiado: pedido de uma loja só (Central da Loja no Admin).
+  // Pedido da Chef Baguette: os botões de dinheiro juntos numa janela "Conta". Desligada em todas
+  // as outras lojas, onde a tela da mesa segue com cada botão no seu lugar.
+  const contaJanela = useRecurso("conta-janela");
   const cortesiaLigada = useRecurso("cortesia");
   const fiadoLigado = useRecurso("fiado");
   const [pedindoFiado, setPedindoFiado] = useState(false);
@@ -1989,22 +1992,87 @@ if (pedidosDaMesa.length === 0) {
         </div>
       </div>
 
-      {/* Dois botões, não cinco. A pilha de tracejados iguais tapava o Total e crescia a cada
-          coisa nova; o que é da conta (parcial, imprimir, desconto, taxa, cover) mora dentro de
-          "Conta". Trocar de mesa fica fora: não é dinheiro, e é o único atalho do dia a dia. */}
+      {/* Dois modelos de botões, por loja (chave "conta-janela"):
+          LIGADA: dois botões. A pilha de tracejados iguais tinha virado cinco e tapava o Total; o
+          que é da conta (parcial, imprimir, desconto, taxa, cover) mora dentro de "Conta".
+          DESLIGADA (o padrão): cada coisa no seu botão, como sempre foi. No computador a janela a
+          mais atrapalha quem imprime comanda e faz conta parcial o tempo todo. */}
       <div className="md-acoes">
       {/* Quem está lançando: aparelho de bar passa de mão em mão. */}
       <QuemSou />
+      {contaJanela ? (
+        <>
+          {totalItensMesa > 0 && (
+            <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(true)}>
+              {jaPagoMesa > 0 ? `Conta · falta R$ ${formatarMoeda(faltaGeralMesa)}` : `Conta · R$ ${formatarMoeda(totalGeralMesa)}`}
+            </button>
+          )}
+
+          {totalItensMesa > 0 && (
+            <button type="button" className="btn-imprimir-comanda" onClick={() => setTrocarMesa({ numero: "", erro: "", indo: false, ocupada: null })}>
+              Trocar de mesa
+            </button>
+          )}
+        </>
+      ) : (
+        <>
       {totalItensMesa > 0 && (
-        <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(true)}>
-          {jaPagoMesa > 0 ? `Conta · falta R$ ${formatarMoeda(faltaGeralMesa)}` : `Conta · R$ ${formatarMoeda(totalGeralMesa)}`}
+        <button type="button" className="btn-imprimir-comanda" onClick={() => setContaParcial(true)}>
+          Conta parcial (caixa){pagamentosMesa.length ? ` · falta R$ ${formatarMoeda(faltaDaConta(totalContaMesa, pagamentosMesa))}` : ""}
         </button>
+      )}
+
+      {/* Nenhum botão desta tela vai para a cozinha: a comanda da cozinha sai ao salvar o pedido.
+          Aqui é tudo impressora do caixa, e está escrito em cada botão. */}
+      {configImpressora.habilitada && totalItensMesa > 0 && (
+        <button className="btn-imprimir-comanda" onClick={imprimirComandaManual} data-atalho="F1">
+          Imprimir comanda (caixa)
+        </button>
+      )}
+
+      {totalItensMesa > 0 && (
+        <button type="button" className="btn-imprimir-comanda" onClick={() => pedirSenha(abrirDesconto)}>
+          {descontoValor > 0 ? `Desconto · − R$ ${formatarMoeda(descontoValor)}` : "Desconto"}
+        </button>
+      )}
+
+      {/* Os 10% e o cover ficam AQUI, junto do Desconto, e não escondidos dentro de "Ver pedido":
+          é nesta tela que o garçom mexe na conta. Só aparecem quando a loja cobra. */}
+      {servicoCover.servico.ligado && totalItensMesa > 0 && (
+        <button
+          type="button"
+          className="btn-imprimir-comanda"
+          onClick={() => salvarNaMesa({ semServico: !semServico }, semServico ? "Pôs os 10% na conta" : "Tirou os 10% da conta")}
+          aria-pressed={!semServico}
+        >
+          {semServico
+            ? "Taxa de serviço: cliente não vai pagar · pôr de volta"
+            : `Taxa de serviço (${String(servicoCover.servico.pct).replace(".", ",")}%) · R$ ${formatarMoeda(contaGeralMesa.servico)} · tirar`}
+        </button>
+      )}
+
+      {coverVale && totalItensMesa > 0 && (
+        <div className="md-cover-linha">
+          <span>Pessoas na mesa (cover)</span>
+          <button type="button" onClick={() => salvarNaMesa({ pessoas: Math.max(0, pessoas - 1) })} aria-label="Menos uma pessoa">−</button>
+          <strong>{pessoas}</strong>
+          <button type="button" onClick={() => salvarNaMesa({ pessoas: pessoas + 1 })} aria-label="Mais uma pessoa">+</button>
+          <button
+            type="button"
+            className="md-cover-tirar"
+            onClick={() => salvarNaMesa({ semCover: !semCover }, semCover ? "Pôs o cover na conta" : "Tirou o cover da conta")}
+          >
+            {semCover ? "pôr de volta" : "tirar"}
+          </button>
+        </div>
       )}
 
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setTrocarMesa({ numero: "", erro: "", indo: false, ocupada: null })}>
           Trocar de mesa
         </button>
+      )}
+        </>
       )}
       </div>
 
