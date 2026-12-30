@@ -191,6 +191,50 @@ export function calarConvite() {
 // mesasLojas/<loja>/ponte/<aparelho> { em, tem, cozinha, balcao, separadas, nome }. Coleção própria
 // de propósito: as regras só deixam o DONO gravar em "configuracoes", e quem encontra a Ponte é o
 // aparelho do caixa, que é da equipe.
+const CHAVE_APARELHO = "iftech_aparelho";
+const CHAVE_LIMPOU_EMAIL = "iftech_ponte_limpou_email";
+
+/**
+ * Nome deste computador no banco. Antes isto era o e-mail de quem estava logado, e aí dois
+ * computadores da mesma loja com o mesmo login escreviam no MESMO documento: o que não tinha a
+ * Ponte apagava o carimbo do que tinha, e a loja aparecia como "Sem Ponte" com a Ponte instalada
+ * e imprimindo do lado. Agora cada computador tem o seu, sorteado uma vez e guardado aqui.
+ */
+export function idAparelho() {
+  let id = "";
+  try {
+    id = localStorage.getItem(CHAVE_APARELHO) || "";
+  } catch {
+    return ""; // sem localStorage não dá para ter identidade estável: melhor não carimbar nada
+  }
+  if (!id) {
+    id =
+      (window.crypto && window.crypto.randomUUID && window.crypto.randomUUID()) ||
+      "pc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try {
+      localStorage.setItem(CHAVE_APARELHO, id);
+    } catch {
+      return "";
+    }
+  }
+  return id;
+}
+
+/**
+ * Apaga, uma vez só, o carimbo antigo guardado pelo e-mail. Sem isto ele ficaria para sempre no
+ * banco dizendo "tem Ponte" de um computador que ninguém sabe qual é, e a lista do Admin
+ * continuaria verde mesmo depois de a Ponte sumir da loja.
+ */
+async function limparCarimboAntigo(db, doc, deleteDoc, chaveEmail, email) {
+  try {
+    if (localStorage.getItem(CHAVE_LIMPOU_EMAIL) === "1") return;
+    await deleteDoc(doc(db, ...L(), "ponte", chaveEmail(email)));
+    localStorage.setItem(CHAVE_LIMPOU_EMAIL, "1");
+  } catch {
+    // Sem permissão ou sem rede: tenta na próxima vez. O carimbo velho não atrapalha o novo.
+  }
+}
+
 const CHAVE_AVISO = "iftech_ponte_avisado";
 const REAVISAR_MS = 12 * 3600 * 1000;
 
@@ -206,7 +250,7 @@ export async function registrarPonte(status) {
   // escrita por vez.
   if (marca && marca.tem === tem && Date.now() - Number(marca.em || 0) < REAVISAR_MS) return;
   try {
-    const [{ doc, setDoc, serverTimestamp }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
+    const [{ doc, setDoc, deleteDoc, serverTimestamp }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
       import("../firestore"),
       import("../firebase"),
       import("./quem"),
@@ -214,9 +258,11 @@ export async function registrarPonte(status) {
     ]);
     const { db, auth } = fb || {};
     const email = String(auth?.currentUser?.email || "");
-    if (!db || !email) return;
+    const aparelho = idAparelho();
+    if (!db || !email || !aparelho) return;
+    await limparCarimboAntigo(db, doc, deleteDoc, chaveEmail, email);
     await setDoc(
-      doc(db, ...L(), "ponte", chaveEmail(email)),
+      doc(db, ...L(), "ponte", aparelho),
       {
         tem,
         cozinha: Boolean(status?.cozinha),
@@ -250,17 +296,17 @@ export async function registrarJanela(abriu) {
   }
   if (marca && marca.abriu === abriu && Date.now() - Number(marca.em || 0) < REAVISAR_MS) return;
   try {
-    const [{ doc, setDoc }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
+    const [{ doc, setDoc }, fb, { meuNome }] = await Promise.all([
       import("../firestore"),
       import("../firebase"),
-      import("./quem"),
       import("./quemSou"),
     ]);
     const { db, auth } = fb || {};
     const email = String(auth?.currentUser?.email || "");
-    if (!db || !email) return;
+    const aparelho = idAparelho();
+    if (!db || !email || !aparelho) return;
     await setDoc(
-      doc(db, ...L(), "ponte", chaveEmail(email)),
+      doc(db, ...L(), "ponte", aparelho),
       {
         janela: abriu,
         janelaEm: new Date().toISOString(),
