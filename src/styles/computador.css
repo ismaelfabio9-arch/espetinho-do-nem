@@ -82,9 +82,12 @@
   /* ---------- Mesa: cardápio à esquerda (rola por dentro), comanda fixa à direita ---------- */
   html body .mesa-page.md-pagina { height: 100dvh; min-height: 0; box-sizing: border-box; overflow-y: auto; padding-top: 14px !important; padding-bottom: 14px !important; grid-template-rows: auto auto auto minmax(0, 1fr); align-items: stretch; }
   html body .md-pagina > .md-topo { grid-row: 1; margin-bottom: 8px; }
-  html body .md-pagina > .md-acoes { grid-row: 2; display: flex; gap: 8px; margin-bottom: 4px; }
+  /* Lado a lado; com os botões soltos são seis, então quebram em mais de uma linha em vez de
+     ficarem espremidos. O cover não é botão: ocupa a linha dele. */
+  html body .md-pagina > .md-acoes { grid-row: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
   html body .md-pagina > .md-acoes:empty { display: none; }
-  html body .md-pagina > .md-acoes .btn-imprimir-comanda { flex: 1; margin: 0; padding-top: 9px; padding-bottom: 9px; }
+  html body .md-pagina > .md-acoes .btn-imprimir-comanda { flex: 1 1 210px; margin: 0; padding-top: 9px; padding-bottom: 9px; }
+  html body .md-pagina > .md-acoes .md-cover-linha { flex: 1 0 100%; margin: 0; }
   html body .md-pagina > .titulo-secao-linha { grid-row: 3; margin-top: 4px; margin-bottom: 6px; }
   html body .md-pagina > .titulo-secao-linha .titulo-secao { font-size: 18px; margin: 0; }
   html body .md-pagina > .rapido { grid-row: 4; }

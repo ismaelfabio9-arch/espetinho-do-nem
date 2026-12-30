@@ -116,9 +116,9 @@ function MesaDetalhe() {
   const [encerrando, setEncerrando] = useState(false);
   const [mostrarModalEncerrarMesa, setMostrarModalEncerrarMesa] = useState(false);
   // Cortesia da casa e fiado: pedido de uma loja só (Central da Loja no Admin).
-  // Pedido da Chef Baguette: os botões de dinheiro juntos numa janela "Conta". Desligada em todas
-  // as outras lojas, onde a tela da mesa segue com cada botão no seu lugar.
-  const contaJanela = useRecurso("conta-janela");
+  // Pedido da Chef Baguette: cada botão de dinheiro no seu lugar, fora da janela "Conta". Nas
+  // outras lojas fica desligada, e a tela segue com os dois botões e a janela.
+  const botoesSoltos = useRecurso("botoes-soltos");
   const cortesiaLigada = useRecurso("cortesia");
   const fiadoLigado = useRecurso("fiado");
   const [pedindoFiado, setPedindoFiado] = useState(false);
@@ -1992,15 +1992,16 @@ if (pedidosDaMesa.length === 0) {
         </div>
       </div>
 
-      {/* Dois modelos de botões, por loja (chave "conta-janela"):
-          LIGADA: dois botões. A pilha de tracejados iguais tinha virado cinco e tapava o Total; o
-          que é da conta (parcial, imprimir, desconto, taxa, cover) mora dentro de "Conta".
-          DESLIGADA (o padrão): cada coisa no seu botão, como sempre foi. No computador a janela a
-          mais atrapalha quem imprime comanda e faz conta parcial o tempo todo. */}
+      {/* Dois modelos de botões, por loja (chave "botoes-soltos"):
+          DESLIGADA (o padrão): dois botões. A pilha de tracejados iguais tinha virado cinco e
+          tapava o Total; o que é da conta (parcial, imprimir, desconto, taxa, cover) mora dentro
+          de "Conta".
+          LIGADA: cada coisa no seu botão, como era antes da janela. Quem imprime comanda e faz
+          conta parcial o tempo todo perde um clique em cada uma com a janela no meio. */}
       <div className="md-acoes">
       {/* Quem está lançando: aparelho de bar passa de mão em mão. */}
       <QuemSou />
-      {contaJanela ? (
+      {!botoesSoltos ? (
         <>
           {totalItensMesa > 0 && (
             <button type="button" className="btn-imprimir-comanda" onClick={() => setJanelaConta(true)}>
