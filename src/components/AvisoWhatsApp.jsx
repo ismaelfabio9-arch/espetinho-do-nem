@@ -76,7 +76,11 @@ export default function AvisoWhatsApp() {
       <span className="ai-txt">
         <strong>O WhatsApp da loja desconectou</strong>
         <span>Os clientes pararam de receber os avisos de pedido{desde ? `. Caiu ${desde}` : ""}.</span>
-        <span>Acontece quando o aparelho é desconectado no celular, ou o WhatsApp fica muito tempo fechado.</span>
+        <span>
+          {situacao.motivo === "nao-voltou"
+            ? "O sistema tentou reconectar por mais de três horas e não conseguiu. Agora só reconectando pelo celular."
+            : "Acontece quando o aparelho é desconectado no celular, ou o WhatsApp fica muito tempo fechado."}
+        </span>
       </span>
       <Link className="wa-reconectar" to="/config">
         Reconectar

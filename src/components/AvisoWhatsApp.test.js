@@ -43,3 +43,10 @@ test("chamada recusada (quem está na tela não é o dono): nenhuma faixa", asyn
   const { container } = mostrar();
   await waitFor(() => expect(container.querySelector(".aviso-caixa")).toBeNull());
 });
+
+test("desistiu de religar: diz que tentou e não conseguiu", async () => {
+  mockResposta = { ok: true, caiu: "derrubado", motivo: "nao-voltou", caiuEm: Date.now() - 30 * 60000 };
+  mostrar();
+  await screen.findByText(/tentou reconectar por mais de três horas/);
+  expect(screen.getByRole("link", { name: "Reconectar" }).getAttribute("href")).toBe("/config");
+});
