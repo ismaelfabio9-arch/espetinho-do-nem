@@ -29,6 +29,7 @@ import { useSouDono } from "../../tenant";
 import AvisoCaixa from "../../components/AvisoCaixa";
 import AvisoPonte from "../../components/AvisoPonte";
 import AvisoImpressora from "../../components/AvisoImpressora";
+import AvisoWhatsApp from "../../components/AvisoWhatsApp";
 import AvisoVencimento from "../../components/AvisoVencimento";
 import { meuNome } from "../../utils/quemSou";
 import { quemFez } from "../../utils/registro";
@@ -659,6 +660,7 @@ function Dashboard() {
       </header>
 
       <AvisoVencimento />
+      <AvisoWhatsApp />
       <AvisoImpressora />
       <AvisoCaixa />
       <AvisoImpressoraBt />

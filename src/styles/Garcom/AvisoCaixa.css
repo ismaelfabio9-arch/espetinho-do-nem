@@ -22,3 +22,13 @@
 .aviso-caixa.impressora .ai-txt strong { display: block; font-size: 15px; margin-bottom: 2px; }
 .aviso-caixa.impressora .ai-txt span { display: block; }
 .aviso-caixa.impressora .ai-passos { margin-top: 8px; opacity: 0.95; }
+
+/* WhatsApp automático caído. Vermelho só quando a loja precisa agir: na queda passageira o vigia
+   religa sozinho, e alarmar ali faria alguém mexer na conexão no meio da reconexão. */
+.aviso-caixa.wa-caiu { background: #fee2e2; border: 1px solid #fca5a5; align-items: flex-start; }
+.aviso-caixa.wa-caiu, .aviso-caixa.wa-caiu .ai-txt, .aviso-caixa.wa-caiu strong, .aviso-caixa.wa-caiu .ai-txt span { color: #991b1b !important; }
+.aviso-caixa.wa-voltando { background: #fef3c7; border: 1px solid #fcd34d; align-items: flex-start; }
+.aviso-caixa.wa-voltando, .aviso-caixa.wa-voltando .ai-txt, .aviso-caixa.wa-voltando strong, .aviso-caixa.wa-voltando .ai-txt span { color: #92400e !important; }
+.aviso-caixa.wa-caiu .ai-txt strong, .aviso-caixa.wa-voltando .ai-txt strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.aviso-caixa.wa-caiu .ai-txt span, .aviso-caixa.wa-voltando .ai-txt span { display: block; }
+.wa-reconectar { white-space: nowrap; flex: none; border-radius: 10px; padding: 8px 14px; background: #991b1b; color: #fff !important; font-weight: 800; font-size: 14px; text-decoration: none; }
