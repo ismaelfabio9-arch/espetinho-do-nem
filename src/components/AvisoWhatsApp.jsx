@@ -78,7 +78,7 @@ export default function AvisoWhatsApp() {
         <span>Os clientes pararam de receber os avisos de pedido{desde ? `. Caiu ${desde}` : ""}.</span>
         <span>
           {situacao.motivo === "nao-voltou"
-            ? "O sistema tentou reconectar por mais de três horas e não conseguiu. Agora só reconectando pelo celular."
+            ? "O sistema tentou reconectar por mais de três horas e não conseguiu. Ele volta a tentar sozinho mais tarde, mas o mais rápido é reconectar pelo celular."
             : "Acontece quando o aparelho é desconectado no celular, ou o WhatsApp fica muito tempo fechado."}
         </span>
       </span>

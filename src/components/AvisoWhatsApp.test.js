@@ -48,5 +48,6 @@ test("desistiu de religar: diz que tentou e não conseguiu", async () => {
   mockResposta = { ok: true, caiu: "derrubado", motivo: "nao-voltou", caiuEm: Date.now() - 30 * 60000 };
   mostrar();
   await screen.findByText(/tentou reconectar por mais de três horas/);
+  expect(screen.getByText(/volta a tentar sozinho mais tarde/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Reconectar" }).getAttribute("href")).toBe("/config");
 });
