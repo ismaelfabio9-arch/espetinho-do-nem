@@ -23,11 +23,11 @@ export default function AvisoPonte() {
     const calado = ponteJaVistaAqui() || conviteCalado();
     ponteStatus().then(
       (s) => {
-        registrarPonte(s);
+        Promise.resolve(registrarPonte(s)).catch(() => {});
         if (vivo && !calado) setMostrar(!s);
       },
       () => {
-        registrarPonte(null);
+        Promise.resolve(registrarPonte(null)).catch(() => {});
         if (vivo && !calado) setMostrar(true);
       }
     );

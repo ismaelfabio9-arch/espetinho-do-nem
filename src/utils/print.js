@@ -25,7 +25,7 @@
 // ============================================================
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
-import { SEM_IMPRESSORA, calarConvite, conviteCalado, ponteImprimirCanvas, ponteJaVistaAqui, ponteLojaSeparada } from "./ponteLocal";
+import { SEM_IMPRESSORA, calarConvite, conviteCalado, ponteImprimirCanvas, ponteJaVistaAqui, ponteLojaSeparada, registrarJanela } from "./ponteLocal";
 import { formatarMoeda } from "./texto";
 import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
@@ -910,10 +910,15 @@ export function imprimirAqui(conteudoHTML, larguraPapel = "58mm", semJanela = fa
         var inicio = Date.now();
         if (!quadro) fecharAoVoltar();
         janela.print();
+        var levou = Date.now() - inicio;
+        // No computador o print() só volta quando a pessoa imprime ou cancela: demorar quer dizer
+        // que a janela apareceu. Com o atalho --kiosk-printing ele volta na hora. No celular volta
+        // na hora sempre, então ali a medida não diz nada e não é registrada.
+        if (!ehCelular()) Promise.resolve(registrarJanela(levou >= 700)).catch(function () {});
         resolve(true);
         // No computador o print() espera a pessoa imprimir ou cancelar: aí já fecha sozinho.
         // No celular ele volta na hora (a tela de impressão abre por cima): fecha quando a pessoa volta dela.
-        if (!quadro && Date.now() - inicio > 700) setTimeout(voltarAoSistema, 300);
+        if (!quadro && levou > 700) setTimeout(voltarAoSistema, 300);
       } catch (e) {
         resolve(false);
       }

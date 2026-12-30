@@ -196,16 +196,16 @@ export async function registrarPonte(status) {
   // Grava de novo só quando muda de estado ou passa meio dia: abrir o sistema não pode virar uma
   // escrita por vez.
   if (marca && marca.tem === tem && Date.now() - Number(marca.em || 0) < REAVISAR_MS) return;
-  const [{ doc, setDoc, serverTimestamp }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
-    import("../firestore"),
-    import("../firebase"),
-    import("./quem"),
-    import("./quemSou"),
-  ]);
-  const { db, auth } = fb;
-  const email = String(auth.currentUser?.email || "");
-  if (!email) return;
   try {
+    const [{ doc, setDoc, serverTimestamp }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
+      import("../firestore"),
+      import("../firebase"),
+      import("./quem"),
+      import("./quemSou"),
+    ]);
+    const { db, auth } = fb || {};
+    const email = String(auth?.currentUser?.email || "");
+    if (!db || !email) return;
     await setDoc(
       doc(db, ...L(), "ponte", chaveEmail(email)),
       {
@@ -222,5 +222,48 @@ export async function registrarPonte(status) {
     localStorage.setItem(CHAVE_AVISO, JSON.stringify({ tem, em: Date.now() }));
   } catch {
     // Sem internet ou sem permissão: não atrapalha a impressão, tenta na próxima abertura.
+  }
+}
+
+// A janela de impressão do Chrome apareceu ou não nesta impressão.
+//
+// Serve para o caso do atalho com --kiosk-printing: ele imprime sem janela, mas o Chrome descarta a
+// opção do atalho quando já existe outra janela do Chrome aberta. Aí a prévia volta sozinha, sem
+// avisar ninguém, e a loja só reclama dias depois. Aqui isso fica registrado na loja.
+const CHAVE_JANELA = "iftech_ponte_janela";
+
+export async function registrarJanela(abriu) {
+  let marca = null;
+  try {
+    marca = JSON.parse(localStorage.getItem(CHAVE_JANELA) || "null");
+  } catch {
+    marca = null;
+  }
+  if (marca && marca.abriu === abriu && Date.now() - Number(marca.em || 0) < REAVISAR_MS) return;
+  try {
+    const [{ doc, setDoc }, fb, { chaveEmail }, { meuNome }] = await Promise.all([
+      import("../firestore"),
+      import("../firebase"),
+      import("./quem"),
+      import("./quemSou"),
+    ]);
+    const { db, auth } = fb || {};
+    const email = String(auth?.currentUser?.email || "");
+    if (!db || !email) return;
+    await setDoc(
+      doc(db, ...L(), "ponte", chaveEmail(email)),
+      {
+        janela: abriu,
+        janelaEm: new Date().toISOString(),
+        // Uma vez que este computador já imprimiu sem janela, a janela voltando é regressão, não
+        // "nunca foi configurado". São dois problemas diferentes e o atendimento é outro.
+        ...(abriu ? {} : { jaSemJanela: true }),
+        nome: meuNome() || "",
+      },
+      { merge: true }
+    );
+    localStorage.setItem(CHAVE_JANELA, JSON.stringify({ abriu, em: Date.now() }));
+  } catch {
+    // Não atrapalha a impressão: tenta na próxima.
   }
 }
