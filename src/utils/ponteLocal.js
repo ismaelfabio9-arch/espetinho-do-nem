@@ -43,7 +43,16 @@ export async function ponteStatus() {
           // separadas: as duas impressoras escolhidas, cada uma no seu destino. Com uma só, ela
           // atende tudo (loja de uma impressora não tem cozinha e balcão para separar).
           const separadas = typeof d.separadas === "boolean" ? d.separadas : Boolean(d.cozinha && d.balcao);
-          status = { cozinha: Boolean(d.cozinha), balcao: Boolean(d.balcao), separadas };
+          // Motivo: a ponte nova diz se a impressora pode imprimir AGORA (ligada, com papel) e, se
+          // não puder, por quê. A ponte velha não manda esses campos: ali fica tudo vazio e nada é
+          // acusado, que é melhor do que acusar um problema que ninguém pode conferir.
+          status = {
+            cozinha: Boolean(d.cozinha),
+            balcao: Boolean(d.balcao),
+            separadas,
+            cozinhaMotivo: d.cozinha && d.cozinhaOk === false ? String(d.cozinhaMotivo || "A impressora não está pronta") : "",
+            balcaoMotivo: d.balcao && d.balcaoOk === false ? String(d.balcaoMotivo || "A impressora não está pronta") : "",
+          };
           anotarSeparadas(separadas);
           anotarPresente();
         }

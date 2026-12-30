@@ -1998,7 +1998,7 @@ if (pedidosDaMesa.length === 0) {
           de "Conta".
           LIGADA: cada coisa no seu botão, como era antes da janela. Quem imprime comanda e faz
           conta parcial o tempo todo perde um clique em cada uma com a janela no meio. */}
-      <div className="md-acoes">
+      <div className={botoesSoltos ? "md-acoes md-acoes-soltos" : "md-acoes"}>
       {/* Quem está lançando: aparelho de bar passa de mão em mão. */}
       <QuemSou />
       {!botoesSoltos ? (

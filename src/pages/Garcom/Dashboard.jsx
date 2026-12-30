@@ -28,6 +28,7 @@ import { AVISO_PARCIAL, temPagamentoParcial } from "../../utils/contaMesa";
 import { useSouDono } from "../../tenant";
 import AvisoCaixa from "../../components/AvisoCaixa";
 import AvisoPonte from "../../components/AvisoPonte";
+import AvisoImpressora from "../../components/AvisoImpressora";
 import AvisoVencimento from "../../components/AvisoVencimento";
 import { meuNome } from "../../utils/quemSou";
 import { quemFez } from "../../utils/registro";
@@ -658,6 +659,7 @@ function Dashboard() {
       </header>
 
       <AvisoVencimento />
+      <AvisoImpressora />
       <AvisoCaixa />
       <AvisoImpressoraBt />
       <AvisoPonte />
