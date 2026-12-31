@@ -772,7 +772,7 @@ function Fechar({ caixa, r, vendas, cancelar }) {
 /** Cada forma de pagamento num cartão: vendido, quanto tem que ter (e onde), quanto cai na conta e a conferência. */
 function TabelaFormas({ r, conferencia }) {
   return (
-    <ul className="cx-qualforma">
+    <ul className="cx-formas">
       {r.formas.map((f) => {
         const c = conferencia?.[f.nome];
         const d = c?.diferenca;
@@ -994,7 +994,7 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
           <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
             Pode corrigir qualquer uma. A diferença desce sozinha em <strong>{formaAjuste || "—"}</strong> até você digitar nela; toque em outra forma para a diferença cair lá.
           </p>
-          <ul className="cx-qualforma">
+          <ul className="cx-formas">
             {formasEdit.map((f, i) => {
               const ajuste = f.nome === formaAjuste;
               return (
