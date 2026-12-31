@@ -445,3 +445,14 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .qs-fora { display: flex; align-items: flex-start; gap: 9px; margin-top: 10px; font-size: 13px; line-height: 1.35; cursor: pointer; }
 .qs-fora input { margin: 2px 0 0; width: 18px; height: 18px; flex: none; }
 .qs-fora small { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+
+/* Organizar por categoria: lista rolável com um seletor por ingrediente. */
+.org-caixa { max-width: 560px; }
+.org-lista { max-height: 52vh; overflow: auto; margin-top: 6px; }
+.org-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.org-linha:last-child { border-bottom: 0; }
+.org-linha strong { display: block; font-size: 15px; font-weight: 600; }
+.org-linha small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.org-linha select { max-width: 48%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 14px; background: var(--card-2, #f8fafc); color: var(--text); }
+.org-fim { display: flex; gap: 10px; margin-top: 14px; }
+.org-fim button { flex: 1; }

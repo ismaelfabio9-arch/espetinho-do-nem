@@ -1,10 +1,13 @@
 import { L } from "../../loja";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp } from "../../firestore";
+import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, writeBatch } from "../../firestore";
 import { auth, db } from "../../firebase";
 import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, porCategoria, previsao, procurarInsumos, rendimentoDe, SEPARAR_POR, temCampo, textoRende, unidadeDe } from "../../utils/insumos";
 import { NovoInsumo } from "../../components/FichaTecnica";
+import { adivinharCategoria, CATEGORIAS_SUGERIDAS } from "../../utils/categoriaInsumo";
+import { avisar, avisarErro } from "../../utils/aviso";
+import { registrar } from "../../utils/registro";
 import RegistrarPerda from "../../components/RegistrarPerda";
 import { resumoSaidas } from "../../utils/perdas";
 import { periodo } from "../../utils/financas";
@@ -128,6 +131,73 @@ function BarraBusca({ valor, mudar, achados, total, rotulo }) {
   );
 }
 
+/**
+ * Organizar por categoria: o sistema chuta uma categoria pelo nome de cada ingrediente, a pessoa
+ * confere a lista inteira numa tela só e salva de uma vez. O chute é sugestão na tela: nada vai
+ * para o banco antes de tocar em Salvar.
+ */
+function OrganizarCategorias({ insumos, fechar }) {
+  const [escolhas, setEscolhas] = useState(() =>
+    Object.fromEntries((insumos || []).map((i) => [i.id, String(i.categoria || "").trim() || adivinharCategoria(i.nome)]))
+  );
+  const [busca, setBusca] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const achados = procurarInsumos(insumos, busca);
+  // As que a loja já usa entram na lista, para não virar "Bebidas" e "bebida" separados.
+  const opcoes = [...new Set([...CATEGORIAS_SUGERIDAS, ...(insumos || []).map((i) => String(i.categoria || "").trim()).filter(Boolean), ...Object.values(escolhas).filter(Boolean)])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const mudados = (insumos || []).filter((i) => (escolhas[i.id] || "") !== String(i.categoria || "").trim());
+
+  async function salvar() {
+    setSalvando(true);
+    try {
+      // Em lotes de 400: o Firestore não aceita mais de 500 escritas por vez.
+      for (let n = 0; n < mudados.length; n += 400) {
+        const lote = writeBatch(db);
+        mudados.slice(n, n + 400).forEach((i) => lote.update(doc(db, ...L(), "insumos", i.id), { categoria: escolhas[i.id] || "", atualizadoEm: new Date().toISOString() }));
+        await lote.commit();
+      }
+      registrar({ area: "comida", acao: "Organizou os ingredientes por categoria", texto: `${mudados.length} ${mudados.length === 1 ? "ingrediente" : "ingredientes"}`, detalhes: mudados.slice(0, 40).map((i) => `${i.nome}: ${escolhas[i.id] || "sem categoria"}`) });
+      avisar(`✓ ${mudados.length} ${mudados.length === 1 ? "ingrediente organizado" : "ingredientes organizados"}`);
+      fechar();
+    } catch {
+      setSalvando(false);
+      avisarErro("Não foi possível salvar as categorias. Confira a internet e tente de novo.");
+    }
+  }
+
+  return (
+    <div className="ins-modal" role="dialog" aria-modal="true" aria-label="Organizar por categoria" onClick={fechar}>
+      <div className="ins-modal-caixa org-caixa" onClick={(e) => e.stopPropagation()}>
+        <h2>Organizar por categoria</h2>
+        <p className="fin-explica">O sistema chutou uma categoria pelo nome de cada ingrediente. Confira e troque o que estiver errado. Nada é gravado até você tocar em Salvar.</p>
+        <BarraBusca valor={busca} mudar={setBusca} achados={achados.length} total={insumos.length} rotulo="Procurar ingrediente" />
+        <div className="org-lista">
+          {achados.map((i) => (
+            <div key={i.id} className="org-linha">
+              <span>
+                <strong>{i.nome}</strong>
+                <small>{mostrarQtd(i.quantidade, i.unidade)}{String(i.categoria || "").trim() ? ` · hoje: ${i.categoria}` : ""}</small>
+              </span>
+              <select value={escolhas[i.id] || ""} aria-label={`Categoria de ${i.nome}`} onChange={(e) => setEscolhas({ ...escolhas, [i.id]: e.target.value })}>
+                <option value="">Sem categoria</option>
+                {opcoes.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+        <div className="org-fim">
+          <button type="button" className="ins-btn" onClick={fechar}>Fechar</button>
+          <button type="button" className="btn-verde" disabled={salvando || !mudados.length} onClick={salvar}>
+            {salvando ? <><span className="girando" aria-hidden="true" />Salvando…</> : `Salvar categorias${mudados.length ? ` (${mudados.length})` : ""}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Uma linha da lista de ingredientes. Virou componente para a lista poder sair em grupos. */
 function ItemInsumo({ i, prev, setAcao, setPerdaDe, setForm }) {
   const q = Number(i.quantidade || 0);
@@ -181,6 +251,7 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
   const [acao, setAcao] = useState(null); // { insumo, tipo: "compra" | "contagem" }
   const [perdaDe, setPerdaDe] = useState(null); // ingrediente (ou true: escolher na janela)
   const [form, setForm] = useState(null); // { insumo? } novo ou editar
+  const [organizar, setOrganizar] = useState(false);
   return (
     <>
       <div className="relatorio-documento">
@@ -189,6 +260,9 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
           <button type="button" className="btn-verde" onClick={() => setForm({})}>+ Novo ingrediente</button>
         </div>
         <button type="button" className="cu-saida" onClick={() => setPerdaDe(true)}>Saída de alimento</button>
+        {insumos.length > 1 && (
+          <button type="button" className="cu-saida" onClick={() => setOrganizar(true)}>Organizar por categoria</button>
+        )}
         {perdasMes.total > 0 && (
           <button type="button" className="ins-perdas-resumo" onClick={verPerdas}>
             <span>Perdas este mês</span>
@@ -232,6 +306,7 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
 
       {acao && <Movimentar acao={acao} fechar={() => setAcao(null)} />}
       {perdaDe && <RegistrarPerda inicial={perdaDe === true ? {} : { insumo: perdaDe }} fechar={() => setPerdaDe(null)} />}
+      {organizar && <OrganizarCategorias insumos={insumos} fechar={() => setOrganizar(false)} />}
       {form && <NovoInsumo insumos={insumos} editar={form.insumo} fechar={() => setForm(null)} />}
     </>
   );
