@@ -112,3 +112,11 @@ body.dark .historico-mesas-itens {
 
 /* Quem atendeu a mesa, na lista das mesas já fechadas. */
 .hist-atende { display: block; margin-top: 2px; font-weight: 700; opacity: .8; }
+
+/* Reabrir pedido: a confirmação diz tudo que a reabertura desfaz. */
+.hist-reabrir { width: 100%; margin-top: 12px; }
+.reab-lista { text-align: left; background: var(--card-2, #f8fafc); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin: 12px 0; font-size: 14px; line-height: 1.75; }
+.reab-lista b { font-weight: 600; }
+.reab-aviso { font-size: 13px; color: #b91c1c; text-align: left; margin: 0 0 12px; }
+.modal-botoes { display: flex; gap: 10px; }
+.modal-botoes button { flex: 1; }

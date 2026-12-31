@@ -329,6 +329,19 @@ export function notasDaVenda(itens, fichas, nomeDe) {
  * linhas marcadas "só fora do local" não saem. Não mexe no "origem", que o relatório usa.
  */
 export async function baixarInsumos(itens, origem = "venda", noLocal = false) {
+  return moverInsumos(itens, origem, noLocal, -1);
+}
+
+/**
+ * Devolve ao estoque o que uma venda tinha gasto, quando o pedido é reaberto. Conta exatamente a
+ * mesma coisa que a baixa, com o sinal trocado, para não sobrar nem faltar.
+ */
+export async function estornarInsumos(itens, noLocal = false) {
+  return moverInsumos(itens, "estorno", noLocal, 1);
+}
+
+/** sinal -1 tira do estoque (venda), +1 devolve (pedido reaberto). */
+async function moverInsumos(itens, origem = "venda", noLocal = false, sinal = -1) {
   try {
     const ids = [...new Set((itens || []).map((i) => i.produtoId).filter(Boolean))];
     if (!ids.length) return {};
@@ -376,8 +389,8 @@ export async function baixarInsumos(itens, origem = "venda", noLocal = false) {
     const nomes = (itens || []).map(textoDoItem).join(", ").slice(0, 280);
     for (const id of insumoIds) {
       if (!antes[id]) continue;
-      batch.update(doc(db, ...L(), "insumos", id), { quantidade: increment(-consumo[id]), atualizadoEm: agora });
-      batch.set(doc(collection(db, ...L(), "insumosMov")), { insumoId: id, nome: antes[id].nome || "", tipo: origem, qtd: -consumo[id], motivo: nomes, em: agora, criadoEm: serverTimestamp() });
+      batch.update(doc(db, ...L(), "insumos", id), { quantidade: increment(sinal * consumo[id]), atualizadoEm: agora });
+      batch.set(doc(collection(db, ...L(), "insumosMov")), { insumoId: id, nome: antes[id].nome || "", tipo: origem, qtd: sinal * consumo[id], motivo: nomes, em: agora, criadoEm: serverTimestamp() });
     }
     await batch.commit();
     // Registro da dona: o que saiu, o que não saiu e por quê (busca o nome também do que não saiu).
@@ -392,16 +405,16 @@ export async function baixarInsumos(itens, origem = "venda", noLocal = false) {
     const nomeDe = (id) => antes[id]?.nome || nomes2[id] || "ingrediente";
     registrar({
       area: "comida",
-      acao: origem === "venda" ? "Venda baixou o estoque" : "Baixa do estoque",
+      acao: sinal > 0 ? "Pedido reaberto devolveu o estoque" : origem === "venda" ? "Venda baixou o estoque" : "Baixa do estoque",
       texto: nomes,
       detalhes: [
-        ...insumoIds.filter((id) => antes[id]).map((id) => `Saiu ${antes[id].nome}: ${mostrarQtd(consumo[id], antes[id].unidade)}`),
+        ...insumoIds.filter((id) => antes[id]).map((id) => `${sinal > 0 ? "Voltou" : "Saiu"} ${antes[id].nome}: ${mostrarQtd(consumo[id], antes[id].unidade)}`),
         ...insumoIds.filter((id) => !antes[id]).map((id) => `Ingrediente apagado (${id}): não baixou`),
         ...notasDaVenda(itens, fichas, nomeDe),
       ],
     });
-    // Aviso quando passa do mínimo (só na venda que cruzou a linha).
-    for (const id of insumoIds) {
+    // Aviso quando passa do mínimo (só na venda que cruzou a linha; devolver não faz acabar).
+    for (const id of sinal > 0 ? [] : insumoIds) {
       const a = antes[id];
       if (!a) continue;
       const qa = Number(a.quantidade || 0);

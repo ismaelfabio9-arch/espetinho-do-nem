@@ -95,6 +95,15 @@ export default function useFinalizarPedido({ configImpressora, nomesMesas = {}, 
         itens: pedido.itens || [],
         total: pedido.total || 0,
         totalItens: pedido.totalItens || 0,
+        // Guardado para o pedido poder ser reaberto sem a pessoa digitar tudo de novo.
+        ...(pedido.numero ? { numero: pedido.numero } : {}),
+        ...(pedido.subtotal ? { subtotal: pedido.subtotal } : {}),
+        ...(pedido.telefone ? { telefone: pedido.telefone } : {}),
+        ...(pedido.endereco ? { endereco: pedido.endereco } : {}),
+        ...(pedido.referencia ? { referencia: pedido.referencia } : {}),
+        ...(pedido.obs ? { obs: pedido.obs } : {}),
+        ...(pedido.troco ? { troco: pedido.troco } : {}),
+        ...(pedido.por ? { por: pedido.por } : {}),
         ...(pedido.acumulado ? { acumulado: true, viagens: Number(pedido.viagens || 1), lancamentos: Array.isArray(pedido.lancamentos) ? pedido.lancamentos : [] } : {}),
         ...(pedido.pagamentoOnline && pedido.paggpixId
           ? { pagamentoOnline: true, pago: pedido.pago === true, paggpixId: pedido.paggpixId, ...(pedido.cobradoPix ? { cobradoPix: pedido.cobradoPix } : {}) }

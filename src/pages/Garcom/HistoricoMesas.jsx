@@ -7,10 +7,11 @@ import {
   query,
   orderBy,
   limit,
-  addDoc,
-  deleteDoc,
   doc,
+  getDocs,
   serverTimestamp,
+  where,
+  writeBatch,
 } from "../../firestore";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
@@ -20,6 +21,10 @@ import { textoQuemAtendeu } from "../../utils/quemAtendeu";
 import { TIPOS_VENDA, contarPorTipo, moeda, qtdItem, resumir, tipoVenda } from "../../utils/tipoVenda";
 import { partesDoItem } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
+import { pedidoDeVolta, podeReabrir } from "../../utils/reabrir";
+import { estornarInsumos } from "../../utils/insumos";
+import { registrar } from "../../utils/registro";
+import { avisar, avisarErro } from "../../utils/aviso";
 import { EmitirNota, abrirArquivoNota, useNotasDasVendas } from "../../components/NotaFiscal";
 
 // semValores: funcionário da loja com "Equipe não vê valores": vê as mesas fechadas hoje (para restaurar) com o
@@ -28,6 +33,8 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
   const atendenteLigado = useRecurso("atendente-mesa");
   const [historico, setHistorico] = useState([]);
   const [mensagem, setMensagem] = useState("");
+  const [reabrindo, setReabrindo] = useState("");
+  const [confirmar, setConfirmar] = useState(null);
   const [tipo, setTipo] = useState("mesa");
   // Nota fiscal (só nas lojas que pediram): botão "Emitir nota" em cada pedido finalizado.
   const notaLigada = useRecurso("nota-fiscal") && MULTI && !semValores && !emRelatorio;
@@ -71,27 +78,46 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
     return () => cancelar();
   }, []);
 
-  async function restaurarMesa(mesa) {
+  /**
+   * Devolve um pedido finalizado para a lista, desfazendo a finalização inteira: a venda sai do
+   * caixa do dia, o histórico some e os ingredientes voltam. Tudo que mexe em dinheiro vai em um
+   * lote só: ou as três coisas acontecem, ou nenhuma. Senão o dia fecharia contando duas vezes.
+   */
+  async function restaurarMesa(venda) {
+    if (reabrindo) return;
+    if (!podeReabrir(venda)) {
+      avisarErro("Só dá para reabrir pedido de hoje. O caixa dos dias anteriores já foi fechado.");
+      return;
+    }
+    setReabrindo(venda.id);
     try {
-      await addDoc(collection(db, ...L(), "pedidos"), {
-        tipo: mesa.origem || "mesa",
-        mesa: mesa.mesa || null,
-        titulo: mesa.titulo || `Mesa ${mesa.mesa}`,
-        itens: mesa.itens || [],
-        total: mesa.total || 0,
-        totalItens: mesa.totalItens || 0,
-        status: "aberto",
-        salvoEm: new Date().toISOString(),
-        restauradoEm: new Date().toISOString(),
-        criadoEm: serverTimestamp(),
+      // A venda no caixa do dia é a cópia desta, gravada no mesmo instante: acha pelo horário.
+      const noCaixa = venda.finalizadoEm
+        ? await getDocs(query(collection(db, ...L(), "vendasDia"), where("finalizadoEm", "==", venda.finalizadoEm)))
+        : { docs: [] };
+      const lote = writeBatch(db);
+      lote.set(doc(collection(db, ...L(), "pedidos")), { ...pedidoDeVolta(venda), criadoEm: serverTimestamp() });
+      noCaixa.docs.forEach((d) => lote.delete(d.ref));
+      lote.delete(doc(db, ...L(), "historicoMesas", venda.id));
+      await lote.commit();
+      // Fora do lote: a devolução do estoque tem lote próprio, e errar nela não desfaz o resto.
+      await estornarInsumos(venda.itens || [], (venda.origem || "") === "mesa");
+      registrar({
+        area: "dinheiro",
+        acao: "Reabriu pedido",
+        ...(venda.mesa ? { mesa: venda.mesa } : {}),
+        texto: `${venda.titulo || "Pedido"}: R$ ${moeda(venda.total || 0)} voltou para a lista`,
+        valor: venda.total || 0,
+        detalhes: [
+          `Saiu do caixa de hoje: ${noCaixa.docs.length ? `R$ ${moeda(venda.total || 0)}` : "a venda não estava no caixa"}`,
+          "Os ingredientes voltaram para o estoque",
+        ],
       });
-
-      await deleteDoc(doc(db, ...L(), "historicoMesas", mesa.id));
-
-      mostrarMensagem("Mesa restaurada com sucesso!");
-    } catch (erro) {
-      console.error("Erro ao restaurar mesa:", erro);
-      mostrarMensagem("Erro ao restaurar mesa.");
+      avisar(venda.origem === "mesa" ? "✓ Mesa restaurada" : "✓ Pedido reaberto");
+      setReabrindo("");
+    } catch {
+      setReabrindo("");
+      avisarErro("Não foi possível reabrir o pedido. Confira a internet e tente de novo.");
     }
   }
 
@@ -194,20 +220,38 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
                   </button>
                 ))}
 
-              {tipo === "mesa" && (
+              {!emRelatorio && podeReabrir(mesa) && (
                 <button
-                  className="btn-verde"
-                  style={{
-                    width: "100%",
-                    marginTop: "12px",
-                  }}
-                  onClick={() => restaurarMesa(mesa)}
+                  type="button"
+                  className="btn-verde hist-reabrir"
+                  disabled={reabrindo === mesa.id}
+                  onClick={() => setConfirmar(mesa)}
                 >
-                  Restaurar mesa
+                  {reabrindo === mesa.id ? "Reabrindo…" : tipo === "mesa" ? "Restaurar mesa" : "Reabrir pedido"}
                 </button>
               )}
             </div>
           ))}
+        </div>
+      )}
+      {confirmar && (
+        <div className="modal-overlay" onClick={() => setConfirmar(null)}>
+          <div className="modal-card" role="dialog" aria-label="Reabrir pedido" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-icon">{confirmar.origem === "mesa" ? "🍽️" : confirmar.origem === "entrega" ? "🛵" : "🛍️"}</div>
+            <h2>Reabrir {confirmar.titulo || "o pedido"}?</h2>
+            <p className="modal-total-encerrar">Total: <strong>R$ {moeda(confirmar.total || 0)}</strong></p>
+            <div className="reab-lista">
+              O pedido <b>volta para a lista</b>, para você mexer nele<br />
+              A venda <b>sai do caixa de hoje</b><br />
+              Os ingredientes <b>voltam para o estoque</b><br />
+              Fica no Registro quem reabriu
+            </div>
+            <p className="reab-aviso">O cliente já recebeu: reabrir acerta o sistema, não a comida.</p>
+            <div className="modal-botoes">
+              <button type="button" className="btn-cinza" onClick={() => setConfirmar(null)}>Agora não</button>
+              <button type="button" className="btn-verde" onClick={() => { const v = confirmar; setConfirmar(null); restaurarMesa(v); }}>Reabrir</button>
+            </div>
+          </div>
         </div>
       )}
       {notaDe && <EmitirNota venda={notaDe} onFechar={() => setNotaDe(null)} />}
