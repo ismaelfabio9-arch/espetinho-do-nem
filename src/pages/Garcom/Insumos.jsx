@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp } from "../../firestore";
 import { auth, db } from "../../firebase";
-import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, porCategoria, previsao, rendimentoDe, temCategoria, textoRende, unidadeDe } from "../../utils/insumos";
+import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, porCategoria, previsao, rendimentoDe, SEPARAR_POR, temCampo, textoRende, unidadeDe } from "../../utils/insumos";
 import { NovoInsumo } from "../../components/FichaTecnica";
 import RegistrarPerda from "../../components/RegistrarPerda";
 import { resumoSaidas } from "../../utils/perdas";
@@ -153,8 +153,13 @@ function ItemInsumo({ i, prev, setAcao, setPerdaDe, setForm }) {
 function Estoque({ insumos, prev, perdasMes, verPerdas }) {
   // A lista só se parte em grupos quando ALGUM ingrediente tem categoria. Loja que nunca puser
   // nada continua vendo a lista de hoje, igualzinha: ninguém muda de tela sem pedir.
-  const agrupar = temCategoria(insumos);
-  const grupos = porCategoria(insumos);
+  // Dois jeitos de separar: por tipo (Sorvetes, Carnes) e por fabricante (Milet, Dea Gusta). O
+  // botão de trocar só aparece quando os dois têm conteúdo; com um só, a lista usa esse e pronto.
+  const comConteudo = SEPARAR_POR.filter((x) => temCampo(insumos, x.campo));
+  const [separarPor, setSepararPor] = useState("categoria");
+  const usado = comConteudo.find((x) => x.campo === separarPor) || comConteudo[0] || null;
+  const agrupar = !!usado;
+  const grupos = porCategoria(insumos, usado?.campo || "categoria");
   const [acao, setAcao] = useState(null); // { insumo, tipo: "compra" | "contagem" }
   const [perdaDe, setPerdaDe] = useState(null); // ingrediente (ou true: escolher na janela)
   const [form, setForm] = useState(null); // { insumo? } novo ou editar
@@ -177,12 +182,22 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
           <p>Nenhum ingrediente ainda. Toque em <b>+ Novo ingrediente</b> e cadastre o que você compra para fazer os pratos: carne, arroz, pão, refrigerante…</p>
         ) : (
           <>
+            {comConteudo.length > 1 && (
+              <div className="ins-separar" role="group" aria-label="Separar a lista por">
+                <span>Separar por</span>
+                {comConteudo.map((x) => (
+                  <button key={x.campo} type="button" className={`ins-btn${usado.campo === x.campo ? " ativo" : ""}`} onClick={() => setSepararPor(x.campo)}>
+                    {x.nome}
+                  </button>
+                ))}
+              </div>
+            )}
             {grupos.map(([cat, itens]) => (
               <div key={cat || "__sem__"}>
                 {agrupar && (
                   <div className="ins-grupo">
-                    <strong>{cat || "Sem categoria"}</strong>
-                    <small>{itens.length} {itens.length === 1 ? "item" : "itens"}{cat ? "" : " · abra o ingrediente e escreva a categoria"}</small>
+                    <strong>{cat || usado.vazio}</strong>
+                    <small>{itens.length} {itens.length === 1 ? "item" : "itens"}{cat ? "" : " · abra o ingrediente e escreva"}</small>
                   </div>
                 )}
                 <ul className="ins-lista">

@@ -566,20 +566,29 @@ export function perdasNoPeriodo(movs, de, ate) {
   return { perdas: Math.round(perdas * 100) / 100, faltas: Math.round(faltas * 100) / 100, total: Math.round((perdas + faltas) * 100) / 100, lista: lista.sort((a, b) => String(b.em).localeCompare(String(a.em))) };
 }
 
-/** Alguém já pôs categoria em algum ingrediente? Só então a lista se parte em grupos. */
-export const temCategoria = (insumos) => (insumos || []).some((i) => String(i.categoria || "").trim());
+/** Alguém já preencheu esse campo em algum ingrediente? Só então a lista se parte em grupos. */
+export const temCampo = (insumos, campo = "categoria") => (insumos || []).some((i) => String(i[campo] || "").trim());
+
+/** Atalho para quem só quer saber de categoria. */
+export const temCategoria = (insumos) => temCampo(insumos, "categoria");
+
+/** Os jeitos de separar a lista de ingredientes, na ordem em que aparecem na tela. */
+export const SEPARAR_POR = [
+  { campo: "categoria", nome: "Tipo", vazio: "Sem categoria" },
+  { campo: "fabricante", nome: "Fabricante", vazio: "Sem fabricante" },
+];
 
 /**
  * A lista de ingredientes em grupos: [["Carnes", [...]], ["", [...]]].
- * Sem nenhuma categoria, devolve um grupo só, para a tela sair igual ao que sempre foi.
- * "Sem categoria" vai por último: é o que falta arrumar, não o começo da lista.
+ * Com o campo vazio em todo mundo, devolve um grupo só, para a tela sair igual ao que sempre foi.
+ * O grupo sem nome vai por último: é o que falta arrumar, não o começo da lista.
  */
-export function porCategoria(insumos) {
+export function porCategoria(insumos, campo = "categoria") {
   const lista = insumos || [];
-  if (!temCategoria(lista)) return [["", lista]];
+  if (!temCampo(lista, campo)) return [["", lista]];
   const mapa = new Map();
   for (const i of lista) {
-    const c = String(i.categoria || "").trim();
+    const c = String(i[campo] || "").trim();
     if (!mapa.has(c)) mapa.set(c, []);
     mapa.get(c).push(i);
   }

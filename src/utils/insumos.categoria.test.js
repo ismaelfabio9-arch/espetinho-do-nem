@@ -1,6 +1,6 @@
 // Agrupar a lista de ingredientes por categoria sem mudar a tela de quem nunca usou categoria.
 
-import { porCategoria, temCategoria } from "./insumos";
+import { porCategoria, temCampo, temCategoria } from "./insumos";
 
 const i = (nome, categoria) => ({ id: nome, nome, ...(categoria === undefined ? {} : { categoria }) });
 
@@ -31,4 +31,22 @@ test("espaço a mais não cria um grupo parecido com o outro", () => {
 test("lista vazia não quebra", () => {
   expect(porCategoria([])).toEqual([["", []]]);
   expect(temCategoria(undefined)).toBe(false);
+});
+
+test("separa por fabricante quando pedido", () => {
+  const lista = [
+    { id: "a", nome: "Picolé morango", categoria: "Sorvetes", fabricante: "Milet" },
+    { id: "b", nome: "Picolé coco", categoria: "Sorvetes", fabricante: "Dea Gusta" },
+    { id: "c", nome: "Pão brioche", categoria: "Pães" },
+  ];
+  expect(porCategoria(lista, "categoria").map(([c]) => c)).toEqual(["Pães", "Sorvetes"]);
+  const porFab = porCategoria(lista, "fabricante");
+  expect(porFab.map(([c]) => c)).toEqual(["Dea Gusta", "Milet", ""]);
+  expect(porFab[2][1].map((x) => x.nome)).toEqual(["Pão brioche"]);
+});
+
+test("ninguém com fabricante: um grupo só, sem botão de trocar", () => {
+  const lista = [{ id: "a", nome: "Bacon", categoria: "Carnes" }];
+  expect(temCampo(lista, "fabricante")).toBe(false);
+  expect(porCategoria(lista, "fabricante")).toEqual([["", lista]]);
 });

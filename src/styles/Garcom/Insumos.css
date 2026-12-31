@@ -431,3 +431,5 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 .ins-grupo small { font-size: 12px; color: var(--muted); }
 .ni-cat-rotulo { margin-top: 10px; }
 .ni-cat-ajuda { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.ins-separar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 2px; }
+.ins-separar > span { font-size: 13px; color: var(--muted); }
