@@ -15,6 +15,7 @@ import { ordenarGruposPorCategoria } from "../../utils/categorias";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
 import { DIAS, categoriaNoHorario, disponivelAgora, hojeISO, noHorario, pelaRegra, temHorario, textoDias, textoHorario, useMinuto } from "../../utils/horario";
 import { registrar } from "../../utils/registro";
+import { avisar, avisarErro } from "../../utils/aviso";
 import "./CardapioHoje.css";
 
 const moeda = (v) => Number(v || 0).toFixed(2).replace(".", ",");
@@ -33,11 +34,15 @@ export default function CardapioHoje() {
 
   /** Liga a categoria a um horário da loja ("" = o dia todo). */
   async function ligarTurno(cd, valor) {
-    if (valor === "outro") return setEditando(cd.nome);
-    const t = turnos.find((x) => x.id === valor);
-    const horario = t ? { de: t.de || "", ate: t.ate || "", dias: t.dias || [] } : null;
-    await setDoc(doc(db, ...L(), "categorias", cd.id), { turno: t ? t.id : null, horario, atualizadoEm: new Date().toISOString() }, { merge: true });
-    registrar({ area: "cardapio", acao: "Mudou o horário da categoria", texto: cd.nome, depois: t ? `${t.nome} (${textoHorario(horario)})` : "o dia todo" });
+    try {
+      if (valor === "outro") return setEditando(cd.nome);
+      const t = turnos.find((x) => x.id === valor);
+      const horario = t ? { de: t.de || "", ate: t.ate || "", dias: t.dias || [] } : null;
+      await setDoc(doc(db, ...L(), "categorias", cd.id), { turno: t ? t.id : null, horario, atualizadoEm: new Date().toISOString() }, { merge: true });
+      registrar({ area: "cardapio", acao: "Mudou o horário da categoria", texto: cd.nome, depois: t ? `${t.nome} (${textoHorario(horario)})` : "o dia todo" });
+    } catch {
+      avisarErro("Não foi possível mudar o turno. Confira a internet.");
+    }
   }
 
   const grupos = useMemo(() => {
@@ -70,8 +75,12 @@ export default function CardapioHoje() {
   const deFeriado = produtos.filter((p) => p.feriado === true);
   const ehFeriado = deFeriado.length > 0 && deFeriado.every((p) => p.ligadoHoje?.dia === hojeISO() && p.ligadoHoje.ligado);
   async function feriado(ligar) {
-    await Promise.all(deFeriado.map((p) => (ligar ? (pelaRegra(p, categoriasDocs) ? null : setDoc(doc(db, ...L(), "produtos", p.id), { ligadoHoje: { dia: hojeISO(), ligado: true }, foraHoje: false }, { merge: true })) : p.ligadoHoje?.dia === hojeISO() ? setDoc(doc(db, ...L(), "produtos", p.id), { ligadoHoje: null }, { merge: true }) : null)));
-    registrar({ area: "cardapio", acao: ligar ? "Marcou hoje como feriado" : "Tirou o feriado de hoje", texto: `${deFeriado.length} pratos` });
+    try {
+      await Promise.all(deFeriado.map((p) => (ligar ? (pelaRegra(p, categoriasDocs) ? null : setDoc(doc(db, ...L(), "produtos", p.id), { ligadoHoje: { dia: hojeISO(), ligado: true }, foraHoje: false }, { merge: true })) : p.ligadoHoje?.dia === hojeISO() ? setDoc(doc(db, ...L(), "produtos", p.id), { ligadoHoje: null }, { merge: true }) : null)));
+      registrar({ area: "cardapio", acao: ligar ? "Marcou hoje como feriado" : "Tirou o feriado de hoje", texto: `${deFeriado.length} pratos` });
+    } catch {
+      avisarErro("Não foi possível marcar o feriado. Confira a internet.");
+    }
   }
   const categoria = (c, ligar) => c.itens.forEach((p) => ligado(p) !== ligar && mudar(p, ligar));
 
@@ -171,9 +180,14 @@ function EditarHorario({ cat, fechar }) {
   const [ate, setAte] = useState(h.ate || "");
   const [dias, setDias] = useState(Array.isArray(h.dias) ? h.dias : []);
   async function salvar(horario) {
-    await setDoc(doc(db, ...L(), "categorias", cat.id), { horario, turno: null, atualizadoEm: new Date().toISOString() }, { merge: true });
-    registrar({ area: "cardapio", acao: horario ? "Mudou o horário da categoria" : "Tirou o horário da categoria", texto: cat.nome, depois: horario ? textoHorario(horario) : "" });
-    fechar();
+    try {
+      await setDoc(doc(db, ...L(), "categorias", cat.id), { horario, turno: null, atualizadoEm: new Date().toISOString() }, { merge: true });
+      registrar({ area: "cardapio", acao: horario ? "Mudou o horário da categoria" : "Tirou o horário da categoria", texto: cat.nome, depois: horario ? textoHorario(horario) : "" });
+      fechar();
+      avisar("✓ Salvo");
+    } catch {
+      avisarErro("Não foi possível salvar o horário. Confira a internet e tente de novo.");
+    }
   }
   return (
     <div className="hoje-editar">
@@ -197,10 +211,15 @@ function EditarDias({ p, fechar }) {
   const [fer, setFer] = useState(p.feriado === true);
   const [soNaMao, setSoNaMao] = useState(p.soNaMao === true);
   async function salvar() {
-    const novo = { dias: soNaMao ? [] : dias, feriado: !soNaMao && fer, soNaMao };
-    await setDoc(doc(db, ...L(), "produtos", p.id), novo, { merge: true });
-    registrar({ area: "cardapio", acao: "Mudou os dias do produto", texto: p.nome, depois: textoDias(novo) || "todos os dias" });
-    fechar();
+    try {
+      const novo = { dias: soNaMao ? [] : dias, feriado: !soNaMao && fer, soNaMao };
+      await setDoc(doc(db, ...L(), "produtos", p.id), novo, { merge: true });
+      registrar({ area: "cardapio", acao: "Mudou os dias do produto", texto: p.nome, depois: textoDias(novo) || "todos os dias" });
+      fechar();
+      avisar("✓ Salvo");
+    } catch {
+      avisarErro("Não foi possível salvar. Confira a internet e tente de novo.");
+    }
   }
   return (
     <div className="hoje-editar">
@@ -220,21 +239,35 @@ function EditarDias({ p, fechar }) {
 function Turnos({ turnos, categoriasDocs }) {
   const [editando, setEditando] = useState(null); // id do horário aberto ("novo" para criar)
   async function salvarLista(lista) {
-    await setDoc(doc(db, ...L(), "configuracoes", "turnos"), { lista, atualizadoEm: new Date().toISOString() }, { merge: true });
+    try {
+      await setDoc(doc(db, ...L(), "configuracoes", "turnos"), { lista, atualizadoEm: new Date().toISOString() }, { merge: true });
+      avisar("✓ Salvo");
+    } catch {
+      avisarErro("Não foi possível salvar a lista. Confira a internet e tente de novo.");
+    }
   }
   async function salvar(t) {
-    const lista = turnos.some((x) => x.id === t.id) ? turnos.map((x) => (x.id === t.id ? t : x)) : [...turnos, t];
-    await salvarLista(lista);
-    const horario = { de: t.de || "", ate: t.ate || "", dias: t.dias || [] };
-    await Promise.all(categoriasDocs.filter((c) => c.turno === t.id).map((c) => setDoc(doc(db, ...L(), "categorias", c.id), { horario, atualizadoEm: new Date().toISOString() }, { merge: true })));
-    registrar({ area: "cardapio", acao: "Mudou um horário da loja", texto: t.nome, depois: textoHorario(horario) });
-    setEditando(null);
+    try {
+      const lista = turnos.some((x) => x.id === t.id) ? turnos.map((x) => (x.id === t.id ? t : x)) : [...turnos, t];
+      await salvarLista(lista);
+      const horario = { de: t.de || "", ate: t.ate || "", dias: t.dias || [] };
+      await Promise.all(categoriasDocs.filter((c) => c.turno === t.id).map((c) => setDoc(doc(db, ...L(), "categorias", c.id), { horario, atualizadoEm: new Date().toISOString() }, { merge: true })));
+      registrar({ area: "cardapio", acao: "Mudou um horário da loja", texto: t.nome, depois: textoHorario(horario) });
+      setEditando(null);
+      avisar("✓ Salvo");
+    } catch {
+      avisarErro("Não foi possível salvar. Confira a internet e tente de novo.");
+    }
   }
   async function apagar(t) {
-    await salvarLista(turnos.filter((x) => x.id !== t.id));
-    await Promise.all(categoriasDocs.filter((c) => c.turno === t.id).map((c) => setDoc(doc(db, ...L(), "categorias", c.id), { horario: null, turno: null, atualizadoEm: new Date().toISOString() }, { merge: true })));
-    registrar({ area: "cardapio", acao: "Apagou um horário da loja", texto: t.nome });
-    setEditando(null);
+    try {
+      await salvarLista(turnos.filter((x) => x.id !== t.id));
+      await Promise.all(categoriasDocs.filter((c) => c.turno === t.id).map((c) => setDoc(doc(db, ...L(), "categorias", c.id), { horario: null, turno: null, atualizadoEm: new Date().toISOString() }, { merge: true })));
+      registrar({ area: "cardapio", acao: "Apagou um horário da loja", texto: t.nome });
+      setEditando(null);
+    } catch {
+      avisarErro("Não foi possível apagar. Confira a internet e tente de novo.");
+    }
   }
   const ligadas = (t) => categoriasDocs.filter((c) => c.turno === t.id).map((c) => c.nome);
   return (

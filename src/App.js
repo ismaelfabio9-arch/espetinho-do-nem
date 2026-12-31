@@ -2,6 +2,7 @@ import EntrarPorLink from "./components/EntrarPorLink";
 import CardapioOnline from "./pages/Cliente/CardapioOnline";
 import AcompanharPedido from "./pages/Cliente/AcompanharPedido";
 import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
+import Avisos from "./components/Avisos";
 import { MULTI } from "./loja";
 import LojaGate, { LojaDoEndereco } from "./components/LojaGate";
 
@@ -58,6 +59,7 @@ function App() {
   if (MULTI && lojaCurta) {
     return (
       <ErroTela>
+        <Avisos />
         <LojaDoEndereco id={lojaCurta}>
           <CardapioOnline />
         </LojaDoEndereco>
@@ -70,6 +72,7 @@ function App() {
       {MULTI && <BarraNoFim />}
       <VersaoNova />
       <SemInternet />
+      <Avisos />
       <Routes>
         {MULTI && <Route path="/c/:loja/mesa-cliente/:mesa" element={<MesaDaLoja />} />}
         {MULTI && <Route path="/c/:loja/cardapio" element={<CardapioDaLoja />} />}

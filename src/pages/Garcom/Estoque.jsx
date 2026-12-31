@@ -11,6 +11,7 @@ import {
   writeBatch,
 } from "../../firestore";
 import { registrar } from "../../utils/registro";
+import { avisar, avisarErro } from "../../utils/aviso";
 import { db } from "../../firebase";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
 import { saboresDoProduto } from "../../utils/montagem";
@@ -95,77 +96,92 @@ function Estoque() {
   }
 
 async function salvarEstoque(produto) {
-  const quantidadeDigitada = quantidades[produto.id];
-  const minimoDigitado = minimos[produto.id];
+  try {
+    const quantidadeDigitada = quantidades[produto.id];
+    const minimoDigitado = minimos[produto.id];
 
-  const quantidadeAtual = Number(estoque[produto.id]?.quantidade || 0);
-  const minimoAtual = Number(estoque[produto.id]?.minimo || 0);
+    const quantidadeAtual = Number(estoque[produto.id]?.quantidade || 0);
+    const minimoAtual = Number(estoque[produto.id]?.minimo || 0);
 
-  const quantidade =
-    quantidadeDigitada === "" || quantidadeDigitada === undefined
-      ? quantidadeAtual
-      : Number(quantidadeDigitada);
+    const quantidade =
+      quantidadeDigitada === "" || quantidadeDigitada === undefined
+        ? quantidadeAtual
+        : Number(quantidadeDigitada);
 
-  const minimo =
-    minimoDigitado === "" || minimoDigitado === undefined
-      ? minimoAtual
-      : Number(minimoDigitado);
+    const minimo =
+      minimoDigitado === "" || minimoDigitado === undefined
+        ? minimoAtual
+        : Number(minimoDigitado);
 
-  await setDoc(
-    doc(db, ...L(), "estoque", produto.id),
-    {
-      produtoId: produto.id,
-      nome: produto.nome,
-      categoria: produto.categoria,
-      ...(produto.ehSabor ? { saborDe: produto.saborDe, sabor: produto.sabor } : {}),
-      preco: Number(produto.preco || 0),
-      quantidade,
-      minimo,
-      atualizadoEm: new Date().toISOString(),
-      criadoEm: serverTimestamp(),
-    },
-    { merge: true }
-  );
-
-  if (quantidade !== quantidadeAtual || minimo !== minimoAtual)
-    registrar({ area: "comida", acao: "Estoque do dia", texto: produto.nome, antes: `${quantidadeAtual} un (mínimo ${minimoAtual})`, depois: `${quantidade} un (mínimo ${minimo})` });
-  setQuantidades((atual) => ({ ...atual, [produto.id]: "" }));
-  setMinimos((atual) => ({ ...atual, [produto.id]: "" }));
-}
-
-  async function zerarEstoqueProduto(produto) {
     await setDoc(
       doc(db, ...L(), "estoque", produto.id),
       {
         produtoId: produto.id,
         nome: produto.nome,
         categoria: produto.categoria,
+        ...(produto.ehSabor ? { saborDe: produto.saborDe, sabor: produto.sabor } : {}),
         preco: Number(produto.preco || 0),
-        quantidade: 0,
-        minimo: Number(estoque[produto.id]?.minimo || 0),
+        quantidade,
+        minimo,
         atualizadoEm: new Date().toISOString(),
+        criadoEm: serverTimestamp(),
       },
       { merge: true }
     );
-    registrar({ area: "comida", acao: "Zerou o estoque do dia", texto: produto.nome, antes: `${Number(estoque[produto.id]?.quantidade || 0)} un`, depois: "0 un" });
+
+    if (quantidade !== quantidadeAtual || minimo !== minimoAtual)
+      registrar({ area: "comida", acao: "Estoque do dia", texto: produto.nome, antes: `${quantidadeAtual} un (mínimo ${minimoAtual})`, depois: `${quantidade} un (mínimo ${minimo})` });
+    setQuantidades((atual) => ({ ...atual, [produto.id]: "" }));
+    setMinimos((atual) => ({ ...atual, [produto.id]: "" }));
+    avisar("✓ Salvo");
+  } catch {
+    avisarErro("Não foi possível salvar a quantidade. Confira a internet e tente de novo.");
+  }
+}
+
+  async function zerarEstoqueProduto(produto) {
+    try {
+      await setDoc(
+        doc(db, ...L(), "estoque", produto.id),
+        {
+          produtoId: produto.id,
+          nome: produto.nome,
+          categoria: produto.categoria,
+          preco: Number(produto.preco || 0),
+          quantidade: 0,
+          minimo: Number(estoque[produto.id]?.minimo || 0),
+          atualizadoEm: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      registrar({ area: "comida", acao: "Zerou o estoque do dia", texto: produto.nome, antes: `${Number(estoque[produto.id]?.quantidade || 0)} un`, depois: "0 un" });
+      avisar("✓ Zerado");
+    } catch {
+      avisarErro("Não foi possível zerar. Confira a internet e tente de novo.");
+    }
   }
 
   async function confirmarExcluirProduto() {
-    if (!produtoParaExcluir) return;
+    try {
+      if (!produtoParaExcluir) return;
 
-    await deleteDoc(doc(db, ...L(), "estoque", produtoParaExcluir.id));
+      await deleteDoc(doc(db, ...L(), "estoque", produtoParaExcluir.id));
 
-    await setDoc(
-      doc(db, ...L(), "produtos", produtoParaExcluir.id),
-      {
-        ativo: false,
-        atualizadoEm: new Date().toISOString(),
-      },
-      { merge: true }
-    );
+      await setDoc(
+        doc(db, ...L(), "produtos", produtoParaExcluir.id),
+        {
+          ativo: false,
+          atualizadoEm: new Date().toISOString(),
+        },
+        { merge: true }
+      );
 
-    registrar({ area: "cardapio", acao: "Tirou do cardápio", texto: produtoParaExcluir.nome });
-    setProdutoParaExcluir(null);
+      registrar({ area: "cardapio", acao: "Tirou do cardápio", texto: produtoParaExcluir.nome });
+      setProdutoParaExcluir(null);
+      avisar("✓ Excluído");
+    } catch {
+      avisarErro("Não foi possível excluir. Confira a internet e tente de novo.");
+    }
   }
 
   async function salvarNomeProdutoEstoque(produto) {
@@ -215,68 +231,77 @@ async function salvarEstoque(produto) {
   }
 
   async function ajustarQuantidade(produto, valor) {
-    const atual = Number(estoque[produto.id]?.quantidade || 0);
-    const novaQuantidadeCalculada = Math.max(0, atual + valor);
+    try {
+      const atual = Number(estoque[produto.id]?.quantidade || 0);
+      const novaQuantidadeCalculada = Math.max(0, atual + valor);
 
-    await setDoc(
-      doc(db, ...L(), "estoque", produto.id),
-      {
-        produtoId: produto.id,
-        nome: produto.nome,
-        categoria: produto.categoria,
-        preco: Number(produto.preco || 0),
-        quantidade: novaQuantidadeCalculada,
-        minimo: Number(estoque[produto.id]?.minimo || 0),
-        atualizadoEm: new Date().toISOString(),
-      },
-      { merge: true }
-    );
+      await setDoc(
+        doc(db, ...L(), "estoque", produto.id),
+        {
+          produtoId: produto.id,
+          nome: produto.nome,
+          categoria: produto.categoria,
+          preco: Number(produto.preco || 0),
+          quantidade: novaQuantidadeCalculada,
+          minimo: Number(estoque[produto.id]?.minimo || 0),
+          atualizadoEm: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch {
+      avisarErro("Não foi possível mudar a quantidade. Confira a internet.");
+    }
   }
 
   async function adicionarProduto() {
-    if (!novoNome.trim() || !novaCategoria.trim() || !novoPreco) {
-      setMensagemErro("Preencha nome, categoria e preço.");
-      return;
+    try {
+      if (!novoNome.trim() || !novaCategoria.trim() || !novoPreco) {
+        setMensagemErro("Preencha nome, categoria e preço.");
+        return;
+      }
+
+      const nomeTratado = novoNome.trim();
+      const categoriaTratada = novaCategoria.trim();
+      const produtoId = criarIdProduto(`${categoriaTratada}-${nomeTratado}`);
+
+      await setDoc(
+        doc(db, ...L(), "produtos", produtoId),
+        {
+          nome: nomeTratado,
+          categoria: categoriaTratada,
+          preco: Number(novoPreco),
+          ativo: true,
+          criadoEm: serverTimestamp(),
+          atualizadoEm: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      await setDoc(
+        doc(db, ...L(), "estoque", produtoId),
+        {
+          produtoId,
+          nome: nomeTratado,
+          categoria: categoriaTratada,
+          preco: Number(novoPreco),
+          quantidade: Number(novaQuantidade || 0),
+          minimo: Number(novoMinimo || 0),
+          atualizadoEm: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      setNovoNome("");
+      setNovaCategoria("");
+      setNovoPreco("");
+      setNovaQuantidade("");
+      setNovoMinimo("");
+      setMensagemErro("");
+      setModalAdicionar(false);
+      avisar("✓ Produto criado");
+    } catch {
+      avisarErro("Não foi possível criar o produto. Confira a internet e tente de novo.");
     }
-
-    const nomeTratado = novoNome.trim();
-    const categoriaTratada = novaCategoria.trim();
-    const produtoId = criarIdProduto(`${categoriaTratada}-${nomeTratado}`);
-
-    await setDoc(
-      doc(db, ...L(), "produtos", produtoId),
-      {
-        nome: nomeTratado,
-        categoria: categoriaTratada,
-        preco: Number(novoPreco),
-        ativo: true,
-        criadoEm: serverTimestamp(),
-        atualizadoEm: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-
-    await setDoc(
-      doc(db, ...L(), "estoque", produtoId),
-      {
-        produtoId,
-        nome: nomeTratado,
-        categoria: categoriaTratada,
-        preco: Number(novoPreco),
-        quantidade: Number(novaQuantidade || 0),
-        minimo: Number(novoMinimo || 0),
-        atualizadoEm: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-
-    setNovoNome("");
-    setNovaCategoria("");
-    setNovoPreco("");
-    setNovaQuantidade("");
-    setNovoMinimo("");
-    setMensagemErro("");
-    setModalAdicionar(false);
   }
 
   const produtosPorCategoria = produtos.reduce((grupos, produto) => {

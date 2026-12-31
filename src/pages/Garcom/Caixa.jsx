@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "../../firestore";
 import { docChecklist } from "../../components/ChecklistCaixaConfig";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import { abriuEFechou, correcaoDeForma, descreverVenda, podeCorrigir } from "../../utils/vendaSemForma";
 import { completarPeloRegistro } from "../../utils/donoPeloRegistro";
 import { useSouDono, useTenant } from "../../tenant";
@@ -484,7 +485,13 @@ function VendasDoDia({ vendas }) {
 
   async function cancelar(v) {
     setConfirmar(null);
-    await deleteDoc(doc(db, ...L(), "vendasDia", v.id)).catch(() => {});
+    try {
+      await deleteDoc(doc(db, ...L(), "vendasDia", v.id));
+    } catch {
+      // A venda continua lá: não registrar um cancelamento que não aconteceu.
+      avisarErro("Não foi possível cancelar a venda. Confira a internet e tente de novo.");
+      return;
+    }
     registrar({
       area: "pedidos",
       acao: "Cancelou venda",

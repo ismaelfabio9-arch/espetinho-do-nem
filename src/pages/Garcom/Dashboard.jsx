@@ -33,6 +33,7 @@ import AvisoWhatsApp from "../../components/AvisoWhatsApp";
 import AvisoVencimento from "../../components/AvisoVencimento";
 import { meuNome } from "../../utils/quemSou";
 import { quemFez } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 
 function MesaIcon({ size = 24, strokeWidth = 2 }) {
   return (
@@ -271,19 +272,23 @@ function Dashboard() {
   }
 
   async function salvarNomeCliente() {
-    if (!modalCliente) return;
+    try {
+      if (!modalCliente) return;
 
-    await setDoc(
-      doc(db, ...L(), "mesas", String(modalCliente)),
-      {
-        numero: modalCliente,
-        cliente: nomeCliente.trim(),
-      },
-      { merge: true }
-    );
+      await setDoc(
+        doc(db, ...L(), "mesas", String(modalCliente)),
+        {
+          numero: modalCliente,
+          cliente: nomeCliente.trim(),
+        },
+        { merge: true }
+      );
 
-    setModalCliente(null);
-    setNomeCliente("");
+      setModalCliente(null);
+      setNomeCliente("");
+    } catch {
+      avisarErro("Não foi possível salvar o nome. Confira a internet e tente de novo.");
+    }
   }
 
   async function encerrarMesaPeloPagamento() {
@@ -353,15 +358,19 @@ function Dashboard() {
     .reduce((soma, m) => soma + m.totalItens, 0);
 
   async function trocarPosicoes(numeroA, numeroB) {
-    if (numeroA === numeroB) return;
+    try {
+      if (numeroA === numeroB) return;
 
-    const posA = posicoesMesas[numeroA] ?? numeroA - 1;
-    const posB = posicoesMesas[numeroB] ?? numeroB - 1;
+      const posA = posicoesMesas[numeroA] ?? numeroA - 1;
+      const posB = posicoesMesas[numeroB] ?? numeroB - 1;
 
-    const batch = writeBatch(db);
-    batch.set(doc(db, ...L(), "mesas", String(numeroA)), { posicao: posB }, { merge: true });
-    batch.set(doc(db, ...L(), "mesas", String(numeroB)), { posicao: posA }, { merge: true });
-    await batch.commit();
+      const batch = writeBatch(db);
+      batch.set(doc(db, ...L(), "mesas", String(numeroA)), { posicao: posB }, { merge: true });
+      batch.set(doc(db, ...L(), "mesas", String(numeroB)), { posicao: posA }, { merge: true });
+      await batch.commit();
+    } catch {
+      avisarErro("Não foi possível mudar as mesas de lugar. Confira a internet.");
+    }
   }
 
   // Drag via Pointer Events — mesmo mecanismo usado na tela Mesas, funciona

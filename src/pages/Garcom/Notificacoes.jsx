@@ -11,6 +11,7 @@ import {
   getDocs,
 } from "../../firestore";
 import { db } from "../../firebase";
+import { avisarErro } from "../../utils/aviso";
 import "../../styles/Garcom/Notificacoes.css";
 
 function Notificacoes() {
@@ -43,13 +44,17 @@ function Notificacoes() {
   }, []);
 
   async function limparTudo() {
-    const snapshot = await getDocs(collection(db, ...L(), "notificacoes"));
+    try {
+      const snapshot = await getDocs(collection(db, ...L(), "notificacoes"));
 
-    for (const documento of snapshot.docs) {
-      await deleteDoc(doc(db, ...L(), "notificacoes", documento.id));
+      for (const documento of snapshot.docs) {
+        await deleteDoc(doc(db, ...L(), "notificacoes", documento.id));
+      }
+
+      setModalAberto(false);
+    } catch {
+      avisarErro("Não foi possível limpar os avisos. Confira a internet e tente de novo.");
     }
-
-    setModalAberto(false);
   }
 
   function abrirNotificacao(notificacao) {

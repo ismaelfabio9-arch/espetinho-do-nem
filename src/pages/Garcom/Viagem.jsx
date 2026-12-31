@@ -14,6 +14,7 @@ import {
   updateDoc,
 } from "../../firestore";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import { meuAparelho } from "../../utils/sons";
@@ -321,40 +322,44 @@ function Viagem({ modo = "balcao", topo = null }) {
 
   // ✅ CORREÇÃO BUG 2: função de baixar estoque adicionada
   async function baixarEstoque(itens) {
-    for (const item of itens) {
-      if (!item.produtoId) continue;
+    try {
+      for (const item of itens) {
+        if (!item.produtoId) continue;
 
-      // Contando por sabor, quem baixa é a linha do sabor escolhido (suco__morango), não a do suco.
-      const idEstoque = idEstoqueDoItem(item, (produtos || []).find((x) => x.id === item.produtoId), porSabor);
-      const estoqueRef = doc(db, ...L(), "estoque", idEstoque);
-      const estoqueSnap = await getDoc(estoqueRef);
+        // Contando por sabor, quem baixa é a linha do sabor escolhido (suco__morango), não a do suco.
+        const idEstoque = idEstoqueDoItem(item, (produtos || []).find((x) => x.id === item.produtoId), porSabor);
+        const estoqueRef = doc(db, ...L(), "estoque", idEstoque);
+        const estoqueSnap = await getDoc(estoqueRef);
 
-      if (!estoqueSnap.exists()) continue;
+        if (!estoqueSnap.exists()) continue;
 
-      const quantidadeAtual = Number(estoqueSnap.data().quantidade || 0);
-      const quantidadePedida = Number(item.qtd || 0) * (Number(item.pesoKg) > 0 ? Number(item.pesoKg) : 1);
-      const novaQuantidade = Math.max(0, quantidadeAtual - quantidadePedida);
+        const quantidadeAtual = Number(estoqueSnap.data().quantidade || 0);
+        const quantidadePedida = Number(item.qtd || 0) * (Number(item.pesoKg) > 0 ? Number(item.pesoKg) : 1);
+        const novaQuantidade = Math.max(0, quantidadeAtual - quantidadePedida);
 
-      await setDoc(
-        estoqueRef,
-        {
-          quantidade: novaQuantidade,
-          atualizadoEm: new Date().toISOString(),
-        },
-        { merge: true }
-      );
+        await setDoc(
+          estoqueRef,
+          {
+            quantidade: novaQuantidade,
+            atualizadoEm: new Date().toISOString(),
+          },
+          { merge: true }
+        );
 
-      if (novaQuantidade === 0 && quantidadeAtual > 0) {
-        await addDoc(collection(db, ...L(), "notificacoes"), {
-          tipo: "estoque",
-          mensagem: `${item.nome} acabou no estoque`,
-          produtoId: item.produtoId,
-          produto: item.nome,
-          lida: false,
-          horario: new Date().toISOString(),
-          criadoEm: serverTimestamp(),
-        });
+        if (novaQuantidade === 0 && quantidadeAtual > 0) {
+          await addDoc(collection(db, ...L(), "notificacoes"), {
+            tipo: "estoque",
+            mensagem: `${item.nome} acabou no estoque`,
+            produtoId: item.produtoId,
+            produto: item.nome,
+            lida: false,
+            horario: new Date().toISOString(),
+            criadoEm: serverTimestamp(),
+          });
+        }
       }
+    } catch {
+      avisarErro("O pedido foi feito, mas o estoque não baixou. Confira a quantidade do dia.");
     }
   }
 

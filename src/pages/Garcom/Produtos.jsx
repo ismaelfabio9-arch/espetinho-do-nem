@@ -10,6 +10,7 @@ import {
   writeBatch,
 } from "../../firestore";
 import { registrar } from "../../utils/registro";
+import { avisar, avisarErro } from "../../utils/aviso";
 import { Link, useSearchParams } from "react-router-dom";
 import { FichaDoProduto } from "../../components/FichaTecnica";
 import { db } from "../../firebase";
@@ -160,50 +161,54 @@ function Produtos() {
 
   /** Grava categorias com seus produtos (cardápio de exemplo ou categoria pronta). Não repete produto com o mesmo nome. */
   async function gravarCategorias(lista) {
-    let ordemBase = categorias.reduce((max, c) => Math.max(max, typeof c.ordem === "number" ? c.ordem : 0), -1) + 1;
-    const nomesAtuais = new Set(produtos.map((p) => `${p.categoria}|${p.nome}`.toLowerCase()));
-    let novos = 0;
-    for (const categoria of lista) {
-      for (const item of categoria.itens) {
-        if (nomesAtuais.has(`${categoria.categoria}|${item.nome}`.toLowerCase())) continue;
-        const produtoId = item.id || criarIdProduto(`${categoria.categoria}-${item.nome}`);
-        const tipo = item.tipo || categoria.tipo;
-        await setDoc(
-          doc(db, ...L(), "produtos", produtoId),
-          {
-            categoria: categoria.categoria,
-            nome: item.nome,
-            preco: Number(item.preco),
-            ativo: true,
-            ...(tipo ? { tipo } : {}),
-            ...(item.montagem ? { montagem: item.montagem } : {}),
-            ...(item.aConsultar ? { aConsultar: true } : {}),
-            criadoEm: serverTimestamp(),
-          },
-          { merge: true }
-        );
-        await setDoc(
-          doc(db, ...L(), "estoque", produtoId),
-          { nome: item.nome, categoria: categoria.categoria, quantidade: 0, atualizadoEm: new Date().toISOString() },
-          { merge: true }
-        );
-        novos++;
-      }
-      // Loja da IFTech: a categoria entra no fim da lista, já com o tipo dos produtos novos.
-      if (LOJA_IFTECH) {
-        const existente = categorias.find((c) => c.nome.toLowerCase() === categoria.categoria.toLowerCase());
-        if (existente) {
-          if (categoria.tipo && !existente.tipo) await setDoc(doc(db, ...L(), "categorias", existente.id), { tipo: categoria.tipo }, { merge: true });
-        } else {
+    try {
+      let ordemBase = categorias.reduce((max, c) => Math.max(max, typeof c.ordem === "number" ? c.ordem : 0), -1) + 1;
+      const nomesAtuais = new Set(produtos.map((p) => `${p.categoria}|${p.nome}`.toLowerCase()));
+      let novos = 0;
+      for (const categoria of lista) {
+        for (const item of categoria.itens) {
+          if (nomesAtuais.has(`${categoria.categoria}|${item.nome}`.toLowerCase())) continue;
+          const produtoId = item.id || criarIdProduto(`${categoria.categoria}-${item.nome}`);
+          const tipo = item.tipo || categoria.tipo;
           await setDoc(
-            doc(db, ...L(), "categorias", slugify(categoria.categoria) || `categoria-${ordemBase}`),
-            { nome: categoria.categoria, ordem: ordemBase++, ativo: true, ...(categoria.tipo ? { tipo: categoria.tipo } : {}), criadoEm: serverTimestamp(), atualizadoEm: new Date().toISOString() },
+            doc(db, ...L(), "produtos", produtoId),
+            {
+              categoria: categoria.categoria,
+              nome: item.nome,
+              preco: Number(item.preco),
+              ativo: true,
+              ...(tipo ? { tipo } : {}),
+              ...(item.montagem ? { montagem: item.montagem } : {}),
+              ...(item.aConsultar ? { aConsultar: true } : {}),
+              criadoEm: serverTimestamp(),
+            },
             { merge: true }
           );
+          await setDoc(
+            doc(db, ...L(), "estoque", produtoId),
+            { nome: item.nome, categoria: categoria.categoria, quantidade: 0, atualizadoEm: new Date().toISOString() },
+            { merge: true }
+          );
+          novos++;
+        }
+        // Loja da IFTech: a categoria entra no fim da lista, já com o tipo dos produtos novos.
+        if (LOJA_IFTECH) {
+          const existente = categorias.find((c) => c.nome.toLowerCase() === categoria.categoria.toLowerCase());
+          if (existente) {
+            if (categoria.tipo && !existente.tipo) await setDoc(doc(db, ...L(), "categorias", existente.id), { tipo: categoria.tipo }, { merge: true });
+          } else {
+            await setDoc(
+              doc(db, ...L(), "categorias", slugify(categoria.categoria) || `categoria-${ordemBase}`),
+              { nome: categoria.categoria, ordem: ordemBase++, ativo: true, ...(categoria.tipo ? { tipo: categoria.tipo } : {}), criadoEm: serverTimestamp(), atualizadoEm: new Date().toISOString() },
+              { merge: true }
+            );
+          }
         }
       }
+      return novos;
+    } catch {
+      avisarErro("Não foi possível salvar as categorias. Confira a internet.");
     }
-    return novos;
   }
 
   /**
@@ -478,13 +483,18 @@ function Produtos() {
   }
 
   async function confirmarExcluirProduto() {
-    if (!produtoParaExcluir) return;
+    try {
+      if (!produtoParaExcluir) return;
 
-    await deleteDoc(doc(db, ...L(), "produtos", produtoParaExcluir.id));
-    await deleteDoc(doc(db, ...L(), "estoque", produtoParaExcluir.id));
-    registrar({ area: "cardapio", acao: "Apagou produto", texto: `${produtoParaExcluir.nome} (${produtoParaExcluir.categoria || "sem categoria"})`, antes: brl(produtoParaExcluir.preco) });
+      await deleteDoc(doc(db, ...L(), "produtos", produtoParaExcluir.id));
+      await deleteDoc(doc(db, ...L(), "estoque", produtoParaExcluir.id));
+      registrar({ area: "cardapio", acao: "Apagou produto", texto: `${produtoParaExcluir.nome} (${produtoParaExcluir.categoria || "sem categoria"})`, antes: brl(produtoParaExcluir.preco) });
 
-    setProdutoParaExcluir(null);
+      setProdutoParaExcluir(null);
+      avisar("✓ Produto excluído");
+    } catch {
+      avisarErro("Não foi possível excluir o produto. Confira a internet e tente de novo.");
+    }
   }
 
   // ── Ordenação das categorias exibidas ──
@@ -596,20 +606,29 @@ function Produtos() {
   }
 
   async function salvarMontagem() {
-    const tipo = montagemAberta.tipo || "simples";
-    const m = tipo === "simples" ? null : lerMontagem(tipo === "prato" || tipo === "lanche" ? montagemAberta : { ...montagemAberta, vem: "" });
-    if ((tipo === "sabor" || tipo === "recheio") && !(m?.escolhas || []).length) {
-      setMontagemAberta({ ...montagemAberta, erro: tipo === "sabor" ? "Escreva os sabores. Ex.: Sabor: Coco, Morango" : "Escreva as opções. Ex.: Recheio: Queijo, Frango = 2" });
-      return;
+    try {
+      const tipo = montagemAberta.tipo || "simples";
+      const m = tipo === "simples" ? null : lerMontagem(tipo === "prato" || tipo === "lanche" ? montagemAberta : { ...montagemAberta, vem: "" });
+      if ((tipo === "sabor" || tipo === "recheio") && !(m?.escolhas || []).length) {
+        setMontagemAberta({ ...montagemAberta, erro: tipo === "sabor" ? "Escreva os sabores. Ex.: Sabor: Coco, Morango" : "Escreva as opções. Ex.: Recheio: Queijo, Frango = 2" });
+        return;
+      }
+      await setDoc(doc(db, ...L(), "produtos", montagemAberta.id), { tipo, montagem: m }, { merge: true });
+      setMontagemAberta(null);
+      mostrarMensagemCategoria(tipo === "simples" ? "Produto simples: entra direto, sem opções." : `${tipoInfo(tipo).nome}: opções salvas!`);
+      avisar("✓ Opções salvas");
+    } catch {
+      avisarErro("Não foi possível salvar as opções. Confira a internet e tente de novo.");
     }
-    await setDoc(doc(db, ...L(), "produtos", montagemAberta.id), { tipo, montagem: m }, { merge: true });
-    setMontagemAberta(null);
-    mostrarMensagemCategoria(tipo === "simples" ? "Produto simples: entra direto, sem opções." : `${tipoInfo(tipo).nome}: opções salvas!`);
   }
 
   async function mudarTipoCategoria(categoria, tipo) {
-    await setDoc(doc(db, ...L(), "categorias", categoria.id), { tipo }, { merge: true });
-    mostrarMensagemCategoria(`Produtos novos em "${categoria.nome}": ${tipoInfo(tipo).nome}.`);
+    try {
+      await setDoc(doc(db, ...L(), "categorias", categoria.id), { tipo }, { merge: true });
+      mostrarMensagemCategoria(`Produtos novos em "${categoria.nome}": ${tipoInfo(tipo).nome}.`);
+    } catch {
+      avisarErro("Não foi possível mudar a categoria. Confira a internet.");
+    }
   }
 
   const produtosDisponiveisComoDestino = (categoriaAtual) =>

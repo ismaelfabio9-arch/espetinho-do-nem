@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from "../firestore";
 import { db } from "../firebase";
+import { avisarErro } from "../utils/aviso";
 import { L } from "../loja";
 import { lerValor, isoDia } from "../utils/financas";
 import { resumoCaixa, vendasDoCaixa } from "../utils/caixa";
@@ -233,7 +234,7 @@ export default function FechamentoDia({ onCancelar, onConfirmar, encerrando }) {
   };
   async function salvarMeta() {
     const v = lerValor(metaTxt);
-    await setDoc(doc(db, ...L(), "configuracoes", "precificacao"), { metaDona: v, atualizadoEm: new Date().toISOString() }, { merge: true }).catch(() => {});
+    await setDoc(doc(db, ...L(), "configuracoes", "precificacao"), { metaDona: v, atualizadoEm: new Date().toISOString() }, { merge: true }).catch(() => avisarErro("Não foi possível guardar a meta. Confira a internet."));
     setMeta({ ...meta, metaDona: v });
     setEditMeta(false);
     setDiv(null);

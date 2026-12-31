@@ -45,6 +45,7 @@ import { isoDia } from "../../utils/financas";
 import { movCaixaLoja } from "../../utils/caixaLoja";
 import { auth } from "../../firebase";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import { baixarInsumos } from "../../utils/insumos";
 import { textoDoItem } from "../../utils/montagem";
 import "../../components/QuerMais.css";
@@ -123,59 +124,63 @@ function Config() {
 
   /** Fecha as mesas abertas (encerrar o dia). Devolve quantas fechou. */
   async function fecharMesasAbertas() {
-    const pedidosSnap = await getDocs(collection(db, ...L(), "pedidos"));
-    const porMesa = {};
-    pedidosSnap.docs.forEach((d) => {
-      const p = d.data();
-      if (p.tipo !== "mesa" || !p.mesa) return;
-      (porMesa[p.mesa] = porMesa[p.mesa] || []).push({ id: d.id, ...p });
-    });
-    let n = 0;
-    for (const [mesa, docs] of Object.entries(porMesa)) {
-      const itens = liquidar(docs.flatMap((d) => d.itens || []));
-      const total = Math.round(itens.reduce((s, i) => s + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0) * 100) / 100;
-      const mesaRef = doc(db, ...L(), "mesas", String(mesa));
-      const mesaSnap = await getDoc(mesaRef).catch(() => null);
-      const mesaDados = mesaSnap?.exists() ? mesaSnap.data() : {};
-      const pagos = (mesaDados.pagamentos || []).map(({ valor, forma }) => ({ valor: Number(valor || 0), forma }));
-      const jaPago = Math.round(pagos.reduce((s, p) => s + p.valor, 0) * 100) / 100;
-      const falta = Math.max(0, Math.round((total - jaPago) * 100) / 100);
-      const pagamentos = [...pagos, ...(falta > 0 ? [{ valor: falta, forma: "Sem forma de pagamento" }] : [])];
-      const agora = new Date().toISOString();
-      if (itens.length) {
-        await addDoc(collection(db, ...L(), "vendasDia"), {
-          origem: "mesa",
-          mesa: Number(mesa),
-          cliente: mesaDados.cliente || "",
-          titulo: `Mesa ${mesa}`,
-          formaPagamento: pagamentos.length === 1 ? pagamentos[0].forma : "Dividido",
-          ...(pagamentos.length > 1 ? { pagamentos } : {}),
-          itens,
-          total,
-          totalItens: itens.reduce((s, i) => s + Number(i.qtd || i.quantidade || 0), 0),
-          sessaoMesa: `${mesa}-${Date.now()}`,
-          abertaEm: docs.map((d) => d.salvoEm).filter(Boolean).sort()[0] || agora,
-          fechadaEm: agora,
-          fechadaNoEncerramento: true,
-          finalizadoEm: agora,
-          criadoEm: serverTimestamp(),
-        });
-        baixarInsumos(itens);
-        registrar({
-          area: "dinheiro",
-          acao: "Mesa fechada no encerramento",
-          mesa,
-          texto: `Mesa ${mesa}${mesaDados.cliente ? ` (${mesaDados.cliente})` : ""} estava aberta: R$ ${total.toFixed(2).replace(".", ",")}${falta > 0 ? ` · R$ ${falta.toFixed(2).replace(".", ",")} sem forma de pagamento` : ""}`,
-          valor: total,
-          motivo: "O dia foi encerrado com a mesa aberta",
-          detalhes: itens.map(textoDoItem),
-        });
-        n++;
+    try {
+      const pedidosSnap = await getDocs(collection(db, ...L(), "pedidos"));
+      const porMesa = {};
+      pedidosSnap.docs.forEach((d) => {
+        const p = d.data();
+        if (p.tipo !== "mesa" || !p.mesa) return;
+        (porMesa[p.mesa] = porMesa[p.mesa] || []).push({ id: d.id, ...p });
+      });
+      let n = 0;
+      for (const [mesa, docs] of Object.entries(porMesa)) {
+        const itens = liquidar(docs.flatMap((d) => d.itens || []));
+        const total = Math.round(itens.reduce((s, i) => s + Number(i.preco || 0) * Number(i.qtd || i.quantidade || 0), 0) * 100) / 100;
+        const mesaRef = doc(db, ...L(), "mesas", String(mesa));
+        const mesaSnap = await getDoc(mesaRef).catch(() => null);
+        const mesaDados = mesaSnap?.exists() ? mesaSnap.data() : {};
+        const pagos = (mesaDados.pagamentos || []).map(({ valor, forma }) => ({ valor: Number(valor || 0), forma }));
+        const jaPago = Math.round(pagos.reduce((s, p) => s + p.valor, 0) * 100) / 100;
+        const falta = Math.max(0, Math.round((total - jaPago) * 100) / 100);
+        const pagamentos = [...pagos, ...(falta > 0 ? [{ valor: falta, forma: "Sem forma de pagamento" }] : [])];
+        const agora = new Date().toISOString();
+        if (itens.length) {
+          await addDoc(collection(db, ...L(), "vendasDia"), {
+            origem: "mesa",
+            mesa: Number(mesa),
+            cliente: mesaDados.cliente || "",
+            titulo: `Mesa ${mesa}`,
+            formaPagamento: pagamentos.length === 1 ? pagamentos[0].forma : "Dividido",
+            ...(pagamentos.length > 1 ? { pagamentos } : {}),
+            itens,
+            total,
+            totalItens: itens.reduce((s, i) => s + Number(i.qtd || i.quantidade || 0), 0),
+            sessaoMesa: `${mesa}-${Date.now()}`,
+            abertaEm: docs.map((d) => d.salvoEm).filter(Boolean).sort()[0] || agora,
+            fechadaEm: agora,
+            fechadaNoEncerramento: true,
+            finalizadoEm: agora,
+            criadoEm: serverTimestamp(),
+          });
+          baixarInsumos(itens);
+          registrar({
+            area: "dinheiro",
+            acao: "Mesa fechada no encerramento",
+            mesa,
+            texto: `Mesa ${mesa}${mesaDados.cliente ? ` (${mesaDados.cliente})` : ""} estava aberta: R$ ${total.toFixed(2).replace(".", ",")}${falta > 0 ? ` · R$ ${falta.toFixed(2).replace(".", ",")} sem forma de pagamento` : ""}`,
+            valor: total,
+            motivo: "O dia foi encerrado com a mesa aberta",
+            detalhes: itens.map(textoDoItem),
+          });
+          n++;
+        }
+        for (const d of docs) await deleteDoc(doc(db, ...L(), "pedidos", d.id));
+        await setDoc(mesaRef, { numero: Number(mesa), cliente: "", pagamentos: [] }, { merge: true });
       }
-      for (const d of docs) await deleteDoc(doc(db, ...L(), "pedidos", d.id));
-      await setDoc(mesaRef, { numero: Number(mesa), cliente: "", pagamentos: [] }, { merge: true });
+      return n;
+    } catch {
+      avisarErro("Nem todas as mesas abertas foram fechadas. Confira as mesas antes de encerrar o dia.");
     }
-    return n;
   }
 
   async function confirmarEncerrarDia({ fechamento = null, caixa = null } = {}) {
@@ -246,10 +251,10 @@ function Config() {
         }).catch(() => {});
       }
       if (fechamento?.paraCaixaLoja > 0) {
-        await movCaixaLoja({ tipo: "entrada", valor: fechamento.paraCaixaLoja, motivo: "Separado no fechamento do dia", origem: "fechamento" }).catch(() => {});
+        await movCaixaLoja({ tipo: "entrada", valor: fechamento.paraCaixaLoja, motivo: "Separado no fechamento do dia", origem: "fechamento" }).catch(() => avisarErro("O dinheiro separado para o caixa da loja não foi guardado. Confira em Dinheiro."));
       }
       if (fechamento?.donaTirou > 0) {
-        await addDoc(collection(db, ...L(), "despesas"), { data: isoDia(diaAtual), tipo: "retirada", grupo: "retirada", valor: fechamento.donaTirou, descricao: "Tirou no fechamento do dia", categoria: "", criadoEm: serverTimestamp() }).catch(() => {});
+        await addDoc(collection(db, ...L(), "despesas"), { data: isoDia(diaAtual), tipo: "retirada", grupo: "retirada", valor: fechamento.donaTirou, descricao: "Tirou no fechamento do dia", categoria: "", criadoEm: serverTimestamp() }).catch(() => avisarErro("A retirada da dona não foi lançada. Confira em Dinheiro."));
         registrar({ area: "dinheiro", acao: "Retirada no fechamento", texto: `A dona tirou R$ ${Number(fechamento.donaTirou).toFixed(2).replace(".", ",")} · caixa da loja R$ ${Number(fechamento.paraCaixaLoja || 0).toFixed(2).replace(".", ",")} · gaveta R$ ${Number(fechamento.ficaNoCaixa || 0).toFixed(2).replace(".", ",")}`, valor: -fechamento.donaTirou, motivo: fechamento.sugeridoDona && fechamento.donaTirou > fechamento.sugeridoDona ? `Tirou R$ ${(fechamento.donaTirou - fechamento.sugeridoDona).toFixed(2).replace(".", ",")} a mais que o certo para a meta` : "" });
       }
       // O que acabou hoje volta para o cardápio de amanhã.

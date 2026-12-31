@@ -4,6 +4,7 @@ import { addDoc, collection, deleteDoc, doc, serverTimestamp, setDoc } from "../
 import { db } from "../firebase";
 import { liquidar } from "../utils/itensMesa";
 import { registrar } from "../utils/registro";
+import { avisarErro } from "../utils/aviso";
 import { textoDoItem } from "../utils/montagem";
 import { baixarInsumos } from "../utils/insumos";
 import { AVISO_PARCIAL, temPagamentoParcial } from "../utils/contaMesa";
@@ -77,64 +78,68 @@ export default function useFinalizarPedido({ configImpressora, nomesMesas = {}, 
   }
 
   async function removerPedido(pedido, pagamento) {
-    const lista = Array.isArray(pagamento) ? pagamento : null;
-    const forma = lista ? (lista.length === 1 ? lista[0].forma : "Dividido") : pagamento;
-    const clienteMesa = pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : "";
+    try {
+      const lista = Array.isArray(pagamento) ? pagamento : null;
+      const forma = lista ? (lista.length === 1 ? lista[0].forma : "Dividido") : pagamento;
+      const clienteMesa = pedido.tipo === "mesa" ? nomesMesas[String(pedido.mesa)] || "" : "";
 
-    const vendaFinalizada = {
-      origem: pedido.tipo || "viagem",
-      ...(pedido.tipo === "entrega" ? { modo: pedido.modo || "entrega", taxaEntrega: pedido.taxaEntrega || 0 } : {}),
-      formaPagamento: forma || pedido.pagamento || "",
-      ...(lista && lista.length > 1 ? { pagamentos: lista } : {}),
-      mesa: pedido.mesa || null,
-      cliente: clienteMesa || pedido.cliente || pedido.retiradoPor || "",
-      ...(pedido.retiradoPor ? { retiradoPor: pedido.retiradoPor } : {}),
-      titulo: tituloPedido(pedido),
-      itens: pedido.itens || [],
-      total: pedido.total || 0,
-      totalItens: pedido.totalItens || 0,
-      ...(pedido.acumulado ? { acumulado: true, viagens: Number(pedido.viagens || 1), lancamentos: Array.isArray(pedido.lancamentos) ? pedido.lancamentos : [] } : {}),
-      ...(pedido.pagamentoOnline && pedido.paggpixId
-        ? { pagamentoOnline: true, pago: pedido.pago === true, paggpixId: pedido.paggpixId, ...(pedido.cobradoPix ? { cobradoPix: pedido.cobradoPix } : {}) }
-        : {}),
-      ...(pedido.tipo === "mesa"
-        ? { sessaoMesa: `${pedido.mesa}-${Date.now()}`, abertaEm: pedido.salvoEm || new Date().toISOString(), fechadaEm: new Date().toISOString(), pedidosNaMesa: Number(pedido.lancamentos || 1) }
-        : {}),
-      // Quem atendeu e quem fechou, para o relatório por funcionário. O pedido já guarda quem
-      // lançou; aqui entra quem recebeu o dinheiro, que pode ser outra pessoa.
-      ...(pedido.porNome ? { atendentes: [String(pedido.porNome)] } : {}),
-      ...(pedido.conta ? { atendentesAparelhos: [String(pedido.conta)] } : {}),
-      fechadaPor: quemFez(),
-      ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
-      finalizadoEm: new Date().toISOString(),
-      criadoEm: serverTimestamp(),
-    };
+      const vendaFinalizada = {
+        origem: pedido.tipo || "viagem",
+        ...(pedido.tipo === "entrega" ? { modo: pedido.modo || "entrega", taxaEntrega: pedido.taxaEntrega || 0 } : {}),
+        formaPagamento: forma || pedido.pagamento || "",
+        ...(lista && lista.length > 1 ? { pagamentos: lista } : {}),
+        mesa: pedido.mesa || null,
+        cliente: clienteMesa || pedido.cliente || pedido.retiradoPor || "",
+        ...(pedido.retiradoPor ? { retiradoPor: pedido.retiradoPor } : {}),
+        titulo: tituloPedido(pedido),
+        itens: pedido.itens || [],
+        total: pedido.total || 0,
+        totalItens: pedido.totalItens || 0,
+        ...(pedido.acumulado ? { acumulado: true, viagens: Number(pedido.viagens || 1), lancamentos: Array.isArray(pedido.lancamentos) ? pedido.lancamentos : [] } : {}),
+        ...(pedido.pagamentoOnline && pedido.paggpixId
+          ? { pagamentoOnline: true, pago: pedido.pago === true, paggpixId: pedido.paggpixId, ...(pedido.cobradoPix ? { cobradoPix: pedido.cobradoPix } : {}) }
+          : {}),
+        ...(pedido.tipo === "mesa"
+          ? { sessaoMesa: `${pedido.mesa}-${Date.now()}`, abertaEm: pedido.salvoEm || new Date().toISOString(), fechadaEm: new Date().toISOString(), pedidosNaMesa: Number(pedido.lancamentos || 1) }
+          : {}),
+        // Quem atendeu e quem fechou, para o relatório por funcionário. O pedido já guarda quem
+        // lançou; aqui entra quem recebeu o dinheiro, que pode ser outra pessoa.
+        ...(pedido.porNome ? { atendentes: [String(pedido.porNome)] } : {}),
+        ...(pedido.conta ? { atendentesAparelhos: [String(pedido.conta)] } : {}),
+        fechadaPor: quemFez(),
+        ...(meuNome() ? { fechadaPorNome: meuNome() } : {}),
+        finalizadoEm: new Date().toISOString(),
+        criadoEm: serverTimestamp(),
+      };
 
-    await addDoc(collection(db, ...L(), "vendasDia"), vendaFinalizada);
-    registrar({
-      area: "dinheiro",
-      acao: "Finalizou pedido",
-      ...(pedido.mesa ? { mesa: pedido.mesa } : {}),
-      texto: `${tituloPedido(pedido)}: R$ ${moeda(pedido.total || 0)} · ${lista ? lista.map((x) => `${x.forma} R$ ${moeda(x.valor)}`).join(" + ") : forma || pedido.pagamento || "sem forma"}`,
-      valor: pedido.total || 0,
-      detalhes: (pedido.itens || []).map(textoDoItem),
-    });
+      await addDoc(collection(db, ...L(), "vendasDia"), vendaFinalizada);
+      registrar({
+        area: "dinheiro",
+        acao: "Finalizou pedido",
+        ...(pedido.mesa ? { mesa: pedido.mesa } : {}),
+        texto: `${tituloPedido(pedido)}: R$ ${moeda(pedido.total || 0)} · ${lista ? lista.map((x) => `${x.forma} R$ ${moeda(x.valor)}`).join(" + ") : forma || pedido.pagamento || "sem forma"}`,
+        valor: pedido.total || 0,
+        detalhes: (pedido.itens || []).map(textoDoItem),
+      });
 
-    await addDoc(collection(db, ...L(), "historicoMesas"), {
-      ...vendaFinalizada,
-      pedidoOriginalId: pedido.id,
-      status: "finalizada",
-    });
+      await addDoc(collection(db, ...L(), "historicoMesas"), {
+        ...vendaFinalizada,
+        pedidoOriginalId: pedido.id,
+        status: "finalizada",
+      });
 
-    for (const idPedido of pedido.ids || [pedido.id]) await deleteDoc(doc(db, ...L(), "pedidos", idPedido));
-    // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
-    baixarInsumos(pedido.itens || []);
+      for (const idPedido of pedido.ids || [pedido.id]) await deleteDoc(doc(db, ...L(), "pedidos", idPedido));
+      // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
+      baixarInsumos(pedido.itens || []);
 
-    // Mesa finalizada volta a ficar livre: limpa o nome do cliente.
-    if (pedido.tipo === "mesa" && pedido.mesa) {
-      await setDoc(doc(db, ...L(), "mesas", String(pedido.mesa)), { numero: Number(pedido.mesa), cliente: "" }, { merge: true });
+      // Mesa finalizada volta a ficar livre: limpa o nome do cliente.
+      if (pedido.tipo === "mesa" && pedido.mesa) {
+        await setDoc(doc(db, ...L(), "mesas", String(pedido.mesa)), { numero: Number(pedido.mesa), cliente: "" }, { merge: true });
+      }
+      aoFinalizar?.(pedido);
+    } catch {
+      avisarErro("Não foi possível remover o pedido. Confira a internet e tente de novo.");
     }
-    aoFinalizar?.(pedido);
   }
 
   const fecharPagar = () => setPagarPedido(null);

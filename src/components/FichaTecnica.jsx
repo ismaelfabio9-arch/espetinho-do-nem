@@ -5,6 +5,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from "..
 import { auth, db } from "../firebase";
 import { L } from "../loja";
 import { registrar } from "../utils/registro";
+import { avisarErro } from "../utils/aviso";
 import { custoDaFicha, custoPronto, custosPorOpcao, daFicha, daParaQuantos, itensDaOpcao, itensJuntos, itensMontados, mostrarQtd, nomeComPreparo, paraFicha, rendimentoDe, textoRende, unidadeDe, PREPARO_CRU, preparoPeloPrato, preparoDe, ehDescartavel, jaNoPreparo } from "../utils/insumos";
 import { tipoDe } from "../utils/montagem";
 import { lerValor } from "../utils/financas";
@@ -162,8 +163,12 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
   }
 
   async function tirarDaLista() {
-    await setDoc(doc(db, ...L(), "insumos", editar.id), { ativo: false, atualizadoEm: new Date().toISOString() }, { merge: true });
-    fechar();
+    try {
+      await setDoc(doc(db, ...L(), "insumos", editar.id), { ativo: false, atualizadoEm: new Date().toISOString() }, { merge: true });
+      fechar();
+    } catch {
+      avisarErro("Não foi possível tirar da lista. Confira a internet e tente de novo.");
+    }
   }
 
   return (
@@ -1306,7 +1311,11 @@ export function FichaDoProduto({ produto, precoAtual, onNomes, grupos = [] }) {
   const digitado = !custoFicha.temItens && typeof custoManual === "number";
   // Custo digitado antes (sem ingredientes): fica valendo até o dono pôr os ingredientes ou apagar.
   async function apagarDigitado() {
-    await setDoc(doc(db, ...L(), "custos", produto.id), { custo: null, nome: produto.nome, atualizadoEm: new Date().toISOString() }, { merge: true });
+    try {
+      await setDoc(doc(db, ...L(), "custos", produto.id), { custo: null, nome: produto.nome, atualizadoEm: new Date().toISOString() }, { merge: true });
+    } catch {
+      avisarErro("Não foi possível apagar. Confira a internet e tente de novo.");
+    }
   }
   return (
     <div className="fdp">

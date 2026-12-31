@@ -18,6 +18,7 @@ import {
   orderBy,
 } from "../../firestore";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import { textoDoItem } from "../../utils/montagem";
 import { db } from "../../firebase";
 import "../../styles/Garcom/Pedidos.css";
@@ -208,10 +209,13 @@ function Pedidos() {
   async function alterarStatus(id, novoStatus, juntos = []) {
     const pedidoRef = doc(db, ...L(), "pedidos", id);
 
-    await updateDoc(pedidoRef, {
-      status: novoStatus,
-    });
-    for (const outro of juntos || []) if (outro !== id) await updateDoc(doc(db, ...L(), "pedidos", outro), { status: novoStatus }).catch(() => {});
+    try {
+      await updateDoc(pedidoRef, { status: novoStatus });
+      for (const outro of juntos || []) if (outro !== id) await updateDoc(doc(db, ...L(), "pedidos", outro), { status: novoStatus });
+    } catch {
+      avisarErro("Não foi possível mudar o pedido. Confira a internet e tente de novo.");
+      return;
+    }
     const p = pedidos.find((x) => x.id === id);
     registrar({ area: "pedidos", acao: "Mudou o status", texto: p ? tituloPedido(p) : id, antes: p?.status || "", depois: novoStatus });
     // Pedido de casa: avisa o cliente no WhatsApp (Em preparo/Pronto/Entregue). O servidor confere a
@@ -254,10 +258,15 @@ function Pedidos() {
     // Mesa: sai a mesa inteira (cada "Salvar pedido" é um lançamento), senão sobrariam itens nela.
     const alvo = pedido.tipo === "mesa" ? mesaInteira(pedido) : pedido;
     const ids = alvo.ids?.length ? alvo.ids : [alvo.id];
-    for (const id of ids) await deleteDoc(doc(db, ...L(), "pedidos", id)).catch(() => {});
-    // Sem pedido, a mesa volta a ficar livre: limpa o nome do cliente e o desconto.
-    if (alvo.tipo === "mesa" && alvo.mesa)
-      await setDoc(doc(db, ...L(), "mesas", String(alvo.mesa)), { numero: Number(alvo.mesa), cliente: "", desconto: null }, { merge: true }).catch(() => {});
+    try {
+      for (const id of ids) await deleteDoc(doc(db, ...L(), "pedidos", id));
+      // Sem pedido, a mesa volta a ficar livre: limpa o nome do cliente e o desconto.
+      if (alvo.tipo === "mesa" && alvo.mesa)
+        await setDoc(doc(db, ...L(), "mesas", String(alvo.mesa)), { numero: Number(alvo.mesa), cliente: "", desconto: null }, { merge: true });
+    } catch {
+      avisarErro("Não foi possível excluir o pedido. Confira a internet e tente de novo.");
+      return;
+    }
     registrar({ area: "pedidos", acao: "Excluiu pedido", texto: tituloPedido(alvo), valor: -Number(alvo.total || 0), motivo: "Excluído pelo dono antes do fechamento" });
     setConfirmarExcluir(null);
   }

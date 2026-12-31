@@ -27,6 +27,7 @@ import {
 } from "../../utils/insumos";
 import { EscolherIngrediente, NovoInsumo } from "../../components/FichaTecnica";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import "../../styles/Garcom/Financas.css";
 import "../../styles/Garcom/Insumos.css";
 
@@ -322,10 +323,17 @@ export function EditarPreparo({ insumos, porId, inicial, fechar }) {
 
   async function tirar() {
     setSalvando(true);
-    await updateDoc(doc(db, ...L(), "insumos", insIni.id), {
-      preparos: (insIni.preparos || []).filter((p) => p.id !== ed.id),
-      atualizadoEm: new Date().toISOString(),
-    }).catch(() => {});
+    try {
+      await updateDoc(doc(db, ...L(), "insumos", insIni.id), {
+        preparos: (insIni.preparos || []).filter((p) => p.id !== ed.id),
+        atualizadoEm: new Date().toISOString(),
+      });
+    } catch {
+      // Falhou: não fecha e não registra, senão o Registro diria que tirou algo que continua lá.
+      setSalvando(false);
+      avisarErro("Não foi possível tirar o preparo. Confira a internet e tente de novo.");
+      return;
+    }
     registrar({
       area: "cardapio",
       acao: "Tirou preparo",

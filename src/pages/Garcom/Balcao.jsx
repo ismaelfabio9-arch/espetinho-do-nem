@@ -6,6 +6,7 @@ import { db } from "../../firebase";
 import { diferenca, totalDe } from "../../utils/itensMesa";
 import { partesDoItem, textoDoItem } from "../../utils/montagem";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import { modoDaComanda, useConfigImpressora } from "../../hooks/useConfigImpressora";
 import { gerarComandaHTML, imprimir, imprimirPedidoBalcao, imprimirPedidoEntrega } from "../../utils/print";
 import { TrocarValor, linhaAjustada } from "../../components/PesarItem";
@@ -225,7 +226,13 @@ function Balcao() {
   }
 
   async function alterarStatus(p, novo) {
-    await updateDoc(doc(db, ...L(), "pedidos", p.id), { status: novo }).catch(() => {});
+    try {
+      await updateDoc(doc(db, ...L(), "pedidos", p.id), { status: novo });
+    } catch {
+      // Sem registrar: o Registro não pode dizer que mudou o que não mudou.
+      avisarErro("Não foi possível mudar o pedido. Confira a internet e tente de novo.");
+      return;
+    }
     registrar({ area: "pedidos", acao: "Mudou o status", texto: nomeDoPedido(p), antes: p.status || "", depois: novo });
   }
 

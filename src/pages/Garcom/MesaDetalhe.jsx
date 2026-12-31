@@ -47,6 +47,7 @@ import { baixarInsumos } from "../../utils/insumos";
 import { meuAparelho } from "../../utils/sons";
 import { meuNome } from "../../utils/quemSou";
 import { MOTIVOS_PEDIDO, registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import { registrarOcorrencia } from "../../utils/ocorrencias";
 import { useFotos } from "../../utils/fotos";
 import { quemFez } from "../../utils/registro";
@@ -591,17 +592,21 @@ if (pedidosDaMesa.length === 0) {
   }
 
   async function salvarNomeCliente() {
-    await setDoc(
-      doc(db, ...L(), "mesas", String(id)),
-      {
-        numero: Number(id),
-        cliente: nomeClienteInput.trim(),
-      },
-      { merge: true }
-    );
+    try {
+      await setDoc(
+        doc(db, ...L(), "mesas", String(id)),
+        {
+          numero: Number(id),
+          cliente: nomeClienteInput.trim(),
+        },
+        { merge: true }
+      );
 
-    setEditandoNomeCliente(false);
-    mostrarNotificacao("Nome do cliente salvo!");
+      setEditandoNomeCliente(false);
+      mostrarNotificacao("Nome do cliente salvo!");
+    } catch {
+      avisarErro("Não foi possível salvar o nome. Confira a internet e tente de novo.");
+    }
   }
 
   const itensPedido = Object.values(pedido).sort(
@@ -744,7 +749,7 @@ if (pedidosDaMesa.length === 0) {
       for (const pedidoId of todosPedidosIds) {
         await deleteDoc(doc(db, ...L(), "pedidos", pedidoId));
       }
-      if (descontoMesa) setDoc(doc(db, ...L(), "mesas", String(id)), { desconto: null }, { merge: true }).catch(() => {});
+      if (descontoMesa) setDoc(doc(db, ...L(), "mesas", String(id)), { desconto: null }, { merge: true }).catch(() => avisarErro("O desconto da mesa não saiu. Confira antes de abrir a mesa de novo."));
       setMostrarPedidoMesa(false);
       mostrarNotificacao("Pedido da mesa removido.");
       clearTimeout(alterouTimer.current);

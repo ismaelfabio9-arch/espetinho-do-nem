@@ -10,6 +10,7 @@ import {
   orderBy,
 } from "../../firestore";
 import { db } from "../../firebase";
+import { avisar, avisarErro } from "../../utils/aviso";
 import "../../styles/Garcom/Historico.css";
 
 import "../../styles/Garcom/Pedidos.css";
@@ -46,11 +47,16 @@ function Historico({ emRelatorio = false }) {
   }, []);
 
   async function limparHistorico() {
-    for (const dia of historico) {
-      await deleteDoc(doc(db, ...L(), "historicoDias", dia.id));
-    }
+    try {
+      for (const dia of historico) {
+        await deleteDoc(doc(db, ...L(), "historicoDias", dia.id));
+      }
 
-    setFechamentoAberto(null);
+      setFechamentoAberto(null);
+      avisar("✓ Histórico limpo");
+    } catch {
+      avisarErro("Não foi possível limpar o histórico. Confira a internet e tente de novo.");
+    }
   }
 
   const dias = historico

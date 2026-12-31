@@ -16,6 +16,7 @@ import { valorDoDesconto } from "../../utils/itensMesa";
 import { contaDaMesa } from "../../utils/taxasMesa";
 import { useServicoCover } from "../../utils/useServicoCover";
 import { registrar } from "../../utils/registro";
+import { avisarErro } from "../../utils/aviso";
 import "../../styles/Garcom/Mesas.css";
 
 const TOTAL_MESAS = 15;
@@ -236,31 +237,39 @@ function Mesas() {
   }
 
   async function salvarNomeCliente() {
-    if (!modalCliente) return;
+    try {
+      if (!modalCliente) return;
 
-    await setDoc(
-      doc(db, ...L(), "mesas", String(modalCliente)),
-      {
-        numero: modalCliente,
-        cliente: nomeCliente.trim(),
-      },
-      { merge: true }
-    );
+      await setDoc(
+        doc(db, ...L(), "mesas", String(modalCliente)),
+        {
+          numero: modalCliente,
+          cliente: nomeCliente.trim(),
+        },
+        { merge: true }
+      );
 
-    setModalCliente(null);
-    setNomeCliente("");
+      setModalCliente(null);
+      setNomeCliente("");
+    } catch {
+      avisarErro("Não foi possível salvar o nome. Confira a internet e tente de novo.");
+    }
   }
 
   async function trocarPosicoes(numeroA, numeroB) {
-    if (numeroA === numeroB) return;
+    try {
+      if (numeroA === numeroB) return;
 
-    const posA = dadosMesas[numeroA]?.posicao ?? numeroA - 1;
-    const posB = dadosMesas[numeroB]?.posicao ?? numeroB - 1;
+      const posA = dadosMesas[numeroA]?.posicao ?? numeroA - 1;
+      const posB = dadosMesas[numeroB]?.posicao ?? numeroB - 1;
 
-    const batch = writeBatch(db);
-    batch.update(doc(db, ...L(), "mesas", String(numeroA)), { posicao: posB });
-    batch.update(doc(db, ...L(), "mesas", String(numeroB)), { posicao: posA });
-    await batch.commit();
+      const batch = writeBatch(db);
+      batch.update(doc(db, ...L(), "mesas", String(numeroA)), { posicao: posB });
+      batch.update(doc(db, ...L(), "mesas", String(numeroB)), { posicao: posA });
+      await batch.commit();
+    } catch {
+      avisarErro("Não foi possível mudar as mesas de lugar. Confira a internet.");
+    }
   }
 
   // Drag via Pointer Events: funciona igual em mouse e touch, sem depender
