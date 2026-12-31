@@ -2323,6 +2323,7 @@ if (pedidosDaMesa.length === 0) {
 
       {montando && (
         <MontarPrato
+          podeTrocarValor
           key={saiuDif ? `d:${saiuDif.nome}` : editandoSalvo ? `s:${editandoSalvo}` : editando || "novo"}
           produto={montando}
           foto={fotos[montando.id] || null}

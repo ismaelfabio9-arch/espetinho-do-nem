@@ -879,6 +879,7 @@ function Viagem({ modo = "balcao", topo = null }) {
 
       {montando && (
         <MontarPrato
+          podeTrocarValor
           key={editando || "novo"}
           produto={montando}
           foto={fotos[montando.id] || null}

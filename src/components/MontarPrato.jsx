@@ -28,7 +28,7 @@ function tocarOpcao(g, atual, op, maxAgora) {
   return lista.length === 1 ? lista[0] : lista;
 }
 
-export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicionar, onFechar, permitirOutros = false, inicial = null, textoBotao = "Adicionar", foto = null, fotos = null, claro = false, semSabor = null }) {
+export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicionar, onFechar, permitirOutros = false, inicial = null, textoBotao = "Adicionar", foto = null, fotos = null, claro = false, semSabor = null, podeTrocarValor = false }) {
   // semSabor(grupo, opcao): a loja conta esse sabor e ele zerou hoje. Sem a função, nada muda.
   const fora = (g, op) => !!semSabor && semSabor(g?.nome, op);
   // Quantidade (só ao pôr um novo; editando, fica a quantidade que já estava).
@@ -370,6 +370,8 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
               </section>
             )}
 
+            {/* Trocar o valor é ferramenta de quem atende: o cliente não põe preço no que pede. */}
+            {podeTrocarValor && (
             <section className="montar-passo">
               <h3 className="montar-passo-titulo">
                 <span className="montar-passo-nome">Valor deste item</span>
@@ -389,6 +391,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
                 cardápio não muda.
               </p>
             </section>
+            )}
 
             <section className="montar-passo">
               <h3 className="montar-passo-titulo">
