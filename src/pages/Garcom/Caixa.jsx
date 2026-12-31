@@ -23,6 +23,7 @@ import { useConfigImpressora } from "../../hooks/useConfigImpressora";
 import { gerarResumoDiaHTML, imprimir } from "../../utils/print";
 import "../../styles/Garcom/RelatorioGerencial.css";
 import "../../styles/Garcom/Financas.css";
+import { diferencaDasFormas, textoDiferenca, trocarAjuste } from "../../utils/formasCaixa";
 import "../../styles/Garcom/Insumos.css";
 
 const fmt = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -804,6 +805,8 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
   const configImpressora = useConfigImpressora();
   const [editando, setEditando] = useState(false);
   const [formasEdit, setFormasEdit] = useState([]);
+  // A dona digitou na forma que recebia a diferença: o valor dela passa a ser o que ela escreveu.
+  const [ajusteManual, setAjusteManual] = useState(false);
   const [produtosEdit, setProdutosEdit] = useState([]);
   const [formaAjuste, setFormaAjuste] = useState("");
   const [regHistorico, setRegHistorico] = useState(null);
@@ -859,7 +862,12 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
   const itensTotal = produtosEdit.reduce((s, p) => s + (parseInt(p.qtdEdit, 10) || 0), 0);
   const outrasFormas = formasEdit.filter((f) => f.nome !== formaAjuste).reduce((s, f) => s + num(f.vendidoEdit), 0);
   const valorAjuste = Math.round((totalProdutos - outrasFormas) * 100) / 100;
-  const valorDaForma = (f) => (f.nome === formaAjuste ? valorAjuste : Math.round(num(f.vendidoEdit) * 100) / 100);
+  const valorDaForma = (f) =>
+    f.nome === formaAjuste && !ajusteManual ? valorAjuste : Math.round(num(f.vendidoEdit) * 100) / 100;
+  // Depois que a dona digita na forma que recebia a diferença, ninguém mais absorve a sobra:
+  // a tela passa a dizer quanto falta ou quanto passou, em vez de esconder o erro.
+  const sobraFormas = ajusteManual ? diferencaDasFormas(totalProdutos, formasEdit.map(valorDaForma)) : 0;
+  const avisoFormas = textoDiferenca(sobraFormas, formaAjuste);
 
   async function salvarCorrecao() {
     setSalvando(true);
@@ -984,7 +992,7 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
         <div className="relatorio-secao">
           <h2>Formas de pagamento</h2>
           <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
-            A diferença desce sozinha em <strong>{formaAjuste || "—"}</strong>. Toque em outra forma para a diferença cair nela.
+            Pode corrigir qualquer uma. A diferença desce sozinha em <strong>{formaAjuste || "—"}</strong> até você digitar nela; toque em outra forma para a diferença cair lá.
           </p>
           <ul className="cx-qualforma">
             {formasEdit.map((f, i) => {
@@ -992,26 +1000,40 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
               return (
                 <li key={f.nome} className="cx-forma">
                   <div className="cx-forma-topo">
-                    <button type="button" onClick={() => setFormaAjuste(f.nome)}
+                    <button type="button" onClick={() => {
+                      // A forma que deixa de receber a diferença fica com o valor que estava nela.
+                      setFormasEdit((prev) => trocarAjuste(prev, formaAjuste, f.nome, valorAjuste));
+                      setFormaAjuste(f.nome);
+                      setAjusteManual(false);
+                    }}
                       style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: ajuste ? "var(--green)" : "var(--text)", cursor: "pointer" }}>
                       {ajuste ? "● " : "○ "}{f.nome}
                     </button>
-                    {ajuste ? (
-                      <strong style={{ color: valorAjuste < 0 ? "var(--red)" : "var(--green)", fontSize: 14 }}>R$ {fmt(valorAjuste)}</strong>
-                    ) : (
-                      <input type="text" inputMode="decimal" aria-label={`Valor em ${f.nome}`} value={f.vendidoEdit}
-                        onChange={(e) => setFormasEdit((prev) => prev.map((x, j) => j === i ? { ...x, vendidoEdit: e.target.value } : x))}
-                        style={{ width: 110, textAlign: "right", background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 8px", fontSize: 14 }} />
-                    )}
+                    <input type="text" inputMode="decimal" aria-label={`Valor em ${f.nome}`}
+                      value={ajuste && !ajusteManual ? fmt(valorAjuste) : f.vendidoEdit}
+                      onChange={(e) => {
+                        if (ajuste) setAjusteManual(true);
+                        setFormasEdit((prev) => prev.map((x, j) => (j === i ? { ...x, vendidoEdit: e.target.value } : x)));
+                      }}
+                      style={{ width: 110, textAlign: "right", background: "var(--card2)", border: `1px solid ${ajuste && !ajusteManual ? "var(--green)" : "var(--border)"}`, color: ajuste && !ajusteManual ? "var(--green)" : "var(--text)", borderRadius: 6, padding: "4px 8px", fontSize: 14, fontWeight: ajuste && !ajusteManual ? 700 : 400 }} />
                   </div>
                 </li>
               );
             })}
           </ul>
-          {valorAjuste < 0 && (
+          {!ajusteManual && valorAjuste < 0 && (
             <p style={{ color: "var(--red)", fontSize: 13 }}>
               As outras formas já passam do total. Baixe alguma delas ou escolha outra forma para receber a diferença.
             </p>
+          )}
+          {avisoFormas && (
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+              <p style={{ color: "var(--red)", fontSize: 13, margin: 0 }}>{avisoFormas}</p>
+              <button type="button" onClick={() => setAjusteManual(false)}
+                style={{ background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)", borderRadius: 6, padding: "4px 10px", fontSize: 13, cursor: "pointer" }}>
+                Voltar ao automático
+              </button>
+            </div>
           )}
         </div>
         <div className="relatorio-secao">
