@@ -403,9 +403,29 @@ export function Abrir({ ultimo, onAberto, nomes = [] }) {
 function Aberto({ caixa, r, vendas }) {
   const [mov, setMov] = useState(null); // "sangria" | "suprimento"
   const [fechar, setFechar] = useState(false);
+  // Caixa que atravessou a noite: o formulário de abertura só aparece quando NÃO há caixa aberto,
+  // então, com o de ontem em pé, de manhã ninguém é perguntado quem está assumindo e a tela segue
+  // mostrando quem abriu no dia anterior. Aqui a tela diz isso e dá o caminho.
+  const deOntem = (() => {
+    const abriu = Date.parse(caixa.abertoEm || "");
+    if (!Number.isFinite(abriu)) return false;
+    const d = new Date(abriu);
+    const h = new Date();
+    return d.getFullYear() !== h.getFullYear() || d.getMonth() !== h.getMonth() || d.getDate() !== h.getDate();
+  })();
   return (
     <>
       <div className="relatorio-documento">
+        {deOntem && (
+          <div className="cx-de-ontem">
+            <strong>Este caixa foi aberto em {hora(caixa.abertoEm)}{caixa.responsavel ? `, por ${caixa.responsavel}` : ""}</strong>
+            <span>
+              O caixa daquele dia não foi fechado, então o sistema não pediu o nome de quem está
+              assumindo hoje. Feche este para abrir o de hoje e pôr o seu nome.
+            </span>
+            <button type="button" className="btn-verde" onClick={() => setFechar(true)}>Fechar este e abrir o de hoje</button>
+          </div>
+        )}
         <div className="cx-topo">
           <span className="cx-status">● Caixa aberto</span>
           <small>desde {hora(caixa.abertoEm)}{caixa.abertoPor ? ` · ${caixa.abertoPor}` : ""}</small>
@@ -582,7 +602,10 @@ function Fechar({ caixa, r, vendas, cancelar }) {
   // Quem fecha pode não ser quem abriu (troca de turno, a dona fecha pela moça). O nome fica no
   // caixa, não no aparelho: dois turnos no mesmo notebook continuam separados.
   const turnos = useRecurso("turnos-caixa");
-  const [fechaNome, setFechaNome] = useState(String(caixa.responsavel || ""));
+  // Começa VAZIO de propósito. Vinha preenchido com quem abriu, e aí ninguém digitava nada: o
+  // fechamento saía no nome da pessoa anterior sempre que a troca de turno passava batida. Quem
+  // abriu fica a um toque, para o caso comum de ser a mesma pessoa.
+  const [fechaNome, setFechaNome] = useState("");
   // Checklist de fim de turno: a dona cadastra os itens em Configurações. Uma leitura por
   // fechamento, que acontece uma ou duas vezes por dia.
   const checklistLigado = useRecurso("checklist-caixa");
@@ -689,6 +712,11 @@ function Fechar({ caixa, r, vendas, cancelar }) {
             <label>
               Quem está fechando o caixa
               <input placeholder="Nome de quem confere e fecha" value={fechaNome} onChange={(e) => setFechaNome(e.target.value)} />
+              {caixa.responsavel && fechaNome.trim() !== String(caixa.responsavel).trim() && (
+                <button type="button" className="cx-mesmo-nome" onClick={() => setFechaNome(String(caixa.responsavel))}>
+                  Sou {caixa.responsavel}, que abriu
+                </button>
+              )}
             </label>
           )}
           <label>
@@ -772,6 +800,10 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
   const [produtosEdit, setProdutosEdit] = useState([]);
   const [formaAjuste, setFormaAjuste] = useState("");
   const [regHistorico, setRegHistorico] = useState(null);
+  // Sangria que foi feita no dia e ninguém lançou na hora. Entra como um movimento novo daquele
+  // caixa, com motivo: não apaga nem reescreve nada do que já estava lançado.
+  const [sangriaValor, setSangriaValor] = useState("");
+  const [sangriaMotivo, setSangriaMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -799,6 +831,8 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
         setProdutosEdit((atual) => (atual.length ? atual : paraEditar(data.produtos)));
       })
       .catch(() => {});
+    setSangriaValor("");
+    setSangriaMotivo("");
     setEditando(true);
   }
 
@@ -858,6 +892,31 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
         });
       }
       registrar({ area: "dinheiro", acao: "Corrigiu caixa fechado", texto: `Total ajustado para R$ ${fmt(total)}` });
+      // A sangria esquecida vira um movimento do mesmo caixa, igual ao que o botão de sangria
+      // grava no dia. O horário é o do fechamento daquele caixa, não o de agora, senão ela cairia
+      // no dia errado na conferência.
+      const vSangria = Math.round(num(sangriaValor) * 100) / 100;
+      if (vSangria > 0) {
+        const quando = caixa.fechadoEm || caixa.abertoEm || new Date().toISOString();
+        await addDoc(collection(db, ...L(), "caixaMov"), {
+          caixaId: caixa.id,
+          tipo: "sangria",
+          valor: vSangria,
+          origem: "Dinheiro",
+          motivo: sangriaMotivo.trim().slice(0, 100),
+          em: quando,
+          lancadaDepois: true,
+          por: quem(),
+          criadoEm: serverTimestamp(),
+        });
+        registrar({
+          area: "dinheiro",
+          acao: "Sangria lançada depois",
+          texto: `Tirou R$ ${vSangria.toFixed(2).replace(".", ",")} da gaveta, lançado na correção do caixa`,
+          valor: -vSangria,
+          motivo: sangriaMotivo.trim(),
+        });
+      }
       setEditando(false);
     } catch (e) {
       setErro("Erro ao salvar: " + e.message);
@@ -947,6 +1006,23 @@ function Fechamento({ caixa, r, vendas, nomeLoja, voltar }) {
               As outras formas já passam do total. Baixe alguma delas ou escolha outra forma para receber a diferença.
             </p>
           )}
+        </div>
+        <div className="relatorio-secao">
+          <h2>Dinheiro que saiu da gaveta</h2>
+          <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
+            Sangria que foi feita no dia e ninguém lançou na hora. Entra como retirada daquele caixa,
+            com motivo, e some do que tinha que ter na gaveta. Deixe em branco se não teve.
+          </p>
+          <div className="fin-campos">
+            <label className="fin-largo">
+              Valor retirado (R$)
+              <input inputMode="decimal" placeholder="0,00" value={sangriaValor} onChange={(e) => setSangriaValor(e.target.value)} />
+            </label>
+            <label className="fin-largo">
+              Por quê
+              <input placeholder="Ex.: guardado no cofre, pagou o gás" value={sangriaMotivo} onChange={(e) => setSangriaMotivo(e.target.value)} />
+            </label>
+          </div>
         </div>
         {erro && <p style={{ color: "var(--red)", padding: "0 0 12px", fontSize: 14 }}>{erro}</p>}
         <div className="ins-modal-botoes no-print">

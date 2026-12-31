@@ -412,3 +412,15 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 
 /* "O que mais pesa" na ficha técnica. */
 .ficha-pesa { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+
+/* Caixa que atravessou a noite. Âmbar, não vermelho: nada está errado, só falta fechar o de ontem
+   para o sistema poder perguntar quem está assumindo hoje. */
+.cx-de-ontem { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 12px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
+.cx-de-ontem strong, .cx-de-ontem span { color: #92400e !important; }
+.cx-de-ontem strong { font-size: 15px; }
+.cx-de-ontem span { font-size: 13px; line-height: 1.4; }
+.cx-de-ontem .btn-verde { margin-top: 4px; align-self: flex-start; }
+
+/* Quem abriu o caixa, a um toque no fechamento: o campo começa vazio para ninguém fechar no nome
+   da pessoa anterior sem reparar, mas o caso comum (mesma pessoa o dia todo) continua rápido. */
+.cx-mesmo-nome { margin-top: 6px; align-self: flex-start; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
