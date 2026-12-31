@@ -117,10 +117,10 @@ function Insumos({ embutido = false, dia = null, semLista = false, somente = nul
 function BarraBusca({ valor, mudar, achados, total, rotulo }) {
   return (
     <div className="ins-busca">
-      <input type="search" inputMode="search" placeholder="Procurar pelo nome" aria-label={rotulo} value={valor} onChange={(e) => mudar(e.target.value)} />
+      <input type="search" inputMode="search" placeholder="Procurar pelo nome ou categoria" aria-label={rotulo} value={valor} onChange={(e) => mudar(e.target.value)} />
       {valor.trim() !== "" && (
         <small>
-          {achados === 0 ? "Nenhum ingrediente com esse nome" : `${achados} de ${total} ${total === 1 ? "ingrediente" : "ingredientes"}`}
+          {achados === 0 ? "Nada com esse nome, categoria ou fabricante" : `${achados} de ${total} ${total === 1 ? "ingrediente" : "ingredientes"}`}
           <button type="button" onClick={() => mudar("")}>limpar</button>
         </small>
       )}
