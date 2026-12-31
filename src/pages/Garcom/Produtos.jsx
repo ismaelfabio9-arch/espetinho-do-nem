@@ -335,11 +335,15 @@ function Produtos() {
     // (grava o mínimo), e é isso que faz ele sumir do cardápio ao zerar. Em branco, nasce com zero e
     // sem controle, como sempre foi: nada muda para quem não usa o campo.
     const qtdInicial = quantidadeInicial(quantidade);
-    await setDoc(
-      doc(db, ...L(), "estoque", produtoId),
-      { nome, categoria, quantidade: qtdInicial ?? 0, ...(qtdInicial === null ? {} : { minimo: 0 }), atualizadoEm: agora },
-      { merge: true }
-    );
+    // Quantidade em branco: NÃO cria a linha de estoque. Criar uma linha zerada faria o produto
+    // parecer esgotado para quem conta o estoque, e sumir do cardápio sem ninguém ter pedido isso.
+    // Linha de estoque existindo quer dizer que a loja controla esse produto de propósito.
+    if (qtdInicial !== null)
+      await setDoc(
+        doc(db, ...L(), "estoque", produtoId),
+        { nome, categoria, quantidade: qtdInicial, minimo: 0, atualizadoEm: agora },
+        { merge: true }
+      );
     // Categoria nova: entra no fim da lista, já com o tipo do produto.
     if (!categorias.some((c) => c.nome.toLowerCase() === categoria.toLowerCase())) {
       try {

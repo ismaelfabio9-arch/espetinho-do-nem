@@ -77,12 +77,12 @@ export const RECURSOS = {
   // Pedido da Kit Burger: contar o estoque por sabor. Produto com escolha (suco de morango, lata de
   // Coca ou de Guaraná) aparece na Quantidade do dia com uma linha por sabor, e o sabor que zera
   // some sozinho do cardápio, sem levar o produto inteiro junto.
-  "quantidade-por-opcao": false,
+  "quantidade-por-opcao": true,
   // Pedido da Kit Burger: produto com quantidade zerada fica esgotado mesmo sem ninguém ter posto
   // um mínimo. Desligado, vale a regra normal: só esgota o que a loja controla de propósito.
-  "esgotado-por-quantidade": false,
+  "esgotado-por-quantidade": true,
   // Pedido da Bruma Leve: conta corrente com quem faz entrega de vez em quando e come na casa.
-  "conta-entregador": false,
+  "conta-entregador": true,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,
