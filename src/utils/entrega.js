@@ -219,3 +219,36 @@ export function pegarPosicao({ sucesso, erro, semGps, ms = 16000 }) {
 export function salvarHorarios(h) {
   return setDoc(doc(db, ...L(), "configuracoes", "loja"), { entrega: { horarios: limparHorarios(h) } }, { merge: true });
 }
+
+const DIAS_NOME = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/**
+ * O que está pela metade no horário de funcionamento, para avisar ANTES de salvar.
+ *
+ * lerHorarios joga fora calada a faixa que tem só um dos dois horários. Quem escreveu "abre 18:00"
+ * e esqueceu o "fecha" perdia o dia inteiro: o cardápio online dizia fechado e ninguém entendia
+ * por quê. Em vez de adivinhar um horário de fechar, a tela não deixa salvar assim.
+ */
+export function horariosPelaMetade(horarios) {
+  if (horarios?.usar !== true) return [];
+  const ruins = [];
+  for (let d = 0; d < 7; d++) {
+    const lista = Array.isArray(horarios?.semana?.[d]) ? horarios.semana[d] : [];
+    lista.forEach((r, i) => {
+      const de = hhmm(r?.de);
+      const ate = hhmm(r?.ate);
+      if (de && ate) return;
+      if (!de && !ate) return; // linha em branco: a pessoa só não usou, e lerHorarios ignora
+      ruins.push({ dia: d, linha: i, nome: DIAS_NOME[d], falta: de ? "fecha" : "abre" });
+    });
+  }
+  return ruins;
+}
+
+/** "Na terça falta o horário de fechar." — a frase que a tela mostra. */
+export function textoHorariosPelaMetade(ruins) {
+  if (!ruins?.length) return "";
+  const um = ruins[0];
+  const resto = ruins.length > 1 ? ` E falta horário em mais ${ruins.length - 1} ${ruins.length === 2 ? "dia" : "dias"}.` : "";
+  return `Na ${um.nome} falta o horário de ${um.falta}. Preencha os dois, ou apague a linha: do jeito que está, o dia fica fechado no cardápio.${resto}`;
+}

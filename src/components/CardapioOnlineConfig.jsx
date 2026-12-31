@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { cardapioOnlineUrl } from "../loja";
 import { useRecurso } from "../recursos";
 import { mesasApi } from "../tenant";
-import { mapaDaLoja, moeda, pegarPosicao, salvarEntrega, useEntrega } from "../utils/entrega";
+import { horariosPelaMetade, mapaDaLoja, moeda, pegarPosicao, salvarEntrega, textoHorariosPelaMetade, useEntrega } from "../utils/entrega";
 
 export default function CardapioOnlineConfig() {
   const ligadoNoPlano = useRecurso("pedido-online");
@@ -126,6 +126,12 @@ export default function CardapioOnlineConfig() {
         setMsg("Preencha pelo menos uma faixa: até quantos km e quanto custa.");
         return setTimeout(() => setMsg(""), 3500);
       }
+    }
+    // Horário pela metade fecha o dia inteiro no cardápio, calado. Melhor não salvar.
+    const horaRuim = horariosPelaMetade(form.horarios);
+    if (horaRuim.length) {
+      setMsg(textoHorariosPelaMetade(horaRuim));
+      return setTimeout(() => setMsg(""), 7000);
     }
     try {
       await salvarEntrega(form);
