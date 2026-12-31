@@ -220,7 +220,7 @@ function HistoricoMesas({ emRelatorio = false, semValores = false }) {
                   </button>
                 ))}
 
-              {!emRelatorio && podeReabrir(mesa) && (
+              {podeReabrir(mesa) && (
                 <button
                   type="button"
                   className="btn-verde hist-reabrir"
