@@ -26,6 +26,7 @@ import {
   trocarPosicao,
 } from "../../utils/categorias";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
+import { quantidadeInicial } from "../../utils/estoqueProduto";
 import { slugify, formatarMoeda } from "../../utils/texto";
 import "../../styles/Garcom/Produtos.css";
 import { useRecurso } from "../../recursos";
@@ -305,7 +306,7 @@ function Produtos() {
     const semCategorias = categoriasExibidas.length === 0;
     // Código do produto já na abertura: a foto e os ingredientes entram nesta mesma tela.
     const id = `prod-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    setFicha({ novo: true, id, nome: "", preco: "", categoria: semCategorias ? NOVA_CATEGORIA : "", novaCategoria: "", tipo: "simples", tipoEscolhido: false, ed: { vem: [], extras: [], escolhas: [] }, erro: "", salvando: false });
+    setFicha({ novo: true, id, nome: "", preco: "", quantidade: "", categoria: semCategorias ? NOVA_CATEGORIA : "", novaCategoria: "", tipo: "simples", tipoEscolhido: false, ed: { vem: [], extras: [], escolhas: [] }, erro: "", salvando: false });
   }
 
   /** Fecha a tela; produto novo não salvo: apaga a foto e os ingredientes que já tinham sido postos. */
@@ -322,7 +323,7 @@ function Produtos() {
   }
 
   /** Cria o produto novo (e a categoria, se for nova). Devolve o produto salvo. */
-  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null, aConsultar = false, meioAMeio }) {
+  async function criarProduto({ id, nome, categoria, preco, tipo, montagem, porKg = false, combo = null, aConsultar = false, meioAMeio, quantidade = "" }) {
     const produtoId = id || criarIdProduto(`${categoria}-${nome}`);
     const agora = new Date().toISOString();
     await setDoc(
@@ -330,7 +331,15 @@ function Produtos() {
       { nome, categoria, preco, ativo: true, tipo, ...(montagem ? { montagem } : {}), ...(porKg ? { porKg: true } : {}), ...(aConsultar ? { aConsultar: true } : {}), ...(typeof meioAMeio === "boolean" ? { meioAMeio } : {}), ...(combo && combo.length ? { combo } : {}), criadoEm: serverTimestamp(), atualizadoEm: agora },
       { merge: true }
     );
-    await setDoc(doc(db, ...L(), "estoque", produtoId), { nome, categoria, quantidade: 0, atualizadoEm: agora }, { merge: true });
+    // A quantidade só entra quando a pessoa escreve uma. Escrevendo, o produto passa a ser contado
+    // (grava o mínimo), e é isso que faz ele sumir do cardápio ao zerar. Em branco, nasce com zero e
+    // sem controle, como sempre foi: nada muda para quem não usa o campo.
+    const qtdInicial = quantidadeInicial(quantidade);
+    await setDoc(
+      doc(db, ...L(), "estoque", produtoId),
+      { nome, categoria, quantidade: qtdInicial ?? 0, ...(qtdInicial === null ? {} : { minimo: 0 }), atualizadoEm: agora },
+      { merge: true }
+    );
     // Categoria nova: entra no fim da lista, já com o tipo do produto.
     if (!categorias.some((c) => c.nome.toLowerCase() === categoria.toLowerCase())) {
       try {
@@ -474,7 +483,7 @@ function Produtos() {
       // Prato e lanche: o que vem = os ingredientes postos aqui (uma lista só), como no editar.
       const comVem = ficha.tipo === "prato" || ficha.tipo === "lanche";
       const edSalvar = financasLigado && comVem && nomesIngredientes?.length ? { ...ficha.ed, vem: nomesIngredientes } : ficha.ed;
-      await criarProduto({ id: ficha.id, nome: nomeTratado, categoria, preco, tipo: ficha.tipo, montagem: opcoesParaSalvar(ficha.tipo, edSalvar), porKg: !!ficha.porKg, aConsultar: !!ficha.aConsultar, meioAMeio: typeof ficha.meio === "boolean" && ficha.meio !== fazMeioAMeio({ categoria }) ? ficha.meio : undefined });
+      await criarProduto({ id: ficha.id, nome: nomeTratado, categoria, preco, quantidade: ficha.quantidade, tipo: ficha.tipo, montagem: opcoesParaSalvar(ficha.tipo, edSalvar), porKg: !!ficha.porKg, aConsultar: !!ficha.aConsultar, meioAMeio: typeof ficha.meio === "boolean" && ficha.meio !== fazMeioAMeio({ categoria }) ? ficha.meio : undefined });
       setFicha(null);
     } catch (erro) {
       console.error("Erro ao criar produto:", erro);
@@ -1294,6 +1303,13 @@ function Produtos() {
                     <input type="number" inputMode="decimal" step="0.01" value={ficha.preco} onChange={(e) => setFicha({ ...ficha, preco: e.target.value, erro: "" })} />
                   )}
                 </label>
+                {ficha.novo && (
+                  <label>
+                    Quantidade em estoque
+                    <input type="number" inputMode="numeric" min="0" step="1" placeholder="0" value={ficha.quantidade ?? ""} onChange={(e) => setFicha({ ...ficha, quantidade: e.target.value, erro: "" })} aria-describedby="prod-qtd-ajuda" />
+                    <small id="prod-qtd-ajuda" className="prod-preco-op">Quantos você tem agora. Pondo um número, o produto some do cardápio quando chegar a zero. Em branco, fica como sempre foi: sem controle de quantidade.</small>
+                  </label>
+                )}
                 <label>
                   Categoria
                   <select value={ficha.categoria} onChange={(e) => escolherCategoria(e.target.value)}>
