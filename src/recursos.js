@@ -78,6 +78,9 @@ export const RECURSOS = {
   // Coca ou de Guaraná) aparece na Quantidade do dia com uma linha por sabor, e o sabor que zera
   // some sozinho do cardápio, sem levar o produto inteiro junto.
   "quantidade-por-opcao": false,
+  // Pedido da Kit Burger: produto com quantidade zerada fica esgotado mesmo sem ninguém ter posto
+  // um mínimo. Desligado, vale a regra normal: só esgota o que a loja controla de propósito.
+  "esgotado-por-quantidade": false,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,

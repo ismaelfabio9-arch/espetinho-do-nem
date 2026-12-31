@@ -1,6 +1,6 @@
 // Contar o estoque por sabor: quais grupos viram sabor e que id cada um ganha.
 
-import { grupoDeSabor, idEstoqueDoItem, idSabor, produtoEsgotadoPorSabor, saborEsgotado, saboresDoProduto } from "./montagem";
+import { grupoDeSabor, idEstoqueDoItem, idSabor, produtoEsgotado, produtoEsgotadoPorSabor, saborEsgotado, saboresDoProduto } from "./montagem";
 
 const prod = (escolhas) => ({ id: "suco", nome: "Suco 500ml", montagem: { escolhas } });
 
@@ -67,4 +67,29 @@ test("a venda baixa a linha do sabor escolhido", () => {
 test("escolha em lista (meio a meio) baixa o primeiro sabor", () => {
   const item = { produtoId: "suco", montagem: { escolhas: { Sabor: ["Caju", "Morango"] } } };
   expect(idEstoqueDoItem(item, suco, true)).toBe("suco__caju");
+});
+
+// Esgotado: regra normal (só o que a loja controla) e a regra dura da Kit Burger.
+test("sem mínimo, a regra normal deixa vender mesmo zerado", () => {
+  const estoque = { p1: { quantidade: 0 } };
+  expect(produtoEsgotado(estoque, { id: "p1" })).toBe(false);
+  expect(produtoEsgotado(estoque, { id: "p1" }, { porQuantidade: true })).toBe(true);
+});
+
+test("com mínimo, zerou acabou nas duas regras", () => {
+  const estoque = { p1: { quantidade: 0, minimo: 0 } };
+  expect(produtoEsgotado(estoque, { id: "p1" })).toBe(true);
+  expect(produtoEsgotado(estoque, { id: "p1" }, { porQuantidade: true })).toBe(true);
+});
+
+test("com quantidade continua à venda", () => {
+  const estoque = { p1: { quantidade: 3 } };
+  expect(produtoEsgotado(estoque, { id: "p1" }, { porQuantidade: true })).toBe(false);
+  expect(produtoEsgotado({ p1: { quantidade: 3, minimo: 5 } }, { id: "p1" })).toBe(false);
+});
+
+test("produto sem estoque nenhum nunca esgota", () => {
+  expect(produtoEsgotado({}, { id: "p1" }, { porQuantidade: true })).toBe(false);
+  expect(produtoEsgotado(undefined, { id: "p1" }, { porQuantidade: true })).toBe(false);
+  expect(produtoEsgotado({}, null, { porQuantidade: true })).toBe(false);
 });

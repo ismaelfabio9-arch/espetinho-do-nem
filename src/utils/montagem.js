@@ -472,6 +472,21 @@ export const saborEsgotado = (estoque, produtoId, opcao) => {
  * O produto inteiro só sai do cardápio quando TODOS os sabores são controlados e todos zeraram.
  * Faltando linha para algum sabor, o produto fica, porque aquele sabor pode ter de sobra.
  */
+/**
+ * O produto acabou? A regra normal é: só vale para produto controlado, isto é, que alguém pôs um
+ * mínimo na tela de estoque. Produto sem mínimo não é controlado e continua à venda, mesmo em zero.
+ *
+ * porQuantidade (pedido da Kit Burger, por loja): zerou, acabou. Vale também para o produto cujo
+ * estoque nasceu sozinho de uma venda, que não tem mínimo nenhum e por isso nunca esgotava.
+ */
+export function produtoEsgotado(estoque, produto, { porSabor = false, porQuantidade = false } = {}) {
+  if (porSabor && produtoEsgotadoPorSabor(estoque, produto)) return true;
+  const d = estoque?.[produto?.id];
+  if (!d) return false;
+  if (d.minimo !== undefined) return Number(d.quantidade || 0) <= 0;
+  return porQuantidade && Number(d.quantidade || 0) <= 0;
+}
+
 export function produtoEsgotadoPorSabor(estoque, produto) {
   const sabores = saboresDoProduto(produto);
   if (!sabores.length) return false;

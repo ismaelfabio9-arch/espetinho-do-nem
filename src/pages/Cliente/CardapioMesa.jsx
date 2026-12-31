@@ -1,6 +1,6 @@
 import { liquidar } from "../../utils/itensMesa";
 import { L, MULTI, getLoja } from "../../loja";
-import { idEstoqueDoItem, partesDoItem, produtoEsgotadoPorSabor, saborEsgotado } from "../../utils/montagem";
+import { idEstoqueDoItem, partesDoItem, produtoEsgotado, saborEsgotado } from "../../utils/montagem";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { mesasApi } from "../../tenant";
 import { useEffect, useState } from "react";
@@ -89,6 +89,7 @@ function CardapioMesa() {
   const estoqueLigado = useRecurso("estoque");
   // Chave da Kit Burger: o estoque é contado por sabor, então o sabor que zerou sai sozinho.
   const porSabor = useRecurso("quantidade-por-opcao");
+  const porQuantidade = useRecurso("esgotado-por-quantidade");
   const [estoque, setEstoque] = useState({});
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
@@ -362,10 +363,8 @@ function CardapioMesa() {
   // prato de almoço sem controle de estoque nunca aparece esgotado.
   function esgotado(item) {
     if (!estoqueLigado) return false;
-    // Contado por sabor: o produto só some quando todos os sabores acabaram.
-    if (porSabor && produtoEsgotadoPorSabor(estoque, item)) return true;
-    const quantidadeEstoque = Number(estoque[item.id]?.quantidade || 0);
-    return MULTI ? estoque[item.id]?.minimo !== undefined && quantidadeEstoque <= 0 : quantidadeEstoque <= 0;
+    // Loja só dela (sem MULTI) sempre foi "zerou, acabou"; nas lojas da IFTech isso é por loja.
+    return produtoEsgotado(estoque, item, { porSabor, porQuantidade: !MULTI || porQuantidade });
   }
 
 
