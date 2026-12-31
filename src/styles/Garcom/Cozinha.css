@@ -588,3 +588,14 @@ body.dark .cozinha-erro.cozinha-erro {
   display: inline-block;
   vertical-align: middle;
 }
+
+/* Pedido que existe mas não cabe nesta praça: a cozinha precisa saber, senão a tela mente. */
+.cozinha-escondidos {
+  margin: 0;
+  padding: 10px 14px;
+  background: #78350f;
+  color: #fef3c7;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: center;
+}

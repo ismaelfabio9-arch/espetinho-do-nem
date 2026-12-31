@@ -170,11 +170,14 @@ describe("o que a cozinha vê", () => {
     expect(screen.queryByText(/Heineken/)).not.toBeInTheDocument();
   });
 
-  test("mesa que só pediu bebida não vira cartão nenhum", () => {
+  test("mesa que só pediu bebida não vira cartão, mas a tela avisa que escondeu", () => {
     DADOS.pedidos = [pedidoMesa("a", 9, [{ id: "p-cerveja", nome: "Heineken", qtd: 2, preco: 12 }])];
     montar();
     expect(screen.queryByText("Mesa 9")).not.toBeInTheDocument();
-    expect(screen.getByText(/Tudo em dia/)).toBeInTheDocument();
+    // Antes dizia "Tudo em dia", igualzinho a um dia parado, e a comida não era feita.
+    expect(screen.queryByText(/Tudo em dia/)).not.toBeInTheDocument();
+    expect(screen.getByText(/1 pedido não aparece aqui/)).toBeInTheDocument();
+    expect(screen.getByText(/Nada para fazer nesta praça/)).toBeInTheDocument();
   });
 
   test("o dono manda na lista: escolhendo só Porções, o prato some e a porção fica", () => {

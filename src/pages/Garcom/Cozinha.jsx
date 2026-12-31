@@ -31,6 +31,7 @@ import { liberarSomNoPrimeiroToque, ligarSons, meuAparelho, sonsLigados, tocarSo
 import { ligarModoCozinha, useModoCozinha } from "../../utils/modoCozinha";
 import { useLiberado, useSenhaDona } from "../../utils/senhaDona";
 import { TelaSenha } from "../../components/SenhaDona";
+import { escondidosDaCozinha, itensDaPraca, naFila, textoEscondidos } from "../../utils/cozinhaFila";
 import "../../styles/Garcom/Cozinha.css";
 
 /** Passando disso o cartão fica amarelo; do segundo, vermelho. */
@@ -255,22 +256,12 @@ function Cozinha() {
     registrar({ area: "pedidos", acao: "Cozinha devolveu para a fila", texto: tituloDoPedido(p, nomesMesas), depois: "aberto" });
   }
 
+  const categoriaDeItem = useCallback((i) => categoriaDoProduto[i?.id ?? i?.produtoId], [categoriaDoProduto]);
   const fila = useMemo(() => {
-    const emAberto = pedidos.filter((p) => {
-      const st = String(p.status || "aberto");
-      // Pix do cardápio ainda não pago: o pedido existe no banco, mas a cozinha NÃO pode começar.
-      // Quando o Pix cai, o servidor troca para "aberto" com pago: true e ele entra na fila sozinho.
-      if (st === "aguardando_pagamento" || (p.pagamentoOnline === true && p.pago === false)) return false;
-      return st !== "Pronto" && st !== "Entregue" && st !== "Cancelado";
-    });
+    const emAberto = pedidos.filter(naFila);
     return agruparMesas(emAberto)
       .map((p) => {
-        const itens = (p.itens || []).filter((i) => {
-          const cat = categoriaDoProduto[i.id ?? i.produtoId];
-          // Item escrito na hora, fora do cardápio: não dá para saber a categoria, então vai para a
-          // cozinha. Errar mostrando é melhor que errar escondendo um prato.
-          return cat === undefined ? true : apareceAqui(cat);
-        });
+        const itens = itensDaPraca(p, categoriaDeItem, apareceAqui);
         // O que a cozinha já marcou prato a prato. O cartão junta vários lançamentos da mesma mesa,
         // então a lista é a soma do que está gravado em cada um deles.
         const saiu = new Set((p.ids || [p.id]).flatMap((id) => pedidos.find((x) => x.id === id)?.itensProntos || []));
@@ -278,7 +269,15 @@ function Cozinha() {
       })
       .filter(Boolean)
       .sort((a, b) => (Date.parse(a.salvoEm || "") || 0) - (Date.parse(b.salvoEm || "") || 0));
-  }, [pedidos, categoriaDoProduto, apareceAqui]);
+  }, [pedidos, categoriaDeItem, apareceAqui]);
+
+  // A tela some com o cartão inteiro quando nenhum item é da praça deste aparelho, e fica igual a
+  // um dia parado. A cozinha precisa saber que tem pedido que ela não está vendo.
+  const escondidos = useMemo(
+    () => escondidosDaCozinha(pedidos, categoriaDeItem, apareceAqui),
+    [pedidos, categoriaDeItem, apareceAqui]
+  );
+  const avisoEscondidos = textoEscondidos(escondidos);
 
   // Trocar a praça muda a fila inteira de uma vez. Sem isto, os cartões que passaram a aparecer
   // contariam como "pedido novo" e a tela apitaria à toa logo depois do ajuste.
@@ -483,11 +482,17 @@ function Cozinha() {
         </button>
       </header>
 
+      {avisoEscondidos ? <div className="cozinha-escondidos">{avisoEscondidos}</div> : null}
+
       {fila.length === 0 ? (
         <div className="cozinha-vazio">
           <div className="cozinha-vazio-caixa">
-            <strong>Tudo em dia</strong>
-            <span>Os pedidos aparecem aqui sozinhos assim que forem lançados.</span>
+            <strong>{avisoEscondidos ? "Nada para fazer nesta praça" : "Tudo em dia"}</strong>
+            <span>
+              {avisoEscondidos
+                ? "Tem pedido no sistema, mas nenhum item dele é desta praça."
+                : "Os pedidos aparecem aqui sozinhos assim que forem lançados."}
+            </span>
           </div>
         </div>
       ) : (
