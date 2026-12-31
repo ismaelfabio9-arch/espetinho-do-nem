@@ -33,13 +33,16 @@ export const UNIDADES = [
 ];
 /**
  * Unidade de um id ("kg") ou de um ingrediente. Ingrediente comprado por unidade que diz quanto tem cada uma
- * (óleo: 1 un = 900 ml; ketchup: 1 un = 1000 g) é digitado na ficha e nos preparos em ml/g: 30 ml = 0,033 un.
+ * (óleo: 1 un = 900 ml; ketchup: 1 un = 1000 g; caixa: 1 un = 20 und) é digitado na ficha e nos preparos
+ * nessa medida: 30 ml = 0,033 un; 1 und = 0,05 un.
+ * "und" é de propósito diferente de "un": "un" é o que a loja compra (a caixa) e "und" o que ela usa
+ * (o picolé), senão o estoque mostraria "1,5 un" e "30 un" com a mesma palavra para coisas diferentes.
  */
 export const unidadeDe = (id) => {
   if (id && typeof id === "object") {
     const u = UNIDADES.find((x) => x.id === id.unidade) || UNIDADES[2];
     const c = Number(id.conteudo);
-    return u.id === "un" && c > 0 ? { ...u, sub: id.conteudoSub === "g" ? "g" : "ml", fator: c, porUnidade: true } : u;
+    return u.id === "un" && c > 0 ? { ...u, sub: id.conteudoSub === "g" ? "g" : id.conteudoSub === "und" ? "und" : "ml", fator: c, porUnidade: true } : u;
   }
   return UNIDADES.find((u) => u.id === id) || UNIDADES[2];
 };

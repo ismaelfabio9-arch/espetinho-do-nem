@@ -1,6 +1,6 @@
 // Agrupar a lista de ingredientes por categoria sem mudar a tela de quem nunca usou categoria.
 
-import { porCategoria, procurarInsumos, temCampo, temCategoria } from "./insumos";
+import { daFicha, mostrarQtd, porCategoria, procurarInsumos, temCampo, temCategoria, unidadeDe } from "./insumos";
 
 const i = (nome, categoria) => ({ id: nome, nome, ...(categoria === undefined ? {} : { categoria }) });
 
@@ -70,4 +70,25 @@ test("busca vazia ou só espaço devolve a lista inteira", () => {
   expect(procurarInsumos(lista, "")).toEqual(lista);
   expect(procurarInsumos(lista, "   ")).toEqual(lista);
   expect(procurarInsumos(undefined, "bacon")).toEqual([]);
+});
+
+// Caixa de picolé: 1 unidade comprada tem 20 unidades usadas.
+test("conteudo em und: a caixa vira o picolé na ficha", () => {
+  const caixa = { unidade: "un", conteudo: 20, conteudoSub: "und" };
+  const u = unidadeDe(caixa);
+  expect(u.sub).toBe("und");
+  expect(u.fator).toBe(20);
+  // 1 picolé na ficha = 1/20 de caixa
+  expect(daFicha("1", caixa)).toBeCloseTo(0.05, 5);
+  expect(daFicha("20", caixa)).toBeCloseTo(1, 5);
+  // menos de uma caixa aparece em und, e nao em "un" como a caixa
+  expect(mostrarQtd(0.05, caixa)).toBe("1 und");
+  expect(mostrarQtd(1.5, caixa)).toBe("1,5 un");
+});
+
+test("ml e g continuam como eram", () => {
+  expect(unidadeDe({ unidade: "un", conteudo: 900, conteudoSub: "ml" }).sub).toBe("ml");
+  expect(unidadeDe({ unidade: "un", conteudo: 1000, conteudoSub: "g" }).sub).toBe("g");
+  expect(unidadeDe({ unidade: "un", conteudo: 900 }).sub).toBe("ml");
+  expect(unidadeDe({ unidade: "un" }).sub).toBe("un");
 });

@@ -85,9 +85,9 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     minimo: editar && Number(editar.minimo) > 0 ? String(editar.minimo).replace(".", ",") : "",
     // Rendimento: de 1 kg (ou 1 litro) comprado, quantos g (ml) sobram prontos ou limpos. Vazio = não perde.
     sobra: editar && rendimentoDe(editar) !== 1 ? String(Math.round(rendimentoDe(editar) * 1000)) : "",
-    // Comprado por unidade mas usado em pedaços (óleo: 1 garrafa = 900 ml; ketchup: 1 un = 1000 g).
+    // Comprado por unidade mas usado em pedaços (óleo: 1 garrafa = 900 ml; caixa: 1 un = 20 und).
     conteudo: Number(editar?.conteudo) > 0 ? String(editar.conteudo).replace(".", ",") : "",
-    conteudoSub: editar?.conteudoSub === "g" ? "g" : "ml",
+    conteudoSub: ["g", "und"].includes(editar?.conteudoSub) ? editar.conteudoSub : "ml",
   }));
   // As categorias que a loja já usa viram sugestão de um toque: ninguém precisa decorar como
   // escreveu "Queijos e frios" da outra vez, e a lista não se parte em grupos quase iguais.
@@ -271,7 +271,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                 <div className="ni-linha">
                   <input aria-label="Quanto tem cada unidade" inputMode="decimal" placeholder="900" value={f.conteudo} onChange={(e) => setF({ ...f, conteudo: e.target.value })} />
                   <div className="ni-conteudo-un" role="radiogroup" aria-label="Medida de cada unidade">
-                    {["ml", "g"].map((m) => (
+                    {["ml", "g", "und"].map((m) => (
                       <button type="button" key={m} role="radio" aria-checked={f.conteudoSub === m} className={f.conteudoSub === m ? "ativo" : ""} onClick={() => setF({ ...f, conteudoSub: m })}>{m}</button>
                     ))}
                   </div>
@@ -279,7 +279,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                 {num(f.conteudo) > 0 ? (
                   <small>Nos pratos e preparos você põe em {f.conteudoSub} (ex.: 30 {f.conteudoSub}){lerValor(f.preco) > 0 ? <> → <b>100 {f.conteudoSub} saem {R((lerValor(f.preco) / num(f.conteudo)) * 100)}</b></> : null}. O estoque continua em unidades.</small>
                 ) : (
-                  <small>Ex.: óleo de 900 ml, ketchup de 1000 g. Deixe vazio se usa a unidade inteira.</small>
+                  <small>Ex.: óleo de 900 ml, ketchup de 1000 g, caixa com 20 und (picolé). Deixe vazio se usa a unidade inteira.</small>
                 )}
               </div>
             )}
