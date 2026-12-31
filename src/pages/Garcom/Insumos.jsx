@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp } from "../../firestore";
 import { auth, db } from "../../firebase";
-import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, previsao, rendimentoDe, textoRende, unidadeDe } from "../../utils/insumos";
+import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, porCategoria, previsao, rendimentoDe, temCategoria, textoRende, unidadeDe } from "../../utils/insumos";
 import { NovoInsumo } from "../../components/FichaTecnica";
 import RegistrarPerda from "../../components/RegistrarPerda";
 import { resumoSaidas } from "../../utils/perdas";
@@ -113,7 +113,48 @@ function Insumos({ embutido = false, dia = null, semLista = false, somente = nul
   );
 }
 
+/** Uma linha da lista de ingredientes. Virou componente para a lista poder sair em grupos. */
+function ItemInsumo({ i, prev, setAcao, setPerdaDe, setForm }) {
+  const q = Number(i.quantidade || 0);
+  const min = Number(i.minimo || 0);
+  const estado = q <= 0 ? "zerado" : min > 0 && q <= min ? "baixo" : "ok";
+  return (
+      <li className={`ins-item ${estado}`}>
+        <div className="ins-info">
+          <strong>{i.nome}</strong>
+          <small>
+            {typeof i.custo === "number" ? `${R(i.custo)} ${i.unidade === "un" ? "a" : "o"} ${unidadeDe(i.unidade).nomeLongo}` : "sem preço"}
+            {typeof i.custo === "number" && rendimentoDe(i) !== 1 ? ` · pronto ${R(custoPronto(i))} (${textoRende(rendimentoDe(i))})` : ""}{(i.preparos || []).length ? ` · ${(i.preparos || []).map((pp) => `${pp.nome} ${Math.round(rendimentoDe(i, pp.id) * 1000)} g${typeof i.custo === "number" ? ` (${R(custoPronto(i, pp.id))})` : ""}`).join(" · ")}` : ""}
+            {min > 0 ? ` · mínimo ${mostrarQtd(min, i.unidade)}` : ""}
+            {typeof i.custo === "number" && q > 0 ? ` · vale ${R(q * i.custo)}` : ""}
+          </small>
+          {i.ultimaCompra && (
+            <small className="ins-ultima">
+              Última compra: {mostrarQtd(i.ultimaCompra.qtd, i.unidade)} por {R(i.ultimaCompra.valor)} em {new Date(i.ultimaCompra.em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
+            </small>
+          )}
+          {prev[i.id]?.porDia > 0 && (
+            <small className={`ins-prev ${prev[i.id].acabaEm <= 3 ? "perto" : ""}`}>
+              Gasta ~{mostrarQtd(prev[i.id].porDia, i.unidade)} por dia · {prev[i.id].acabaEm === 0 ? "já acabou" : `dá para ~${prev[i.id].acabaEm} ${prev[i.id].acabaEm === 1 ? "dia" : "dias"}`}
+            </small>
+          )}
+        </div>
+        <span className={`ins-qtd ${estado}`}>{mostrarQtd(q, i.unidade)}</span>
+        <div className="ins-acoes">
+          <button type="button" className="ins-btn entrada" onClick={() => setAcao({ insumo: i, tipo: "compra" })}>+ Compra</button>
+          <button type="button" className="ins-btn" onClick={() => setPerdaDe(i)}>Perda</button>
+          <button type="button" className="ins-btn" onClick={() => setAcao({ insumo: i, tipo: "contagem" })}>Contar</button>
+          <button type="button" className="ins-btn" onClick={() => setForm({ insumo: i })}>Editar</button>
+        </div>
+      </li>
+  );
+}
+
 function Estoque({ insumos, prev, perdasMes, verPerdas }) {
+  // A lista só se parte em grupos quando ALGUM ingrediente tem categoria. Loja que nunca puser
+  // nada continua vendo a lista de hoje, igualzinha: ninguém muda de tela sem pedir.
+  const agrupar = temCategoria(insumos);
+  const grupos = porCategoria(insumos);
   const [acao, setAcao] = useState(null); // { insumo, tipo: "compra" | "contagem" }
   const [perdaDe, setPerdaDe] = useState(null); // ingrediente (ou true: escolher na janela)
   const [form, setForm] = useState(null); // { insumo? } novo ou editar
@@ -135,43 +176,21 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
         {insumos.length === 0 ? (
           <p>Nenhum ingrediente ainda. Toque em <b>+ Novo ingrediente</b> e cadastre o que você compra para fazer os pratos: carne, arroz, pão, refrigerante…</p>
         ) : (
-          <ul className="ins-lista">
-            {insumos.map((i) => {
-              const q = Number(i.quantidade || 0);
-              const min = Number(i.minimo || 0);
-              const estado = q <= 0 ? "zerado" : min > 0 && q <= min ? "baixo" : "ok";
-              return (
-                <li key={i.id} className={`ins-item ${estado}`}>
-                  <div className="ins-info">
-                    <strong>{i.nome}</strong>
-                    <small>
-                      {typeof i.custo === "number" ? `${R(i.custo)} ${i.unidade === "un" ? "a" : "o"} ${unidadeDe(i.unidade).nomeLongo}` : "sem preço"}
-                      {typeof i.custo === "number" && rendimentoDe(i) !== 1 ? ` · pronto ${R(custoPronto(i))} (${textoRende(rendimentoDe(i))})` : ""}{(i.preparos || []).length ? ` · ${(i.preparos || []).map((pp) => `${pp.nome} ${Math.round(rendimentoDe(i, pp.id) * 1000)} g${typeof i.custo === "number" ? ` (${R(custoPronto(i, pp.id))})` : ""}`).join(" · ")}` : ""}
-                      {min > 0 ? ` · mínimo ${mostrarQtd(min, i.unidade)}` : ""}
-                      {typeof i.custo === "number" && q > 0 ? ` · vale ${R(q * i.custo)}` : ""}
-                    </small>
-                    {i.ultimaCompra && (
-                      <small className="ins-ultima">
-                        Última compra: {mostrarQtd(i.ultimaCompra.qtd, i.unidade)} por {R(i.ultimaCompra.valor)} em {new Date(i.ultimaCompra.em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
-                      </small>
-                    )}
-                    {prev[i.id]?.porDia > 0 && (
-                      <small className={`ins-prev ${prev[i.id].acabaEm <= 3 ? "perto" : ""}`}>
-                        Gasta ~{mostrarQtd(prev[i.id].porDia, i.unidade)} por dia · {prev[i.id].acabaEm === 0 ? "já acabou" : `dá para ~${prev[i.id].acabaEm} ${prev[i.id].acabaEm === 1 ? "dia" : "dias"}`}
-                      </small>
-                    )}
+          <>
+            {grupos.map(([cat, itens]) => (
+              <div key={cat || "__sem__"}>
+                {agrupar && (
+                  <div className="ins-grupo">
+                    <strong>{cat || "Sem categoria"}</strong>
+                    <small>{itens.length} {itens.length === 1 ? "item" : "itens"}{cat ? "" : " · abra o ingrediente e escreva a categoria"}</small>
                   </div>
-                  <span className={`ins-qtd ${estado}`}>{mostrarQtd(q, i.unidade)}</span>
-                  <div className="ins-acoes">
-                    <button type="button" className="ins-btn entrada" onClick={() => setAcao({ insumo: i, tipo: "compra" })}>+ Compra</button>
-                    <button type="button" className="ins-btn" onClick={() => setPerdaDe(i)}>Perda</button>
-                    <button type="button" className="ins-btn" onClick={() => setAcao({ insumo: i, tipo: "contagem" })}>Contar</button>
-                    <button type="button" className="ins-btn" onClick={() => setForm({ insumo: i })}>Editar</button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                )}
+                <ul className="ins-lista">
+                  {itens.map((i) => <ItemInsumo key={i.id} i={i} prev={prev} setAcao={setAcao} setPerdaDe={setPerdaDe} setForm={setForm} />)}
+                </ul>
+              </div>
+            ))}
+          </>
         )}
       </div>
 

@@ -74,6 +74,8 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
   const ed = !!editar;
   const [f, setF] = useState(() => ({
     nome: editar?.nome || nomeInicial,
+    // Só para separar a lista de ingredientes em grupos. Em branco, cai em "Sem categoria".
+    categoria: editar?.categoria || "",
     unidade: editar?.unidade || SUGESTOES.find((x) => sem(x.nome) === sem(nomeInicial))?.unidade || "kg",
     preco: typeof editar?.custo === "number" ? fmt(editar.custo) : "",
     quantidade: editar && Number(editar.quantidade) > 0 ? String(editar.quantidade).replace(".", ",") : "",
@@ -84,6 +86,9 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     conteudo: Number(editar?.conteudo) > 0 ? String(editar.conteudo).replace(".", ",") : "",
     conteudoSub: editar?.conteudoSub === "g" ? "g" : "ml",
   }));
+  // As categorias que a loja já usa viram sugestão de um toque: ninguém precisa decorar como
+  // escreveu "Queijos e frios" da outra vez, e a lista não se parte em grupos quase iguais.
+  const categoriasUsadas = [...new Set((insumos || []).map((i) => String(i.categoria || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const [perdeAberto, setPerdeAberto] = useState(() => !!(editar && rendimentoDe(editar) < 1));
   // Os preparos (arroz branco, estrogonofe…) ficam na tela Preparos; aqui só aparecem os nomes.
   const preparosDoIns = editar?.preparos || [];
@@ -123,11 +128,12 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
     setErro("");
     try {
       const agora = new Date().toISOString();
+      const categoriaLimpa = String(f.categoria || "").replace(/\s+/g, " ").trim().slice(0, 30);
       if (ed) {
         const antes = Number(editar.quantidade || 0);
         await setDoc(
           doc(db, ...L(), "insumos", editar.id),
-          { nome: nome.slice(0, 60), ...(preco > 0 ? { custo: preco } : {}), ...(preco > 0 && preco !== editar.custo ? { custoEm: agora } : {}), minimo, rendimento, conteudo: f.unidade === "un" && num(f.conteudo) > 0 ? num(f.conteudo) : null, conteudoSub: f.conteudoSub, ...(trocouUnidade ? { unidade: f.unidade, quantidade } : {}), atualizadoEm: agora },
+          { nome: nome.slice(0, 60), categoria: categoriaLimpa, ...(preco > 0 ? { custo: preco } : {}), ...(preco > 0 && preco !== editar.custo ? { custoEm: agora } : {}), minimo, rendimento, conteudo: f.unidade === "un" && num(f.conteudo) > 0 ? num(f.conteudo) : null, conteudoSub: f.conteudoSub, ...(trocouUnidade ? { unidade: f.unidade, quantidade } : {}), atualizadoEm: agora },
           { merge: true }
         );
         if (preco > 0 && preco !== editar.custo)
@@ -137,7 +143,7 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
         fechar();
         return;
       }
-      const dados = { nome: nome.slice(0, 60), unidade: f.unidade, quantidade, minimo, ...(rendimento ? { rendimento } : {}), ...(f.unidade === "un" && num(f.conteudo) > 0 ? { conteudo: num(f.conteudo), conteudoSub: f.conteudoSub } : {}), ...(preco > 0 ? { custo: preco, custoEm: agora } : {}), ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora };
+      const dados = { nome: nome.slice(0, 60), categoria: categoriaLimpa, unidade: f.unidade, quantidade, minimo, ...(rendimento ? { rendimento } : {}), ...(f.unidade === "un" && num(f.conteudo) > 0 ? { conteudo: num(f.conteudo), conteudoSub: f.conteudoSub } : {}), ...(preco > 0 ? { custo: preco, custoEm: agora } : {}), ativo: true, criadoEm: serverTimestamp(), atualizadoEm: agora };
       const ref = await addDoc(collection(db, ...L(), "insumos"), dados);
       if (quantidade > 0)
         await addDoc(collection(db, ...L(), "insumosMov"), { insumoId: ref.id, nome, tipo: "contagem", qtd: quantidade, antes: 0, depois: quantidade, motivo: "Cadastro", em: agora, por: quem(), criadoEm: serverTimestamp() });
@@ -173,6 +179,24 @@ export function NovoInsumo({ insumos, editar, fechar, aoCriar, nomeInicial = "" 
                 ))}
               </div>
             )}
+            <label htmlFor="ni-categoria" className="ni-cat-rotulo">Categoria (opcional)</label>
+            <input
+              id="ni-categoria"
+              list="ni-categorias"
+              placeholder="Ex.: Carnes, Pães, Bebidas"
+              maxLength={30}
+              value={f.categoria}
+              onChange={(e) => setF({ ...f, categoria: e.target.value })}
+            />
+            <datalist id="ni-categorias">{categoriasUsadas.map((c) => <option key={c} value={c} />)}</datalist>
+            {!f.categoria.trim() && categoriasUsadas.length > 0 && (
+              <div className="ni-sug" aria-label="Categorias já usadas">
+                {categoriasUsadas.slice(0, 8).map((c) => (
+                  <button type="button" key={c} onClick={() => setF({ ...f, categoria: c })}>{c}</button>
+                ))}
+              </div>
+            )}
+            <small className="ni-cat-ajuda">Serve só para separar a lista de ingredientes. Em branco, fica em "Sem categoria".</small>
           </div>
         </div>
 

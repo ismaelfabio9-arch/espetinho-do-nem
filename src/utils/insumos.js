@@ -565,3 +565,23 @@ export function perdasNoPeriodo(movs, de, ate) {
   });
   return { perdas: Math.round(perdas * 100) / 100, faltas: Math.round(faltas * 100) / 100, total: Math.round((perdas + faltas) * 100) / 100, lista: lista.sort((a, b) => String(b.em).localeCompare(String(a.em))) };
 }
+
+/** Alguém já pôs categoria em algum ingrediente? Só então a lista se parte em grupos. */
+export const temCategoria = (insumos) => (insumos || []).some((i) => String(i.categoria || "").trim());
+
+/**
+ * A lista de ingredientes em grupos: [["Carnes", [...]], ["", [...]]].
+ * Sem nenhuma categoria, devolve um grupo só, para a tela sair igual ao que sempre foi.
+ * "Sem categoria" vai por último: é o que falta arrumar, não o começo da lista.
+ */
+export function porCategoria(insumos) {
+  const lista = insumos || [];
+  if (!temCategoria(lista)) return [["", lista]];
+  const mapa = new Map();
+  for (const i of lista) {
+    const c = String(i.categoria || "").trim();
+    if (!mapa.has(c)) mapa.set(c, []);
+    mapa.get(c).push(i);
+  }
+  return [...mapa.entries()].sort((a, b) => (a[0] ? (b[0] ? a[0].localeCompare(b[0], "pt-BR") : -1) : 1));
+}

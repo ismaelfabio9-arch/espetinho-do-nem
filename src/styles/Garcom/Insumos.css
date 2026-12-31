@@ -424,3 +424,10 @@ body.dark .ficha-detalhe-aviso { background: #3a2a08; color: #fde68a !important;
 /* Quem abriu o caixa, a um toque no fechamento: o campo começa vazio para ninguém fechar no nome
    da pessoa anterior sem reparar, mas o caso comum (mesma pessoa o dia todo) continua rápido. */
 .cx-mesmo-nome { margin-top: 6px; align-self: flex-start; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* Grupos da lista de ingredientes. Só aparecem quando a loja põe categoria em algum deles. */
+.ins-grupo { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 16px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+.ins-grupo strong { font-size: 13px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--text); }
+.ins-grupo small { font-size: 12px; color: var(--muted); }
+.ni-cat-rotulo { margin-top: 10px; }
+.ni-cat-ajuda { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }

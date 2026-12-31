@@ -1,0 +1,34 @@
+// Agrupar a lista de ingredientes por categoria sem mudar a tela de quem nunca usou categoria.
+
+import { porCategoria, temCategoria } from "./insumos";
+
+const i = (nome, categoria) => ({ id: nome, nome, ...(categoria === undefined ? {} : { categoria }) });
+
+test("loja que nunca pôs categoria: um grupo só, na mesma ordem de sempre", () => {
+  const lista = [i("Arroz"), i("Carne"), i("Pão", "")];
+  expect(temCategoria(lista)).toBe(false);
+  expect(porCategoria(lista)).toEqual([["", lista]]);
+});
+
+test("agrupa por categoria, em ordem alfabética", () => {
+  const g = porCategoria([i("Pão brioche", "Pães"), i("Bacon", "Carnes"), i("Hambúrguer", "Carnes")]);
+  expect(g.map(([c]) => c)).toEqual(["Carnes", "Pães"]);
+  expect(g[0][1].map((x) => x.nome)).toEqual(["Bacon", "Hambúrguer"]);
+});
+
+test("sem categoria vai por último, não primeiro", () => {
+  const g = porCategoria([i("Papel toalha"), i("Bacon", "Carnes"), i("Óleo", "  ")]);
+  expect(g.map(([c]) => c)).toEqual(["Carnes", ""]);
+  expect(g[1][1].map((x) => x.nome)).toEqual(["Papel toalha", "Óleo"]);
+});
+
+test("espaço a mais não cria um grupo parecido com o outro", () => {
+  const g = porCategoria([i("Bacon", "Carnes"), i("Frango", " Carnes ")]);
+  expect(g.length).toBe(1);
+  expect(g[0][1].length).toBe(2);
+});
+
+test("lista vazia não quebra", () => {
+  expect(porCategoria([])).toEqual([["", []]]);
+  expect(temCategoria(undefined)).toBe(false);
+});
