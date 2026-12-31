@@ -334,7 +334,7 @@ function Dashboard() {
         for (const d of docsMesa) await deleteDoc(doc(db, ...L(), "pedidos", d.id));
       }
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
-      baixarInsumos(liquidar(resultado.docs.flatMap((d) => d.data().itens || [])));
+      baixarInsumos(liquidar(resultado.docs.flatMap((d) => d.data().itens || [])), "venda", true); // mesa: comeu no local
 
       await setDoc(
         doc(db, ...L(), "mesas", String(numeroMesa)),

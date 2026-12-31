@@ -1399,7 +1399,7 @@ if (pedidosDaMesa.length === 0) {
       });
       for (const documento of resultado.docs) await deleteDoc(doc(db, ...L(), "pedidos", documento.id));
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa (não trava o fechamento).
-      baixarInsumos(itensVenda);
+      baixarInsumos(itensVenda, "venda", true); // mesa: comeu no local
 
       await setDoc(
         doc(db, ...L(), "mesas", String(id)),

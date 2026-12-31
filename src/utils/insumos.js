@@ -249,18 +249,21 @@ export function itensJuntos(ficha) {
 }
 
 /** O que sai do estoque em 1 unidade vendida: com tamanho, o do tamanho que o cliente escolheu. */
-export function itensDaVenda(ficha, item) {
+export function itensDaVenda(ficha, item, noLocal = false) {
   const grupo = ficha?.variaPor?.grupo;
   const esc = grupo ? item?.montagem?.escolhas?.[grupo] : null;
-  return itensMontados(itensDaOpcao(ficha, Array.isArray(esc) ? esc[0] : esc), item?.montagem || null);
+  // soFora: linha que só sai do estoque quando NÃO é para comer no local (copo de plástico, sacola,
+  // marmita). Comendo na mesa, ela não conta.
+  const linhas = itensDaOpcao(ficha, Array.isArray(esc) ? esc[0] : esc).filter((l) => !(noLocal && l?.soFora));
+  return itensMontados(linhas, item?.montagem || null);
 }
 
 /** Soma o que cada insumo gasta nos itens vendidos: { insumoId: qtd }. */
 /** O que cada venda usa, linha por linha, com o preparo (para tirar do estoque o cru certo). */
-export function consumoDetalhado(itens, fichas) {
+export function consumoDetalhado(itens, fichas, noLocal = false) {
   const out = [];
   (itens || []).forEach((item) => {
-    const usados = itensDaVenda(fichas[item.produtoId], item);
+    const usados = itensDaVenda(fichas[item.produtoId], item, noLocal);
     const q = qtdConsumo(item);
     usados.forEach((it) => {
       if (it.insumoId && Number(it.qtd) > 0) out.push({ insumoId: it.insumoId, qtd: r6(Number(it.qtd) * q), preparo: it.preparo || null });
@@ -321,7 +324,11 @@ export function notasDaVenda(itens, fichas, nomeDe) {
   return [...new Set(notas)];
 }
 
-export async function baixarInsumos(itens, origem = "venda") {
+/**
+ * Tira do estoque o que a venda gastou. noLocal: o pedido foi comido no local (mesa), e então as
+ * linhas marcadas "só fora do local" não saem. Não mexe no "origem", que o relatório usa.
+ */
+export async function baixarInsumos(itens, origem = "venda", noLocal = false) {
   try {
     const ids = [...new Set((itens || []).map((i) => i.produtoId).filter(Boolean))];
     if (!ids.length) return {};
@@ -332,7 +339,7 @@ export async function baixarInsumos(itens, origem = "venda") {
         if (s?.exists()) fichas[id] = s.data();
       })
     );
-    const detalhe = consumoDetalhado(itens, fichas);
+    const detalhe = consumoDetalhado(itens, fichas, noLocal);
     const insumoIds = [...new Set(detalhe.map((d) => d.insumoId))];
     if (!insumoIds.length) {
       const semFicha = notasDaVenda(itens, fichas, (id) => id);

@@ -547,7 +547,7 @@ const pctPreco = (v, preco) => {
   const x = (v / preco) * 100;
   return x > 0 && x < 1 ? "menos de 1%" : `${Math.round(x)}%`;
 };
-const comRegra = (l) => ({ ...(l.se ? { se: l.se } : {}), ...(l.passa ? { passa: l.passa } : {}), ...(l.preparo ? { preparo: l.preparo } : {}) });
+const comRegra = (l) => ({ ...(l.se ? { se: l.se } : {}), ...(l.passa ? { passa: l.passa } : {}), ...(l.preparo ? { preparo: l.preparo } : {}), ...(l.soFora ? { soFora: true } : {}) });
 
 /** Qual preparo do ingrediente vai neste prato (assado, cozido…): cada um rende diferente. Sem escolher, vale o padrão. */
 function EscolherPreparo({ linha, ins, onChange }) {
@@ -618,6 +618,7 @@ function QuandoSai({ linha, montagem, todos, passaveis, onChange }) {
       <button type="button" className={`qs-btn${se ? " on" : ""}`} onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
         {texto}
         {se && linha.passa ? ` · senão vai para ${nomeDe(linha.passa)}` : ""}
+        {linha.soFora ? " · só fora do local" : ""}
       </button>
       {aberto && (
         <div className="qs-painel">
@@ -631,6 +632,13 @@ function QuandoSai({ linha, montagem, todos, passaveis, onChange }) {
               {vem.length > 0 && <option value="vem">Se o cliente não tirar do prato</option>}
               {extras.length > 0 && <option value="extra">Só quando pedir a mais</option>}
             </select>
+          </label>
+          <label className="qs-fora">
+            <input type="checkbox" checked={!!linha.soFora} onChange={(e) => onChange({ ...linha, soFora: e.target.checked || undefined })} />
+            <span>
+              Só sai do estoque quando <b>não</b> for para comer no local
+              <small>Para copo de plástico, sacola, marmita e talher descartável: conta na viagem e na entrega, não conta na mesa.</small>
+            </span>
           </label>
           {grupo && (
             <div className="qs-ops">

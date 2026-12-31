@@ -130,7 +130,8 @@ export default function useFinalizarPedido({ configImpressora, nomesMesas = {}, 
 
       for (const idPedido of pedido.ids || [pedido.id]) await deleteDoc(doc(db, ...L(), "pedidos", idPedido));
       // Matéria-prima: desconta o que a ficha técnica de cada produto usa.
-      baixarInsumos(pedido.itens || []);
+      // Comeu no local? Só a mesa. Balcão e entrega contam o copo, a sacola e a marmita.
+      baixarInsumos(pedido.itens || [], "venda", pedido.tipo === "mesa");
 
       // Mesa finalizada volta a ficar livre: limpa o nome do cliente.
       if (pedido.tipo === "mesa" && pedido.mesa) {

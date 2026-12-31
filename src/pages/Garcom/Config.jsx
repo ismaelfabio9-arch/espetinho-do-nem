@@ -162,7 +162,7 @@ function Config() {
             finalizadoEm: agora,
             criadoEm: serverTimestamp(),
           });
-          baixarInsumos(itens);
+          baixarInsumos(itens, "venda", true); // mesa fechada no encerramento: comeu no local
           registrar({
             area: "dinheiro",
             acao: "Mesa fechada no encerramento",
