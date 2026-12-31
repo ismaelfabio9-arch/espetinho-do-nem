@@ -307,3 +307,7 @@ body.dark .pc-despesas li.repetida { background: #3a2a08; }
 
 /* Caderneta do fiado. */
 .fia-direita { display: flex; align-items: center; gap: 10px; }
+
+/* Conta do entregador: o que a loja deve some, o que ele consome desconta. */
+.ent-mais { color: #15803d; }
+.ent-menos { color: #b91c1c; }

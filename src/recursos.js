@@ -81,6 +81,8 @@ export const RECURSOS = {
   // Pedido da Kit Burger: produto com quantidade zerada fica esgotado mesmo sem ninguém ter posto
   // um mínimo. Desligado, vale a regra normal: só esgota o que a loja controla de propósito.
   "esgotado-por-quantidade": false,
+  // Pedido da Bruma Leve: conta corrente com quem faz entrega de vez em quando e come na casa.
+  "conta-entregador": false,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,

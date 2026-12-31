@@ -122,8 +122,11 @@ function MesaDetalhe() {
   const botoesSoltos = useRecurso("botoes-soltos");
   const cortesiaLigada = useRecurso("cortesia");
   const fiadoLigado = useRecurso("fiado");
+  const entregadorLigado = useRecurso("conta-entregador");
   const [pedindoFiado, setPedindoFiado] = useState(false);
   const [nomeFiado, setNomeFiado] = useState("");
+  const [pedindoEntregador, setPedindoEntregador] = useState(false);
+  const [nomeEntregador, setNomeEntregador] = useState("");
   const [confirmaCortesia, setConfirmaCortesia] = useState(false);
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
@@ -1212,7 +1215,7 @@ if (pedidosDaMesa.length === 0) {
     });
   }
 
-  async function encerrarMesa({ emitirComprovante, partes = [], troco = 0, parcelas = 1, cortesia = false, fiado = "" }) {
+  async function encerrarMesa({ emitirComprovante, partes = [], troco = 0, parcelas = 1, cortesia = false, fiado = "", entregador = "" }) {
     setEncerrando(true);
     setMostrarModalEncerrarMesa(false);
 
@@ -1254,6 +1257,8 @@ if (pedidosDaMesa.length === 0) {
       // Cortesia e fiado não passam pelas formas de pagamento: ninguém pagou nada agora.
       if (cortesia) formaDaVenda = "Cortesia";
       else if (fiado) formaDaVenda = "Fiado";
+      // Conta do entregador: ele comeu e abateu do que a loja deve a ele. Ninguém pagou nada agora.
+      else if (entregador) formaDaVenda = "Entregador";
       const taxaTotal = pagamentosFinal ? Math.round(pagamentosFinal.reduce((t, x) => t + Number(x.taxaCartao || 0), 0) * 100) / 100 : cartao.taxa;
       let taxaPendente = taxaTotal;
 
@@ -1370,6 +1375,8 @@ if (pedidosDaMesa.length === 0) {
         // Fiado: a venda vale o valor cheio (foi vendido), mas o dinheiro ainda não entrou. Quem
         // controla o que falta receber é a caderneta, em "fiados".
         ...(fiado ? { fiado: { nome: fiado, pago: false } } : {}),
+        // Entregador: a venda vale o valor cheio, mas desconta do que a loja devia a ele.
+        ...(entregador ? { entregador: { nome: entregador } } : {}),
         ...pagamentoVenda,
         comprovanteEmitido: Boolean(emitirComprovante),
         ...sessaoMesa,
@@ -1385,6 +1392,18 @@ if (pedidosDaMesa.length === 0) {
           mesa: Number(id),
           titulo: venda.titulo,
           pago: false,
+          em: finalizadoEm,
+          por: quemFez(),
+          ...(meuNome() ? { porNome: meuNome() } : {}),
+          criadoEm: serverTimestamp(),
+        });
+      if (entregador)
+        await addDoc(collection(db, ...L(), "entregadorMov"), {
+          nome: entregador,
+          tipo: "consumo",
+          valor: totalVenda,
+          mesa: Number(id),
+          titulo: venda.titulo,
           em: finalizadoEm,
           por: quemFez(),
           ...(meuNome() ? { porNome: meuNome() } : {}),
@@ -1567,14 +1586,44 @@ if (pedidosDaMesa.length === 0) {
               <FormasPagamento valor={valorAPagarEncerrar} partes={partesEncerrar} onChange={setPartesEncerrar} taxas={taxas} />
             )}
 
-            {valorAPagarEncerrar > 0 && (cortesiaLigada || fiadoLigado) && (
+            {valorAPagarEncerrar > 0 && (cortesiaLigada || fiadoLigado || entregadorLigado) && (
               <div className="md-sem-pagar">
-                {cortesiaLigada && !pedindoFiado && (
+                {cortesiaLigada && !pedindoFiado && !pedindoEntregador && (
                   <button type="button" className="ins-btn" disabled={encerrando} onClick={() => setConfirmaCortesia(true)}>
                     Cortesia da casa
                   </button>
                 )}
-                {fiadoLigado && !pedindoFiado && (
+                {entregadorLigado && !pedindoFiado && !pedindoEntregador && (
+                  <button type="button" className="ins-btn" disabled={encerrando} onClick={() => setPedindoEntregador(true)}>
+                    Conta do entregador
+                  </button>
+                )}
+                {pedindoEntregador && (
+                  <div className="md-fiado">
+                    <label>
+                      Qual entregador está comendo
+                      <input autoFocus maxLength={40} placeholder="Nome do entregador" value={nomeEntregador} onChange={(e) => setNomeEntregador(e.target.value)} />
+                    </label>
+                    <p className="md-fiado-aviso">
+                      A mesa fecha agora com R$ {formatarMoeda(totalGeralMesa)} descontados do que você deve a ele. O valor
+                      não entra na gaveta hoje: sai da conta dele, em Entregador.
+                    </p>
+                    <div className="md-fiado-botoes">
+                      <button type="button" className="ins-btn" onClick={() => { setPedindoEntregador(false); setNomeEntregador(""); }} disabled={encerrando}>
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        className="modal-btn confirmar"
+                        disabled={encerrando || nomeEntregador.trim().length < 2}
+                        onClick={() => encerrarMesa({ emitirComprovante: comComprovante, entregador: nomeEntregador.trim().slice(0, 40) })}
+                      >
+                        Descontar da conta dele
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {fiadoLigado && !pedindoFiado && !pedindoEntregador && (
                   <button type="button" className="ins-btn" disabled={encerrando} onClick={() => setPedindoFiado(true)}>
                     Fiado
                   </button>
