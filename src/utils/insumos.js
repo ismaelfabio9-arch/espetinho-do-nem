@@ -594,3 +594,20 @@ export function porCategoria(insumos, campo = "categoria") {
   }
   return [...mapa.entries()].sort((a, b) => (a[0] ? (b[0] ? a[0].localeCompare(b[0], "pt-BR") : -1) : 1));
 }
+
+/** Texto comparável: sem acento, minúsculo, sem espaço sobrando. Assim "cafe" acha "Café". */
+export const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/**
+ * Procura ingredientes pelo nome, pela categoria ou pelo fabricante. Cada palavra digitada
+ * precisa aparecer em algum deles, em qualquer ordem. Busca vazia devolve a lista inteira.
+ */
+export function procurarInsumos(insumos, busca) {
+  const q = semAcento(busca);
+  if (!q) return insumos || [];
+  const partes = q.split(/\s+/).filter(Boolean);
+  return (insumos || []).filter((i) => {
+    const alvo = semAcento(`${i.nome || ""} ${i.categoria || ""} ${i.fabricante || ""}`);
+    return partes.every((p) => alvo.includes(p));
+  });
+}

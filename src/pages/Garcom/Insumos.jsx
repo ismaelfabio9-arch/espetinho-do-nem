@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp } from "../../firestore";
 import { auth, db } from "../../firebase";
-import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, porCategoria, previsao, rendimentoDe, SEPARAR_POR, temCampo, textoRende, unidadeDe } from "../../utils/insumos";
+import { ajustarInsumo, custoPronto, entradaInsumo, novoCustoCompra, inventario, mostrarQtd, perdasNoPeriodo, porCategoria, previsao, procurarInsumos, rendimentoDe, SEPARAR_POR, temCampo, textoRende, unidadeDe } from "../../utils/insumos";
 import { NovoInsumo } from "../../components/FichaTecnica";
 import RegistrarPerda from "../../components/RegistrarPerda";
 import { resumoSaidas } from "../../utils/perdas";
@@ -113,6 +113,21 @@ function Insumos({ embutido = false, dia = null, semLista = false, somente = nul
   );
 }
 
+/** A barra de procurar das listas de ingrediente. Vazia, a lista fica exatamente como era. */
+function BarraBusca({ valor, mudar, achados, total, rotulo }) {
+  return (
+    <div className="ins-busca">
+      <input type="search" inputMode="search" placeholder="Procurar pelo nome" aria-label={rotulo} value={valor} onChange={(e) => mudar(e.target.value)} />
+      {valor.trim() !== "" && (
+        <small>
+          {achados === 0 ? "Nenhum ingrediente com esse nome" : `${achados} de ${total} ${total === 1 ? "ingrediente" : "ingredientes"}`}
+          <button type="button" onClick={() => mudar("")}>limpar</button>
+        </small>
+      )}
+    </div>
+  );
+}
+
 /** Uma linha da lista de ingredientes. Virou componente para a lista poder sair em grupos. */
 function ItemInsumo({ i, prev, setAcao, setPerdaDe, setForm }) {
   const q = Number(i.quantidade || 0);
@@ -159,7 +174,10 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
   const [separarPor, setSepararPor] = useState("categoria");
   const usado = comConteudo.find((x) => x.campo === separarPor) || comConteudo[0] || null;
   const agrupar = !!usado;
-  const grupos = porCategoria(insumos, usado?.campo || "categoria");
+  // A busca é só da tela: filtra o que aparece, não mexe em nada do estoque.
+  const [busca, setBusca] = useState("");
+  const achados = procurarInsumos(insumos, busca);
+  const grupos = porCategoria(achados, usado?.campo || "categoria");
   const [acao, setAcao] = useState(null); // { insumo, tipo: "compra" | "contagem" }
   const [perdaDe, setPerdaDe] = useState(null); // ingrediente (ou true: escolher na janela)
   const [form, setForm] = useState(null); // { insumo? } novo ou editar
@@ -182,7 +200,8 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
           <p>Nenhum ingrediente ainda. Toque em <b>+ Novo ingrediente</b> e cadastre o que você compra para fazer os pratos: carne, arroz, pão, refrigerante…</p>
         ) : (
           <>
-            {comConteudo.length > 1 && (
+            <BarraBusca valor={busca} mudar={setBusca} achados={achados.length} total={insumos.length} rotulo="Procurar ingrediente" />
+            {achados.length > 0 && comConteudo.length > 1 && (
               <div className="ins-separar" role="group" aria-label="Separar a lista por">
                 <span>Separar por</span>
                 {comConteudo.map((x) => (
@@ -192,7 +211,7 @@ function Estoque({ insumos, prev, perdasMes, verPerdas }) {
                 ))}
               </div>
             )}
-            {grupos.map(([cat, itens]) => (
+            {achados.length > 0 && grupos.map(([cat, itens]) => (
               <div key={cat || "__sem__"}>
                 {agrupar && (
                   <div className="ins-grupo">
@@ -394,6 +413,14 @@ export function Movimentar({ acao, fechar }) {
 
 function Contagem({ insumos }) {
   const [contado, setContado] = useState({});
+  // Procurar e separar valem só para o que aparece: o que já foi digitado continua guardado e é
+  // salvo junto, mesmo que a busca esconda a linha.
+  const [busca, setBusca] = useState("");
+  const achados = procurarInsumos(insumos, busca);
+  const comConteudo = SEPARAR_POR.filter((x) => temCampo(insumos, x.campo));
+  const [separarPor, setSepararPor] = useState("categoria");
+  const usado = comConteudo.find((x) => x.campo === separarPor) || comConteudo[0] || null;
+  const grupos = porCategoria(achados, usado?.campo || "categoria");
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState("");
   const preenchidos = insumos.filter((i) => contado[i.id] !== undefined && String(contado[i.id]).trim() !== "" && Number.isFinite(num(contado[i.id])));
@@ -422,8 +449,27 @@ function Contagem({ insumos }) {
     <div className="relatorio-documento">
       <h2>Contagem do estoque</h2>
       <p className="fin-explica">Conte o que tem na prateleira e digite. Deixe em branco o que não contou. O sistema mostra a diferença e, ao salvar, corrige o estoque. O que faltou vira perda.</p>
+      <BarraBusca valor={busca} mudar={setBusca} achados={achados.length} total={insumos.length} rotulo="Procurar ingrediente para contar" />
+      {achados.length > 0 && comConteudo.length > 1 && (
+        <div className="ins-separar" role="group" aria-label="Separar a contagem por">
+          <span>Separar por</span>
+          {comConteudo.map((x) => (
+            <button key={x.campo} type="button" className={`ins-btn${usado.campo === x.campo ? " ativo" : ""}`} onClick={() => setSepararPor(x.campo)}>
+              {x.nome}
+            </button>
+          ))}
+        </div>
+      )}
+      {achados.length > 0 && grupos.map(([cat, itens]) => (
+      <div key={cat || "__sem__"}>
+      {usado && (
+        <div className="ins-grupo">
+          <strong>{cat || usado.vazio}</strong>
+          <small>{itens.length} {itens.length === 1 ? "item" : "itens"}</small>
+        </div>
+      )}
       <ul className="ins-cont">
-        {insumos.map((i) => {
+        {itens.map((i) => {
           const u = unidadeDe(i.unidade);
           const tem = contado[i.id] !== undefined && String(contado[i.id]).trim() !== "" && Number.isFinite(num(contado[i.id]));
           const dif = tem ? Math.round((num(contado[i.id]) - Number(i.quantidade || 0)) * 1000) / 1000 : null;
@@ -446,6 +492,8 @@ function Contagem({ insumos }) {
           );
         })}
       </ul>
+      </div>
+      ))}
       {preenchidos.length > 0 && (
         <p className="ins-cont-total">
           {preenchidos.length} {preenchidos.length === 1 ? "contado" : "contados"}

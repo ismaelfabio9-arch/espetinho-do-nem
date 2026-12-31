@@ -1,6 +1,6 @@
 // Agrupar a lista de ingredientes por categoria sem mudar a tela de quem nunca usou categoria.
 
-import { porCategoria, temCampo, temCategoria } from "./insumos";
+import { porCategoria, procurarInsumos, temCampo, temCategoria } from "./insumos";
 
 const i = (nome, categoria) => ({ id: nome, nome, ...(categoria === undefined ? {} : { categoria }) });
 
@@ -49,4 +49,25 @@ test("ninguém com fabricante: um grupo só, sem botão de trocar", () => {
   const lista = [{ id: "a", nome: "Bacon", categoria: "Carnes" }];
   expect(temCampo(lista, "fabricante")).toBe(false);
   expect(porCategoria(lista, "fabricante")).toEqual([["", lista]]);
+});
+
+test("procurar acha sem acento, por categoria e por fabricante", () => {
+  const lista = [
+    { id: "a", nome: "Café em pó", categoria: "Bebidas" },
+    { id: "b", nome: "Picolé Morangoso", categoria: "Sorvetes", fabricante: "Milet" },
+    { id: "c", nome: "Pão brioche", categoria: "Pães" },
+  ];
+  expect(procurarInsumos(lista, "cafe").map((i) => i.id)).toEqual(["a"]);
+  expect(procurarInsumos(lista, "CAFÉ").map((i) => i.id)).toEqual(["a"]);
+  expect(procurarInsumos(lista, "milet").map((i) => i.id)).toEqual(["b"]);
+  expect(procurarInsumos(lista, "sorvete").map((i) => i.id)).toEqual(["b"]);
+  expect(procurarInsumos(lista, "morango milet").map((i) => i.id)).toEqual(["b"]);
+  expect(procurarInsumos(lista, "xyz")).toEqual([]);
+});
+
+test("busca vazia ou só espaço devolve a lista inteira", () => {
+  const lista = [{ id: "a", nome: "Bacon" }];
+  expect(procurarInsumos(lista, "")).toEqual(lista);
+  expect(procurarInsumos(lista, "   ")).toEqual(lista);
+  expect(procurarInsumos(undefined, "bacon")).toEqual([]);
 });
