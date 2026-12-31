@@ -426,3 +426,69 @@ export function comMeioAMeio(produtos) {
     return { ...p, tipo, montagem: { vem: [], extras: [], ...m, escolhas: [...(m.escolhas || []).filter((x) => x.nome !== GRUPO_MEIO), g] } };
   });
 }
+
+/**
+ * O grupo de escolha que vale como "sabor" para o estoque: o primeiro de escolha única com duas
+ * opções ou mais. Grupo livre, de quantidade ou que deixa marcar vários não serve - ali a pessoa
+ * monta o prato, não escolhe de qual tem no freezer.
+ */
+export function grupoDeSabor(produto) {
+  return (produto?.montagem?.escolhas || []).find(
+    (g) => g && !g.livre && !g.maxDe && !(Number(g.max) > 1) && (g.opcoes || []).filter((o) => String(o ?? "").trim()).length >= 2
+  ) || null;
+}
+
+/** Id do estoque de um sabor. Sempre o mesmo para o mesmo nome, mesmo com acento ou espaço a mais. */
+export const idSabor = (produtoId, opcao) =>
+  `${produtoId}__${String(opcao ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+
+/** Os sabores de um produto, para contar um por um. Lista vazia quando o produto não tem grupo de sabor. */
+export function saboresDoProduto(produto) {
+  const g = grupoDeSabor(produto);
+  if (!g || !produto?.id) return [];
+  const vistos = new Set();
+  return (g.opcoes || [])
+    .map((o) => String(o ?? "").trim())
+    .filter((nome) => {
+      if (!nome) return false;
+      const id = idSabor(produto.id, nome);
+      if (vistos.has(id)) return false;
+      vistos.add(id);
+      return true;
+    })
+    .map((nome) => ({ nome, id: idSabor(produto.id, nome), grupo: g.nome }));
+}
+
+/**
+ * Esse sabor acabou? Só diz que sim quando a loja controla o sabor, isto é, quando existe linha
+ * dele na Quantidade do dia. Sabor sem linha nenhuma continua à venda, como sempre foi.
+ */
+export const saborEsgotado = (estoque, produtoId, opcao) => {
+  const d = estoque?.[idSabor(produtoId, opcao)];
+  return !!d && d.minimo !== undefined && Number(d.quantidade || 0) <= 0;
+};
+
+/**
+ * O produto inteiro só sai do cardápio quando TODOS os sabores são controlados e todos zeraram.
+ * Faltando linha para algum sabor, o produto fica, porque aquele sabor pode ter de sobra.
+ */
+export function produtoEsgotadoPorSabor(estoque, produto) {
+  const sabores = saboresDoProduto(produto);
+  if (!sabores.length) return false;
+  const controlados = sabores.filter((s) => estoque?.[s.id] && estoque[s.id].minimo !== undefined);
+  if (controlados.length !== sabores.length) return false;
+  return controlados.every((s) => Number(estoque[s.id].quantidade || 0) <= 0);
+}
+
+/**
+ * De qual linha do estoque sai este item vendido: a do sabor que o cliente escolheu quando a loja
+ * conta por sabor, senão a do produto, como sempre foi.
+ */
+export function idEstoqueDoItem(item, produto, porSabor) {
+  if (!item?.produtoId) return "";
+  if (!porSabor) return item.produtoId;
+  const g = grupoDeSabor(produto);
+  const esc = g ? item?.montagem?.escolhas?.[g.nome] : null;
+  const op = Array.isArray(esc) ? esc[0] : esc;
+  return op ? idSabor(item.produtoId, String(op)) : item.produtoId;
+}

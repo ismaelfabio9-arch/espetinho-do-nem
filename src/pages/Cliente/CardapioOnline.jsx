@@ -13,7 +13,7 @@ import MontarPrato from "../../components/MontarPrato";
 import PratoNoPedido from "../../components/PratoNoPedido";
 import { BarraSacola, CardapioCliente, ClienteTopo, Folha, ItensSacola, useTemaClaro } from "../../components/cliente/Cliente";
 import { useFotos } from "../../utils/fotos";
-import { abreEscolha, comMeioAMeio, emojiCategoria, sugestoesBebida } from "../../utils/montagem";
+import { abreEscolha, comMeioAMeio, emojiCategoria, produtoEsgotadoPorSabor, saborEsgotado, sugestoesBebida } from "../../utils/montagem";
 import { useRecurso } from "../../recursos";
 import { repassaAlguma, useTaxas, totalNoPix } from "../../utils/taxas";
 import MeuPedido, { guardarMeuPedido } from "../../components/cliente/MeuPedido";
@@ -59,6 +59,8 @@ export default function CardapioOnline({ totem = false }) {
   // Fotos dos produtos (planos Completo e Premium).
   const fotos = useFotos(useRecurso("fotos"));
   const estoqueLigado = useRecurso("estoque");
+  // Chave da Kit Burger: o estoque é contado por sabor, então o sabor que zerou sai sozinho.
+  const porSabor = useRecurso("quantidade-por-opcao");
   const taxas = useTaxas();
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
@@ -212,7 +214,9 @@ export default function CardapioOnline({ totem = false }) {
     linhas.forEach((l) => (m[l.produtoId] = (m[l.produtoId] || 0) + l.quantidade));
     return m;
   }, [linhas]);
-  const esgotado = (item) => estoqueLigado && estoque[item.id]?.minimo !== undefined && Number(estoque[item.id]?.quantidade || 0) <= 0;
+  // Contado por sabor: o produto só some do cardápio quando todos os sabores acabaram.
+  const esgotado = (item) =>
+    estoqueLigado && ((porSabor && produtoEsgotadoPorSabor(estoque, item)) || (estoque[item.id]?.minimo !== undefined && Number(estoque[item.id]?.quantidade || 0) <= 0));
 
   const produtoPorId = (id) => produtos.flatMap((g) => g.itens).find((i) => i.id === id);
   const linhasDoProduto = (id) => linhas.filter((l) => l.produtoId === id && l.montagem);
@@ -764,6 +768,7 @@ export default function CardapioOnline({ totem = false }) {
         <MontarPrato
           key={editando || "novo"}
           produto={montando}
+          semSabor={porSabor && estoqueLigado ? (grupo, op) => saborEsgotado(estoque, montando.id, op) : null}
           foto={fotos[montando.id] || null}
           fotos={fotos}
           claro

@@ -1,0 +1,70 @@
+// Contar o estoque por sabor: quais grupos viram sabor e que id cada um ganha.
+
+import { grupoDeSabor, idEstoqueDoItem, idSabor, produtoEsgotadoPorSabor, saborEsgotado, saboresDoProduto } from "./montagem";
+
+const prod = (escolhas) => ({ id: "suco", nome: "Suco 500ml", montagem: { escolhas } });
+
+test("o grupo de escolha única com 2+ opções vira sabor", () => {
+  const p = prod([{ nome: "Sabor", opcoes: ["Morango", "Caju"] }]);
+  expect(grupoDeSabor(p).nome).toBe("Sabor");
+  expect(saboresDoProduto(p).map((s) => s.nome)).toEqual(["Morango", "Caju"]);
+});
+
+test("grupo livre, de quantidade ou de vários não vira sabor", () => {
+  expect(grupoDeSabor(prod([{ nome: "Adicionais", livre: true, opcoes: ["A", "B"] }]))).toBe(null);
+  expect(grupoDeSabor(prod([{ nome: "Quantos", maxDe: "x", opcoes: ["A", "B"] }]))).toBe(null);
+  expect(grupoDeSabor(prod([{ nome: "Até 2", max: 2, opcoes: ["A", "B"] }]))).toBe(null);
+  expect(grupoDeSabor(prod([{ nome: "Só uma", opcoes: ["A"] }]))).toBe(null);
+});
+
+test("produto sem montagem não tem sabor", () => {
+  expect(saboresDoProduto({ id: "x", nome: "Pão" })).toEqual([]);
+  expect(saboresDoProduto(null)).toEqual([]);
+  expect(grupoDeSabor(undefined)).toBe(null);
+});
+
+test("o id do sabor não muda com acento, espaço ou maiúscula", () => {
+  expect(idSabor("suco", "Maracujá")).toBe("suco__maracuja");
+  expect(idSabor("suco", "  MARACUJA ")).toBe("suco__maracuja");
+  expect(idSabor("suco", "Coca-Cola lata")).toBe("suco__coca-cola-lata");
+});
+
+test("sabor repetido só entra uma vez", () => {
+  const p = prod([{ nome: "Sabor", opcoes: ["Morango", "morango", "Caju", ""] }]);
+  expect(saboresDoProduto(p).map((s) => s.nome)).toEqual(["Morango", "Caju"]);
+});
+
+const suco = { id: "suco", nome: "Suco", montagem: { escolhas: [{ nome: "Sabor", opcoes: ["Morango", "Caju"] }] } };
+
+test("sabor sem linha no estoque continua à venda", () => {
+  expect(saborEsgotado({}, "suco", "Morango")).toBe(false);
+  expect(saborEsgotado({ suco__morango: { quantidade: 0 } }, "suco", "Morango")).toBe(false);
+});
+
+test("sabor controlado e zerado está esgotado", () => {
+  const e = { suco__morango: { quantidade: 0, minimo: 0 } };
+  expect(saborEsgotado(e, "suco", "Morango")).toBe(true);
+  expect(saborEsgotado(e, "suco", "morango")).toBe(true);
+  expect(saborEsgotado(e, "suco", "Caju")).toBe(false);
+});
+
+test("o produto só some quando todos os sabores são controlados e zeraram", () => {
+  expect(produtoEsgotadoPorSabor({ suco__morango: { quantidade: 0, minimo: 0 } }, suco)).toBe(false);
+  expect(produtoEsgotadoPorSabor({ suco__morango: { quantidade: 0, minimo: 0 }, suco__caju: { quantidade: 2, minimo: 0 } }, suco)).toBe(false);
+  expect(produtoEsgotadoPorSabor({ suco__morango: { quantidade: 0, minimo: 0 }, suco__caju: { quantidade: 0, minimo: 0 } }, suco)).toBe(true);
+  expect(produtoEsgotadoPorSabor({}, { id: "pao", nome: "Pão" })).toBe(false);
+});
+
+test("a venda baixa a linha do sabor escolhido", () => {
+  const item = { produtoId: "suco", qtd: 1, montagem: { escolhas: { Sabor: "Maracujá" } } };
+  expect(idEstoqueDoItem(item, suco, true)).toBe("suco__maracuja");
+  expect(idEstoqueDoItem(item, suco, false)).toBe("suco");
+  expect(idEstoqueDoItem({ produtoId: "suco" }, suco, true)).toBe("suco");
+  expect(idEstoqueDoItem({ produtoId: "pao" }, { id: "pao" }, true)).toBe("pao");
+  expect(idEstoqueDoItem({}, suco, true)).toBe("");
+});
+
+test("escolha em lista (meio a meio) baixa o primeiro sabor", () => {
+  const item = { produtoId: "suco", montagem: { escolhas: { Sabor: ["Caju", "Morango"] } } };
+  expect(idEstoqueDoItem(item, suco, true)).toBe("suco__caju");
+});

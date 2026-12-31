@@ -1,5 +1,5 @@
 import { L } from "../../loja";
-import { partesDoItem } from "../../utils/montagem";
+import { idEstoqueDoItem, partesDoItem } from "../../utils/montagem";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { diferenca, liquidar, totalDe } from "../../utils/itensMesa";
@@ -53,6 +53,8 @@ function Viagem({ modo = "balcao", topo = null }) {
   const salvandoViagemRef = useRef(false);
   const [dadosEntrega, setDadosEntrega] = useState(null);
   const [produtos, setProdutos] = useState([]);
+  // Chave da Kit Burger: a venda baixa a linha do sabor escolhido, não a do produto inteiro.
+  const porSabor = useRecurso("quantidade-por-opcao");
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
   // Prato com montagem aberto na janela "Montar o prato" (igual às mesas).
@@ -322,7 +324,9 @@ function Viagem({ modo = "balcao", topo = null }) {
     for (const item of itens) {
       if (!item.produtoId) continue;
 
-      const estoqueRef = doc(db, ...L(), "estoque", item.produtoId);
+      // Contando por sabor, quem baixa é a linha do sabor escolhido (suco__morango), não a do suco.
+      const idEstoque = idEstoqueDoItem(item, (produtos || []).find((x) => x.id === item.produtoId), porSabor);
+      const estoqueRef = doc(db, ...L(), "estoque", idEstoque);
       const estoqueSnap = await getDoc(estoqueRef);
 
       if (!estoqueSnap.exists()) continue;

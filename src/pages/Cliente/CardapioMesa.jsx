@@ -1,6 +1,6 @@
 import { liquidar } from "../../utils/itensMesa";
 import { L, MULTI, getLoja } from "../../loja";
-import { partesDoItem } from "../../utils/montagem";
+import { idEstoqueDoItem, partesDoItem, produtoEsgotadoPorSabor, saborEsgotado } from "../../utils/montagem";
 import useNomeLoja from "../../hooks/useNomeLoja";
 import { mesasApi } from "../../tenant";
 import { useEffect, useState } from "react";
@@ -86,6 +86,8 @@ function CardapioMesa() {
     return partes.length ? `Na conta final entra ${partes.join(" e ")}.` : "";
   })();
   const estoqueLigado = useRecurso("estoque");
+  // Chave da Kit Burger: o estoque é contado por sabor, então o sabor que zerou sai sozinho.
+  const porSabor = useRecurso("quantidade-por-opcao");
   const [estoque, setEstoque] = useState({});
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
@@ -359,6 +361,8 @@ function CardapioMesa() {
   // prato de almoço sem controle de estoque nunca aparece esgotado.
   function esgotado(item) {
     if (!estoqueLigado) return false;
+    // Contado por sabor: o produto só some quando todos os sabores acabaram.
+    if (porSabor && produtoEsgotadoPorSabor(estoque, item)) return true;
     const quantidadeEstoque = Number(estoque[item.id]?.quantidade || 0);
     return MULTI ? estoque[item.id]?.minimo !== undefined && quantidadeEstoque <= 0 : quantidadeEstoque <= 0;
   }
@@ -368,7 +372,9 @@ function CardapioMesa() {
     for (const item of itens) {
       if (!item.produtoId) continue;
 
-      const estoqueRef = doc(db, ...L(), "estoque", item.produtoId);
+      // Contando por sabor, quem baixa é a linha do sabor escolhido (suco__morango), não a do suco.
+      const idEstoque = idEstoqueDoItem(item, (produtos || []).find((x) => x.id === item.produtoId), porSabor);
+      const estoqueRef = doc(db, ...L(), "estoque", idEstoque);
       const estoqueSnap = await getDoc(estoqueRef);
 
       if (!estoqueSnap.exists()) continue;
@@ -837,6 +843,7 @@ function CardapioMesa() {
         <MontarPrato
           key={editando || "novo"}
           produto={montando}
+          semSabor={porSabor && estoqueLigado ? (grupo, op) => saborEsgotado(estoque, montando.id, op) : null}
           foto={fotos[montando.id] || null}
           fotos={fotos}
           claro

@@ -13,9 +13,13 @@ import {
 import { registrar } from "../../utils/registro";
 import { db } from "../../firebase";
 import { ordenarItensCategoria } from "../../utils/produtosOrdem";
+import { saboresDoProduto } from "../../utils/montagem";
+import { useRecurso } from "../../recursos";
 import "../../styles/Garcom/Estoque.css";
 
 function Estoque() {
+  // Chave da loja: contar por sabor. Desligada, a tela é exatamente a de sempre, um número por produto.
+  const porSabor = useRecurso("quantidade-por-opcao");
   const [produtos, setProdutos] = useState([]);
   const [estoque, setEstoque] = useState({});
   const [categoriaAberta, setCategoriaAberta] = useState("");
@@ -113,6 +117,7 @@ async function salvarEstoque(produto) {
       produtoId: produto.id,
       nome: produto.nome,
       categoria: produto.categoria,
+      ...(produto.ehSabor ? { saborDe: produto.saborDe, sabor: produto.sabor } : {}),
       preco: Number(produto.preco || 0),
       quantidade,
       minimo,
@@ -410,7 +415,13 @@ async function salvarEstoque(produto) {
 
       {Object.keys(produtosPorCategoria).map((categoria) => {
         const aberta = categoriaAberta === categoria;
-        const itens = ordenarItensCategoria(produtosPorCategoria[categoria]);
+        // Com a chave ligada, o produto que tem escolha (sabor do suco, qual lata) vira uma linha por
+        // sabor: a loja conta cada um. O estoque de cada sabor fica no seu próprio documento.
+        const itens = ordenarItensCategoria(produtosPorCategoria[categoria]).flatMap((produto) => {
+          const sabores = porSabor ? saboresDoProduto(produto) : [];
+          if (!sabores.length) return [produto];
+          return sabores.map((sabor) => ({ ...produto, id: sabor.id, nome: `${produto.nome} · ${sabor.nome}`, ehSabor: true, saborDe: produto.id, sabor: sabor.nome, grupoSabor: sabor.grupo }));
+        });
 
         return (
           <div key={categoria} className="estoque-categoria">
@@ -476,6 +487,8 @@ async function salvarEstoque(produto) {
                                 </small>
                               )}
                             </div>
+                          ) : produto.ehSabor ? (
+                            <strong>{produto.nome}</strong>
                           ) : (
                             <strong
                               className="estoque-nome-clicavel"
@@ -552,12 +565,14 @@ async function salvarEstoque(produto) {
                           Zerar
                         </button>
 
-                        <button
-                          className="estoque-btn-excluir"
-                          onClick={() => setProdutoParaExcluir(produto)}
-                        >
-                          Excluir
-                        </button>
+                        {!produto.ehSabor && (
+                          <button
+                            className="estoque-btn-excluir"
+                            onClick={() => setProdutoParaExcluir(produto)}
+                          >
+                            Excluir
+                          </button>
+                        )}
                       </div>
                     </div>
                   );

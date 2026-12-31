@@ -28,12 +28,22 @@ function tocarOpcao(g, atual, op, maxAgora) {
   return lista.length === 1 ? lista[0] : lista;
 }
 
-export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicionar, onFechar, permitirOutros = false, inicial = null, textoBotao = "Adicionar", foto = null, fotos = null, claro = false }) {
+export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicionar, onFechar, permitirOutros = false, inicial = null, textoBotao = "Adicionar", foto = null, fotos = null, claro = false, semSabor = null }) {
+  // semSabor(grupo, opcao): a loja conta esse sabor e ele zerou hoje. Sem a função, nada muda.
+  const fora = (g, op) => !!semSabor && semSabor(g?.nome, op);
   // Quantidade (só ao pôr um novo; editando, fica a quantidade que já estava).
   const [qtd, setQtd] = useState(1);
   const comQtd = !inicial;
   const [escolha, setEscolha] = useState(() => {
     const base = escolhaPadrao(produto);
+    // Não começar com um sabor que acabou: troca pelo primeiro que ainda tem.
+    if (semSabor)
+      (produto?.montagem?.escolhas || []).forEach((g) => {
+        const v = base.escolhas?.[g.nome];
+        if (typeof v !== "string" || !v || !semSabor(g.nome, v)) return;
+        const livre = (g.opcoes || []).find((o) => !semSabor(g.nome, o));
+        base.escolhas[g.nome] = livre || v;
+      });
     return inicial ? { ...base, ...inicial, escolhas: { ...base.escolhas, ...(inicial.escolhas || {}) }, tirar: inicial.tirar || [], extras: inicial.extras || [], outros: inicial.outros || [] } : base;
   });
   const [bebidasEscolhidas, setBebidasEscolhidas] = useState([]);
@@ -203,16 +213,17 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
             const on = escolhidas(escolha.escolhas[g.nome]).includes(op);
             // Meio a meio: só o sabor (o preço final aparece no botão Adicionar).
             const preco = g.meio ? "" : cobraEscolhas(produto) && g === grupoPreco ? `R$ ${moeda(Number(produto.preco || 0) + precoOpcao(g, op))}${(g.kg || []).includes(op) ? " o kg" : ""}` : cobraEscolhas(produto) && precoOpcao(g, op) ? `+ R$ ${moeda(precoOpcao(g, op))}` : "";
+            const acabou = fora(g, op);
             return tiles ? (
-              <button type="button" key={op} className={on ? "montar-tam on" : "montar-tam"} aria-pressed={on} onClick={() => escolher(g, op)}>
+              <button type="button" key={op} className={`${on ? "montar-tam on" : "montar-tam"}${acabou ? " fora" : ""}`} aria-pressed={on} disabled={acabou} onClick={() => escolher(g, op)}>
                 {op}
-                {preco && <b>{preco}</b>}
+                {acabou ? <b>acabou</b> : preco && <b>{preco}</b>}
               </button>
             ) : (
-              <button type="button" key={op} className={on ? "montar-op escolhida" : "montar-op"} aria-pressed={on} onClick={() => escolher(g, op)}>
+              <button type="button" key={op} className={`${on ? "montar-op escolhida" : "montar-op"}${acabou ? " fora" : ""}`} aria-pressed={on} disabled={acabou} onClick={() => escolher(g, op)}>
                 {on ? "✓ " : ""}
                 {op}
-                {preco ? ` · ${preco}` : ""}
+                {acabou ? " · acabou" : preco ? ` · ${preco}` : ""}
               </button>
             );
           })}

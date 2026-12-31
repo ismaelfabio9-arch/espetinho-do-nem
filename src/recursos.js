@@ -74,6 +74,10 @@ export const RECURSOS = {
   // Tela da mesa: tira conta parcial, imprimir, desconto, taxa e cover de dentro da janela
   // "Conta" e põe cada um no seu botão, lado a lado, como era antes da janela existir.
   "botoes-soltos": false,
+  // Pedido da Kit Burger: contar o estoque por sabor. Produto com escolha (suco de morango, lata de
+  // Coca ou de Guaraná) aparece na Quantidade do dia com uma linha por sabor, e o sabor que zera
+  // some sozinho do cardápio, sem levar o produto inteiro junto.
+  "quantidade-por-opcao": false,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).
   "mais-vendidos": true,
   registro: true,
