@@ -47,7 +47,7 @@ export function resolverPartes(valor, partes, taxas) {
   return { ok: true, lista: final, troco: troco / 100 };
 }
 
-export default function FormasPagamento({ valor, partes, onChange, taxas }) {
+export default function FormasPagamento({ valor, partes, onChange, taxas, onDesconto}) {
   const marcadas = FORMAS.filter((f) => f in partes);
   const valorAnterior = useRef(valor);
 
@@ -146,6 +146,12 @@ export default function FormasPagamento({ valor, partes, onChange, taxas }) {
                 ? `Falta R$ ${moeda(restante)}${marcadas.length === 1 ? " — pagou em mais de uma forma? Marque outra acima." : ""}`
                 : r.erro}
           </p>
+          {/* O que falta nem sempre é outra forma de pagamento: muitas vezes é desconto. */}
+          {!r.ok && restante > 0 && onDesconto && (
+            <button type="button" className="fp-desconto" onClick={() => onDesconto(restante)}>
+              Lançar R$ {moeda(restante)} como desconto
+            </button>
+          )}
         </>
       )}
     </div>

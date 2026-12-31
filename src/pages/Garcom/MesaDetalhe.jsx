@@ -51,6 +51,7 @@ import { avisarErro } from "../../utils/aviso";
 import { registrarOcorrencia } from "../../utils/ocorrencias";
 import { useFotos } from "../../utils/fotos";
 import { quemFez } from "../../utils/registro";
+import { descontoComSobra } from "../../utils/descontoSobra";
 import QuemSou from "../../components/QuemSou";
 
 
@@ -690,6 +691,11 @@ if (pedidosDaMesa.length === 0) {
       motivo: descontoMesa?.motivo || "",
       erro: "",
     });
+  }
+
+  /** Abre o desconto já preenchido com o que falta para fechar a conta. */
+  function descontarSobra(sobra) {
+    setJanelaDesconto(descontoComSobra(descontoMesa, descontoValor, sobra));
   }
 
   function confirmarDesconto() {
@@ -1583,7 +1589,7 @@ if (pedidosDaMesa.length === 0) {
               </p>
             )}
             {valorAPagarEncerrar > 0 && (
-              <FormasPagamento valor={valorAPagarEncerrar} partes={partesEncerrar} onChange={setPartesEncerrar} taxas={taxas} />
+              <FormasPagamento valor={valorAPagarEncerrar} partes={partesEncerrar} onChange={setPartesEncerrar} taxas={taxas} onDesconto={descontarSobra} />
             )}
 
             {valorAPagarEncerrar > 0 && (cortesiaLigada || fiadoLigado || entregadorLigado) && (
