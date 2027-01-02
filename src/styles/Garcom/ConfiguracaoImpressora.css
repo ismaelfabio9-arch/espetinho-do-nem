@@ -88,3 +88,37 @@ body.dark .impressora-campo select {
   border-color: #1d4ed8;
   color: #fff;
 }
+
+/* A impressora ligada neste computador: declarada à mão, vence a largura que vem da loja. Fica em
+   destaque porque é a única opção desta tela que não é da loja, e sim deste computador. */
+.impressora-daqui {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: -4px 0 16px;
+  padding: 14px;
+  border: 2px solid #15803d;
+  border-radius: 12px;
+  background: #f0fdf4;
+  cursor: pointer;
+}
+
+.impressora-daqui input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: #15803d;
+}
+
+.impressora-daqui strong {
+  display: block;
+  color: #0f172a;
+}
+
+.impressora-daqui small {
+  display: block;
+  margin-top: 4px;
+  color: #475569;
+  line-height: 1.45;
+}

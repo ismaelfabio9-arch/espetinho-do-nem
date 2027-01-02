@@ -12,7 +12,7 @@ import {
   registrarSinalPc,
 } from "../utils/print";
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "../utils/impressoraBt";
-import { SEM_IMPRESSORA, ponteImprimirCanvas } from "../utils/ponteLocal";
+import { SEM_IMPRESSORA, larguraDesteComputador, ponteImprimirCanvas } from "../utils/ponteLocal";
 
 // Comanda mandada pelo celular que ficou esperando mais que isso (computador fechado) não sai mais.
 const VALIDADE_MS = 30 * 60 * 1000;
@@ -178,7 +178,9 @@ async function pegarEImprimir(ref) {
   const criado = dados.criadoEm?.toMillis ? dados.criadoEm.toMillis() : 0;
   // Enquanto não sabe a diferença de relógio, imprime (melhor sair do que sumir).
   if (criado && diferencaRelogio !== null && Date.now() + diferencaRelogio - criado > VALIDADE_MS) return;
-  const larguraPapel = dados.larguraPapel || "58mm";
+  // A impressora declarada neste computador vence a largura que veio junto com o pedido: quem mandou
+  // não sabe qual impressora está no cabo daqui, e um 58 vindo de lá saía com dois terços do papel.
+  const larguraPapel = larguraDesteComputador() || dados.larguraPapel || "58mm";
   // Ponte de impressão neste computador: ela é quem escolhe a impressora pelo nome. Sem ela, a comanda
   // que veio do celular sairia na impressora padrão do Windows, qualquer que fosse o destino — ou seja,
   // a conta sairia na cozinha junto com as comandas.

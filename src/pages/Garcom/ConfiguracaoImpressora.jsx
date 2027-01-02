@@ -17,7 +17,7 @@ import {
   imprimir,
   SEM_SINAL_PC_MS,
 } from "../../utils/print";
-import { ponteEsquecer, ponteStatus } from "../../utils/ponteLocal";
+import { definirLarguraDesteComputador, larguraDesteComputador, ponteEsquecer, ponteJaVistaAqui, ponteStatus } from "../../utils/ponteLocal";
 import "../../styles/Garcom/Config.css";
 import "../../styles/Garcom/ConfiguracaoImpressora.css";
 
@@ -119,6 +119,10 @@ function ConfiguracaoImpressora() {
   const [mensagem, setMensagem] = useState("");
   // O que este aparelho imprime da fila da loja: "tudo", "cozinha" (comandas), "salao" (contas) ou null.
   const [papel, setPapel] = useState(papelEsteAparelho());
+  // A impressora que está no cabo DESTE computador. Só faz sentido onde a Ponte já respondeu: num
+  // celular não há impressora ligada aqui para declarar.
+  const [larguraDaqui, setLarguraDaqui] = useState(larguraDesteComputador());
+  const temPonteAqui = ponteJaVistaAqui();
   const estePc = papel !== null;
   // Último sinal de cada aparelho que imprime (pc, tudo, cozinha, salao).
   const [sinais, setSinais] = useState({});
@@ -429,6 +433,27 @@ function ConfiguracaoImpressora() {
             <option value="80mm">80mm</option>
           </select>
         </label>
+
+        {temPonteAqui && (
+          <label className="impressora-daqui">
+            <input
+              type="checkbox"
+              checked={larguraDaqui === "80mm"}
+              onChange={(e) => {
+                const valor = e.target.checked ? "80mm" : "";
+                definirLarguraDesteComputador(valor);
+                setLarguraDaqui(valor);
+              }}
+            />
+            <span>
+              <strong>A impressora deste computador é de 80 mm</strong>
+              <small>
+                Vale para tudo que sair por esta impressora, venha do celular, da fila ou desta tela.
+                Fica guardado só neste computador, não na loja.
+              </small>
+            </span>
+          </label>
+        )}
 
         <label className="impressora-campo">
           <span>Nome do estabelecimento</span>

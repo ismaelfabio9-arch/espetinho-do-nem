@@ -25,7 +25,7 @@
 // ============================================================
 
 import { btConectada, btImprimirCanvas, btNomeSalvo } from "./impressoraBt";
-import { SEM_IMPRESSORA, calarConvite, conviteCalado, ponteImprimirCanvas, ponteJaVistaAqui, ponteLojaSeparada, registrarJanela } from "./ponteLocal";
+import { SEM_IMPRESSORA, calarConvite, conviteCalado, larguraDesteComputador, ponteImprimirCanvas, ponteJaVistaAqui, ponteLojaSeparada, registrarJanela } from "./ponteLocal";
 import { formatarMoeda } from "./texto";
 import { nomeMeioAMeio } from "./montagem";
 import { numeroDoPedido } from "./numeroPedido";
@@ -525,6 +525,9 @@ export function mandarParaPcDaLoja(banco, lojaId, nomeLoja, conteudoHTML, largur
  * soAqui: imprime neste aparelho (Bluetooth ou a impressão do aparelho), sem mandar para o computador.
  */
 export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = false, destino = "cozinha" } = {}) {
+  // A impressora declarada neste computador manda no que sai por ela. O que vai para a fila de OUTRO
+  // aparelho continua levando a largura da loja: lá quem decide é o computador que receber.
+  const daqui = larguraDesteComputador() || larguraPapel;
   // Aparelho que imprime só a cozinha (ou só o salão) manda o outro destino para a fila da loja.
   const papel = papelEsteAparelho();
   const saiAqui = papel !== null && esteAparelhoCobre(destino);
@@ -548,7 +551,7 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   if (valePerguntar) {
     let saiuEm = false;
     try {
-      saiuEm = await ponteImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel), destino);
+      saiuEm = await ponteImprimirCanvas(cupomEmCanvas(conteudoHTML, daqui), destino);
     } catch (erro) {
       console.error("Ponte de impressão:", erro);
       saiuEm = "recusou";
@@ -586,7 +589,7 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
   // Impressora Bluetooth ligada neste aparelho: imprime direto nela (não precisa de internet nem de computador).
   if (!outroDestino && !ponteSemSaida && (btConectada() || btNomeSalvo())) {
     try {
-      await btImprimirCanvas(cupomEmCanvas(conteudoHTML, larguraPapel));
+      await btImprimirCanvas(cupomEmCanvas(conteudoHTML, daqui));
       aviso("Impresso na impressora Bluetooth", "#15803d");
       return true;
     } catch (erro) {
@@ -595,16 +598,16 @@ export async function imprimir(conteudoHTML, larguraPapel = "58mm", { soAqui = f
     }
   }
   // Sem internet a comanda não chega ao computador: imprime aqui mesmo (impressora do aparelho).
-  if (soAqui) return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
+  if (soAqui) return imprimirAqui(conteudoHTML, daqui, !ehCelular());
   if (mandarParaPc && !saiAqui && typeof navigator !== "undefined" && navigator.onLine === false) {
     aviso("Sem internet: imprimindo neste aparelho", "#b45309");
-    return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
+    return imprimirAqui(conteudoHTML, daqui, !ehCelular());
   }
   if (mandarParaPc && !saiAqui) return enviarParaPc(conteudoHTML, larguraPapel, destino);
   // Computador e notebook: imprime num quadro escondido, sem abrir janela (a janela de impressão ficava
   // aberta e, no app instalado, aparecia com a barra branca do endereço).
   ofereceraPonte();
-  return imprimirAqui(conteudoHTML, larguraPapel, !ehCelular());
+  return imprimirAqui(conteudoHTML, daqui, !ehCelular());
 }
 
 export function ehCelular() {

@@ -164,6 +164,35 @@ export async function ponteImprimirCanvas(canvas, destino) {
 
 // Silêncio do convite da Ponte, compartilhado pelo aviso da abertura e pelo que aparece ao imprimir:
 // "Agora não" num deles cala os dois. Uma semana, porque a janela de impressão volta todo dia.
+/**
+ * A largura da impressora ligada NESTE computador, declarada à mão por quem está na loja.
+ *
+ * A largura da loja viaja junto com a comanda: quem manda é que diz quantos pontos desenhar. Com
+ * vários caminhos (a tela daqui, a fila do celular, o cardápio online) basta um deles mandar 58 para
+ * o papel sair com dois terços da largura, porque a Ponte imprime ponto a ponto e não estica nada.
+ * Quem sabe a largura de verdade é o computador que está com a impressora no cabo: declarada aqui,
+ * ela vale para tudo que sai por ela, venha de onde vier. Em branco, continua valendo a da loja.
+ */
+const CHAVE_LARGURA = "iftech_largura_impressora";
+
+export function larguraDesteComputador() {
+  try {
+    const v = localStorage.getItem(CHAVE_LARGURA) || "";
+    return v === "58mm" || v === "80mm" ? v : "";
+  } catch {
+    return "";
+  }
+}
+
+export function definirLarguraDesteComputador(valor) {
+  try {
+    if (valor === "58mm" || valor === "80mm") localStorage.setItem(CHAVE_LARGURA, valor);
+    else localStorage.removeItem(CHAVE_LARGURA);
+  } catch {
+    // sem localStorage: vale só nesta abertura
+  }
+}
+
 const CHAVE_CONVITE = "iftech_ponte_convite_ate";
 const SILENCIO_MS = 7 * 24 * 3600 * 1000;
 
