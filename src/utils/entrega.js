@@ -106,6 +106,9 @@ export function lerEntrega(cfg) {
     // Só com o pedido pago antes: o cliente paga o Pix online (paggpix) e o pedido só cai no
     // painel quando o dinheiro entra. Sem isto, o cardápio também aceita pagar na entrega.
     pagoAntes: e.pagoAntes === true,
+    // A maquininha vai junto com o entregador. Sem isto a entrega só aceita dinheiro e Pix,
+    // porque na rua não há como passar o cartão.
+    cartaoNaEntrega: e.cartaoNaEntrega === true,
     modoTaxa,
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja),
@@ -150,6 +153,7 @@ export function salvarEntrega(e) {
     ligado: !!e.ligado,
     retirada: !!e.retirada,
     pagoAntes: !!e.pagoAntes,
+    cartaoNaEntrega: !!e.cartaoNaEntrega,
     modoTaxa,
     taxa: valor(e.taxa),
     loja: lerLoja(e.loja) || null,

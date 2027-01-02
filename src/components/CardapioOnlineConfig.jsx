@@ -66,6 +66,7 @@ export default function CardapioOnlineConfig() {
         ligado: entrega.ligado,
         retirada: entrega.retirada,
         pagoAntes: entrega.pagoAntes,
+        cartaoNaEntrega: entrega.cartaoNaEntrega,
         modoTaxa: entrega.modoTaxa,
         taxa: entrega.taxa ? moeda(entrega.taxa) : "",
         loja: entrega.loja,
@@ -229,6 +230,16 @@ export default function CardapioOnlineConfig() {
               Aceitar retirada no balcão (sem taxa)
             </label>
             <p className="taxas-ajuda">O cliente paga na entrega (dinheiro, Pix ou cartão). O pedido aparece em Pedidos, com o aviso de pedido novo.</p>
+            <div className="taxas-divisor" />
+            <label className="taxas-passar">
+              <input type="checkbox" checked={form.cartaoNaEntrega} onChange={(e) => setForm({ ...form, cartaoNaEntrega: e.target.checked })} />
+              O entregador leva maquininha (aceitar cartão na entrega)
+            </label>
+            <p className="taxas-ajuda">
+              Ligado: quem pede para entregar também pode escolher <b>Cartão</b>, e o entregador passa na maquininha
+              na porta do cliente. Desligado, a entrega só oferece dinheiro e Pix. Na retirada no balcão o cartão
+              aparece de qualquer jeito.
+            </p>
             <div className="taxas-divisor" />
             <label className="taxas-passar">
               <input type="checkbox" checked={form.pagoAntes} onChange={(e) => setForm({ ...form, pagoAntes: e.target.checked })} />

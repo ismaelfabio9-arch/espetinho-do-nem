@@ -192,7 +192,14 @@ export default function CardapioOnline({ totem = false }) {
   const bloqueiaEnvio = precisaLocal || foraDeArea || cotando;
   // Loja que só aceita pedido pago antes: o cliente paga o Pix na hora, como na entrega pelo iFood.
   const soPago = entrega.pagoAntes === true;
-  const pagamentos = totem || peloIfood || soPago ? ["Pix"] : modo === "entrega" ? PAGAMENTOS.filter((p) => p !== "Cartão") : PAGAMENTOS;
+  // O cartão na entrega depende do entregador levar maquininha: cada loja diz se leva.
+  const cartaoNaRua = entrega.cartaoNaEntrega;
+  const pagamentos =
+    totem || peloIfood || soPago
+      ? ["Pix"]
+      : modo === "entrega" && !cartaoNaRua
+        ? PAGAMENTOS.filter((p) => p !== "Cartão")
+        : PAGAMENTOS;
 
   useEffect(() => {
     if (!chaveCot) return;
