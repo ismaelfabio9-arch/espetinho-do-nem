@@ -479,7 +479,10 @@ export const saborEsgotado = (estoque, produtoId, opcao) => {
  * porQuantidade (pedido da Kit Burger, por loja): zerou, acabou. Vale também para o produto cujo
  * estoque nasceu sozinho de uma venda, que não tem mínimo nenhum e por isso nunca esgotava.
  */
-export function produtoEsgotado(estoque, produto, { porSabor = false, porQuantidade = false } = {}) {
+export function produtoEsgotado(estoque, produto, { porSabor = false, porQuantidade = false, venderZerado = false } = {}) {
+  // A loja que vende com o estoque zerado não esconde nada por contagem: nem por mínimo, nem por
+  // quantidade, nem por sabor. Quem tira do ar é a mão, em Cardápio de hoje.
+  if (venderZerado) return false;
   if (porSabor && produtoEsgotadoPorSabor(estoque, produto)) return true;
   const d = estoque?.[produto?.id];
   if (!d) return false;

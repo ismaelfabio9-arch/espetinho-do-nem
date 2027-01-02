@@ -81,6 +81,11 @@ export const RECURSOS = {
   // Pedido da Kit Burger: produto com quantidade zerada fica esgotado mesmo sem ninguém ter posto
   // um mínimo. Desligado, vale a regra normal: só esgota o que a loja controla de propósito.
   "esgotado-por-quantidade": true,
+  // Pedido da Kit Burger: vender mesmo com o estoque zerado. O cardápio para de esconder o que
+  // zerou, por quantidade ou por mínimo; a contagem continua correndo e pode ficar negativa, para a
+  // loja ver o que saiu sem ter sido dado entrada. Esconder à mão, em Cardápio de hoje, continua
+  // funcionando. Desligada por padrão: na loja que conta estoque de propósito, vender o que acabou
+  // é justamente o que ela não quer.
   // Pedido da Bruma Leve: conta corrente com quem faz entrega de vez em quando e come na casa.
   "conta-entregador": true,
   // Funções que já existiam em todas as lojas: seguem o plano escolhido no Admin (Planos do Mesas).

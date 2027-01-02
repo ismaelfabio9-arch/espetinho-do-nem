@@ -62,6 +62,9 @@ export default function CardapioOnline({ totem = false }) {
   // Chave da Kit Burger: o estoque é contado por sabor, então o sabor que zerou sai sozinho.
   const porSabor = useRecurso("quantidade-por-opcao");
   const porQuantidade = useRecurso("esgotado-por-quantidade");
+  // Chave da Kit Burger: ela vende mesmo com o estoque zerado, então nada some do cardápio por
+  // causa da contagem — nem o produto, nem o sabor.
+  const venderZerado = useRecurso("vender-zerado");
   const taxas = useTaxas();
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
@@ -223,7 +226,7 @@ export default function CardapioOnline({ totem = false }) {
     return m;
   }, [linhas]);
   // Contado por sabor: o produto só some do cardápio quando todos os sabores acabaram.
-  const esgotado = (item) => estoqueLigado && produtoEsgotado(estoque, item, { porSabor, porQuantidade });
+  const esgotado = (item) => estoqueLigado && produtoEsgotado(estoque, item, { porSabor, porQuantidade, venderZerado });
 
   const produtoPorId = (id) => produtos.flatMap((g) => g.itens).find((i) => i.id === id);
   const linhasDoProduto = (id) => linhas.filter((l) => l.produtoId === id && l.montagem);
@@ -775,7 +778,7 @@ export default function CardapioOnline({ totem = false }) {
         <MontarPrato
           key={editando || "novo"}
           produto={montando}
-          semSabor={porSabor && estoqueLigado ? (grupo, op) => saborEsgotado(estoque, montando.id, op) : null}
+          semSabor={porSabor && estoqueLigado && !venderZerado ? (grupo, op) => saborEsgotado(estoque, montando.id, op) : null}
           foto={fotos[montando.id] || null}
           fotos={fotos}
           claro

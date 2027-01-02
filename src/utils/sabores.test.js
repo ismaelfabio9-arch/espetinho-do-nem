@@ -93,3 +93,19 @@ test("produto sem estoque nenhum nunca esgota", () => {
   expect(produtoEsgotado(undefined, { id: "p1" }, { porQuantidade: true })).toBe(false);
   expect(produtoEsgotado({}, null, { porQuantidade: true })).toBe(false);
 });
+
+test("loja que vende com estoque zerado não esconde nada por contagem", () => {
+  const comMinimo = { p1: { quantidade: 0, minimo: 2 } };
+  const semMinimo = { p1: { quantidade: 0 } };
+  // sem a chave, continua tudo como hoje
+  expect(produtoEsgotado(comMinimo, { id: "p1" })).toBe(true);
+  expect(produtoEsgotado(semMinimo, { id: "p1" }, { porQuantidade: true })).toBe(true);
+  // com a chave, os dois seguem à venda
+  expect(produtoEsgotado(comMinimo, { id: "p1" }, { venderZerado: true })).toBe(false);
+  expect(produtoEsgotado(semMinimo, { id: "p1" }, { porQuantidade: true, venderZerado: true })).toBe(false);
+  // e o sabor zerado também não tira o produto do ar
+  const suco = { id: "suco", nome: "Suco", montagem: { escolhas: [{ nome: "Sabor", opcoes: ["Morango", "Cajá"] }] } };
+  const zerados = { suco__morango: { quantidade: 0, minimo: 0 }, suco__caja: { quantidade: 0, minimo: 0 } };
+  expect(produtoEsgotado(zerados, suco, { porSabor: true })).toBe(true);
+  expect(produtoEsgotado(zerados, suco, { porSabor: true, venderZerado: true })).toBe(false);
+});
