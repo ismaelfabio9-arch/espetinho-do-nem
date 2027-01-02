@@ -1,7 +1,7 @@
 // Janela "Montar o prato": o que vem no prato (toque para tirar), as escolhas, o que vai a mais
 // e a bebida em um toque. Usada pelo garçom (MesaDetalhe) e pelo cliente no QR Code da mesa.
 import { useState } from "react";
-import { cobraEscolhas, ehEscolhaDeTamanho, escolhaPadrao, escolhidas, grupoCortado, limparEscolha, maxDoGrupo, maxNaEscolha, nomeMontado, precoMontado, precoOpcao, sortear, tipoDe, tipoInfo } from "../utils/montagem";
+import { cobraEscolhas, ehEscolhaDeTamanho, escolhaPadrao, escolhidas, grupoCortado, limparEscolha, maxDoGrupo, maxNaEscolha, nomeMontado, precoMontado, precoOpcao, sortear, tipoDe, tipoInfo, vemParaOCliente } from "../utils/montagem";
 import "./MontarPrato.css";
 import { lerPeso, lerValor, textoKg } from "./PesarItem";
 import { MAX_OPCOES, lembrarOpcao, limparOpcaoNova, opcaoIgual } from "../utils/lembrarOpcao";
@@ -127,6 +127,7 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
     setEscolha({ ...escolha, escolhas });
   }
   // A escolha que define o preço (tamanho, Normal/Artesanal): mostra o preço final de cada opção (6 sabores R$ 13).
+  const vemVisivel = vemParaOCliente(m);
   const grupoPreco = (m.escolhas || []).find((g) => !g.meio && !(Number(g.max) > 1) && !g.maxDe && (g.opcoes || []).some((o) => precoOpcao(g, o) > 0)) || null;
   const faltaRecheio = (m.escolhas || []).find((g) => g.maxDe && !grupoCortado(g, escolha.tirar) && !escolhidas(escolha.escolhas[g.nome]).length);
 
@@ -295,11 +296,11 @@ export default function MontarPrato({ produto, bebidas: sugeridas = [], onAdicio
               </section>
             )}
 
-            {(m.vem || []).length > 0 && (
+            {vemVisivel.length > 0 && (
               <section className="montar-passo">
                 {titulo(tipo === "prato" ? "Vem no prato" : tipo === "lanche" ? "Vem no lanche" : "Vem")}
                 <div className="montar-opcoes">
-                  {m.vem.map((v) => {
+                  {vemVisivel.map((v) => {
                     const tirou = escolha.tirar.includes(v);
                     return (
                       <button type="button" key={v} className={tirou ? "montar-op tirou" : "montar-op tem"} onClick={() => alternarVem(v)}>

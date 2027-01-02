@@ -1,6 +1,6 @@
 // Contar o estoque por sabor: quais grupos viram sabor e que id cada um ganha.
 
-import { grupoDeSabor, idEstoqueDoItem, idSabor, produtoEsgotado, produtoEsgotadoPorSabor, saborEsgotado, saboresDoProduto } from "./montagem";
+import { ehEmbalagem, grupoDeSabor, idEstoqueDoItem, idSabor, produtoEsgotado, produtoEsgotadoPorSabor, saborEsgotado, saboresDoProduto, vemParaOCliente } from "./montagem";
 
 const prod = (escolhas) => ({ id: "suco", nome: "Suco 500ml", montagem: { escolhas } });
 
@@ -108,4 +108,14 @@ test("loja que vende com estoque zerado não esconde nada por contagem", () => {
   const zerados = { suco__morango: { quantidade: 0, minimo: 0 }, suco__caja: { quantidade: 0, minimo: 0 } };
   expect(produtoEsgotado(zerados, suco, { porSabor: true })).toBe(true);
   expect(produtoEsgotado(zerados, suco, { porSabor: true, venderZerado: true })).toBe(false);
+});
+
+test("embalagem e descartável não são oferecidos ao cliente", () => {
+  const m = { vem: ["Arroz", "Feijão", "Embalagem marmita P", "Garfo descartável", "Garfo e faca descartáveis", "Copo descartável", "Bisteca suína"] };
+  expect(vemParaOCliente(m)).toEqual(["Arroz", "Feijão", "Bisteca suína"]);
+  expect(ehEmbalagem("Embalagem de lanche")).toBe(true);
+  expect(ehEmbalagem("Colher descartável")).toBe(true);
+  // comida com nome parecido continua aparecendo
+  expect(ehEmbalagem("Farofa")).toBe(false);
+  expect(ehEmbalagem("Salada crua (alface tomate e cebola)")).toBe(false);
 });

@@ -443,6 +443,16 @@ export const idSabor = (produtoId, opcao) =>
   `${produtoId}__${String(opcao ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
 /** Os sabores de um produto, para contar um por um. Lista vazia quando o produto não tem grupo de sabor. */
+/**
+ * Embalagem e descartável não são comida: entram na ficha e baixam do estoque, mas o cliente não
+ * escolhe nem tira. Perguntar "quer a embalagem da marmita?" não faz sentido para quem pede, e o
+ * que ele desmarcasse ainda sairia impresso como "Sem embalagem marmita P" na comanda.
+ */
+export const ehEmbalagem = (nome) => /^\s*embalagem\b|descart[áa]ve(l|is)\b/i.test(String(nome ?? ""));
+
+/** O que vem no prato e o cliente pode tirar: comida, sem embalagem nem descartável. */
+export const vemParaOCliente = (m) => (m?.vem || []).filter((v) => !ehEmbalagem(v));
+
 export function saboresDoProduto(produto) {
   const g = grupoDeSabor(produto);
   if (!g || !produto?.id) return [];
