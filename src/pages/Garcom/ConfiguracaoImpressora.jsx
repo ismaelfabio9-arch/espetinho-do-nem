@@ -232,7 +232,9 @@ function ConfiguracaoImpressora() {
         { nome: "Coca-Cola", qtd: 1, preco: 6 },
       ],
       total: process.env.REACT_APP_MULTI === "1" ? 31 : 22,
-      observacoes: "Impressão de teste do sistema.",
+      // A largura vai escrita no papel de propósito: quando a comanda sai estreita, é esta linha que
+      // diz se o sistema usou o valor da loja ou caiu num palpite. Só no teste, nunca na comanda real.
+      observacoes: `Impressão de teste do sistema. Largura usada: ${config.larguraPapel} (${config.larguraPapel === "80mm" ? 576 : 384} pontos).`,
       config,
     });
 
