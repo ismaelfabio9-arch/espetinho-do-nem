@@ -90,6 +90,9 @@ function CardapioMesa() {
   // Chave da Kit Burger: o estoque é contado por sabor, então o sabor que zerou sai sozinho.
   const porSabor = useRecurso("quantidade-por-opcao");
   const porQuantidade = useRecurso("esgotado-por-quantidade");
+  // A loja que vende com o estoque zerado também não esconde nada aqui, no QR da mesa: seria
+  // estranho o mesmo produto estar à venda no cardápio de entrega e esgotado na mesa.
+  const venderZerado = useRecurso("vender-zerado");
   const [estoque, setEstoque] = useState({});
   const [categoriasDocs, setCategoriasDocs] = useState([]);
   const minuto = useMinuto();
@@ -364,7 +367,7 @@ function CardapioMesa() {
   function esgotado(item) {
     if (!estoqueLigado) return false;
     // Loja só dela (sem MULTI) sempre foi "zerou, acabou"; nas lojas da IFTech isso é por loja.
-    return produtoEsgotado(estoque, item, { porSabor, porQuantidade: !MULTI || porQuantidade });
+    return produtoEsgotado(estoque, item, { porSabor, porQuantidade: !MULTI || porQuantidade, venderZerado });
   }
 
 
@@ -847,7 +850,7 @@ function CardapioMesa() {
         <MontarPrato
           key={editando || "novo"}
           produto={montando}
-          semSabor={porSabor && estoqueLigado ? (grupo, op) => saborEsgotado(estoque, montando.id, op) : null}
+          semSabor={porSabor && estoqueLigado && !venderZerado ? (grupo, op) => saborEsgotado(estoque, montando.id, op) : null}
           foto={fotos[montando.id] || null}
           fotos={fotos}
           claro
