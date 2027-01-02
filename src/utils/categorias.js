@@ -17,7 +17,6 @@ import {
 } from "../firestore";
 import { db } from "../firebase";
 import { slugify } from "./texto";
-import { categoriaNoHorario } from "./horario";
 
 // Categoria virtual usada quando um produto fica sem categoria
 // (ex: categoria excluída sem migração de produtos). Não existe
@@ -78,7 +77,7 @@ export async function migrarCategoriasSeNecessario() {
  */
 const chaveNome = (n) => String(n || "").trim().toLowerCase();
 
-export function ordenarGruposPorCategoria(grupos, categoriasDocs, { semHorario = false } = {}) {
+export function ordenarGruposPorCategoria(grupos, categoriasDocs) {
   const ordemPorNome = {};
   categoriasDocs.forEach((c) => {
     ordemPorNome[chaveNome(c.nome)] = typeof c.ordem === "number" ? c.ordem : 9999;
@@ -87,16 +86,10 @@ export function ordenarGruposPorCategoria(grupos, categoriasDocs, { semHorario =
   // Dentro da categoria: a ordem do produto quando tem (ex.: a do cardápio impresso); sem ordem, como estava.
   const pos = (i) => (typeof i?.ordem === "number" ? i.ordem : 9999);
   const comItens = grupos.map((g) => (Array.isArray(g.itens) && g.itens.some((i) => typeof i?.ordem === "number") ? { ...g, itens: [...g.itens].sort((x, y) => pos(x) - pos(y)) } : g));
-  // Categoria com horário que está valendo agora (Almoço de manhã, Pizzas à noite) vem primeiro.
-  const agora = new Date();
-  const noHorario = {};
-  categoriasDocs.forEach((c) => {
-    noHorario[chaveNome(c.nome)] = !semHorario && categoriaNoHorario(c, agora);
-  });
+  // A ordem que a dona arrastou manda, e só ela. Antes, a categoria dentro do horário dela pulava
+  // para o primeiro lugar: a dona organizava, via uma ordem, e o cliente via outra. O horário continua
+  // decidindo o que aparece e o que some, só não muda mais o lugar na lista.
   return comItens.sort((a, b) => {
-    const hA = noHorario[chaveNome(a.categoria)] ? 0 : 1;
-    const hB = noHorario[chaveNome(b.categoria)] ? 0 : 1;
-    if (hA !== hB) return hA - hB;
     const ordemA = ordemPorNome[chaveNome(a.categoria)] ?? 9999;
     const ordemB = ordemPorNome[chaveNome(b.categoria)] ?? 9999;
 

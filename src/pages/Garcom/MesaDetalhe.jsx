@@ -351,7 +351,7 @@ if (pedidosDaMesa.length === 0) {
   }, [id]);
 
   // Organizar: a ordem que a loja escolheu, sem puxar para cima a categoria que está no horário.
-  const categoriasOrganizar = organizarAberto ? ordenarGruposPorCategoria(produtos, categoriasDocs, { semHorario: true }) : produtos;
+  const categoriasOrganizar = organizarAberto ? ordenarGruposPorCategoria(produtos, categoriasDocs) : produtos;
 
   function moverCategoria(indice, direcao) {
     const novoIndice = indice + direcao;
