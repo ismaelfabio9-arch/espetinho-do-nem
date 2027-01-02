@@ -381,6 +381,12 @@ function Cozinha() {
       return;
     }
     registrar({ area: "pedidos", acao: "Cozinha marcou pronto", texto: titulo, depois: "Pronto" });
+    // Pedido de casa: avisa o cliente no WhatsApp, como a tela de Pedidos já fazia. Sem isto, o
+    // pedido marcado aqui na cozinha ficava pronto sem ninguém avisar quem está esperando.
+    const lojaId = L()[1];
+    if (lojaId)
+      for (const id of ids)
+        if (pedidos.find((x) => x.id === id)?.tipo === "entrega") mesasApi("aviso-pedido", { loja: lojaId, pedidoId: id }, false).catch(() => {});
     avisarQuemLancou(p);
     setDesfazer({ titulo, volta });
   }
