@@ -112,6 +112,8 @@ function MesaDetalhe() {
   const [contaParcial, setContaParcial] = useState(false);
   // Trocar de mesa (lançou na mesa errada): { numero, erro, indo, ocupada }.
   const [trocarMesa, setTrocarMesa] = useState(null);
+  // Passar a mesa inteira para o balcão (o cliente sentou e resolveu levar, ou esperar em pé).
+  const [irBalcao, setIrBalcao] = useState(null);
   const [nomeClienteInput, setNomeClienteInput] = useState("");
   const [editandoNomeCliente, setEditandoNomeCliente] = useState(false);
   const [notificacao, setNotificacao] = useState("");
@@ -957,6 +959,33 @@ if (pedidosDaMesa.length === 0) {
    * Passa a comanda inteira desta mesa para outra (lançou na mesa errada): os pedidos, o nome do cliente e
    * o que já foi pago. Se a outra mesa já tem pedido aberto, pergunta antes e junta as duas.
    */
+  /**
+   * Passa tudo o que está na mesa para um pedido de balcão e libera a mesa.
+   *
+   * Recusa quando já houve pagamento ou desconto na mesa: o pedido de balcão não guarda pagamento
+   * parcial nem desconto, então mover apagaria dinheiro já registrado. Nesse caso a saída é encerrar
+   * pela própria mesa, que é onde essas contas existem.
+   */
+  async function passarParaBalcao() {
+    setIrBalcao((x) => ({ ...x, indo: true, erro: "" }));
+    try {
+      const pedidosRef = collection(db, ...L(), "pedidos");
+      const deste = await getDocs(query(pedidosRef, where("tipo", "==", "mesa"), where("mesa", "==", Number(id))));
+      if (deste.empty) return setIrBalcao({ indo: false, erro: "Essa mesa não tem nada lançado." });
+      const nome = String(nomeCliente || "").trim() || `Mesa ${id}`;
+      const lote = writeBatch(db);
+      deste.docs.forEach((d) => lote.update(d.ref, { tipo: "balcao", mesa: null, cliente: nome, titulo: nome }));
+      lote.set(doc(db, ...L(), "mesas", String(id)), { cliente: "", pagamentos: [], desconto: null }, { merge: true });
+      await lote.commit();
+      registrar({ area: "pedidos", acao: "Passou a mesa para o balcão", mesa: id, texto: `Mesa ${id} → Balcão (${nome})`, valor: totalGeralMesa });
+      setIrBalcao(null);
+      navigate("/balcao");
+    } catch (erro) {
+      console.error("Erro ao passar para o balcão:", erro);
+      setIrBalcao((x) => (x ? { ...x, indo: false, erro: "Não deu para passar agora. Tente de novo." } : x));
+    }
+  }
+
   async function trocarDeMesa(juntar = false) {
     const novo = Number(String(trocarMesa?.numero || "").trim());
     if (!Number.isInteger(novo) || novo < 1 || novo > 999) return setTrocarMesa({ ...trocarMesa, erro: "Digite o número da mesa certa." });
@@ -2074,6 +2103,12 @@ if (pedidosDaMesa.length === 0) {
               Trocar de mesa
             </button>
           )}
+
+          {totalItensMesa > 0 && (
+            <button type="button" className="btn-imprimir-comanda" onClick={() => setIrBalcao({ indo: false, erro: "" })}>
+              Passar para o balcão
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -2131,6 +2166,12 @@ if (pedidosDaMesa.length === 0) {
       {totalItensMesa > 0 && (
         <button type="button" className="btn-imprimir-comanda" onClick={() => setTrocarMesa({ numero: "", erro: "", indo: false, ocupada: null })}>
           Trocar de mesa
+        </button>
+      )}
+
+      {totalItensMesa > 0 && (
+        <button type="button" className="btn-imprimir-comanda" onClick={() => setIrBalcao({ indo: false, erro: "" })}>
+          Passar para o balcão
         </button>
       )}
         </>
@@ -2260,6 +2301,38 @@ if (pedidosDaMesa.length === 0) {
               <button type="button" className="modal-btn confirmar" onClick={confirmarDesconto}>
                 Aplicar
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {irBalcao && (
+        <div className="modal-overlay">
+          <div className="modal-card">
+            <div className="modal-icon">🛍️</div>
+            <h2>Passar para o balcão</h2>
+            {jaPagoMesa > 0 || descontoMesa ? (
+              <p>
+                Essa mesa já tem {jaPagoMesa > 0 ? "pagamento lançado" : "desconto"}. O pedido de balcão não guarda{" "}
+                {jaPagoMesa > 0 ? "pagamento parcial" : "desconto"}, então passar agora apagaria isso. Encerre pela própria mesa.
+              </p>
+            ) : (
+              <p>
+                Tudo o que está na Mesa {id} vira um pedido de balcão em nome de{" "}
+                <strong>{String(nomeCliente || "").trim() || `Mesa ${id}`}</strong>, e a mesa fica livre. Os itens e os preços vão do
+                jeito que estão.
+              </p>
+            )}
+            {irBalcao.erro && <p style={{ color: "#b91c1c", fontWeight: 700 }}>{irBalcao.erro}</p>}
+            <div className="modal-acoes">
+              <button type="button" className="modal-btn cancelar" onClick={() => setIrBalcao(null)} disabled={irBalcao.indo}>
+                Cancelar
+              </button>
+              {!(jaPagoMesa > 0 || descontoMesa) && (
+                <button type="button" className="modal-btn confirmar" onClick={passarParaBalcao} disabled={irBalcao.indo}>
+                  {irBalcao.indo ? "Passando…" : "Passar"}
+                </button>
+              )}
             </div>
           </div>
         </div>
